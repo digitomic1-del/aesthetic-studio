@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Estudio de Uñas",
+    "slug": "estudio-unas",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF9F6",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "android": {
+      "package": "com.estudio.unas",
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Permitir usar la cámara para fotografiar los trabajos.",
+          "photosPermission": "Permitir elegir fotos de la galería para los trabajos."
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5debef76-f979-4907-90d6-2107884586c0"
+      }
+    },
+    "owner": "maximo25"
+  }
+}

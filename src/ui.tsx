@@ -1,0 +1,129 @@
+import React, { createContext, ReactNode } from 'react';
+import { View, Text, TouchableOpacity, TextInput, Modal, ScrollView, StyleSheet, TextInputProps, Image, StyleProp, ViewStyle } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { X, Image as ImageIcon } from 'lucide-react-native';
+import { C, R } from './theme';
+import { photoUri } from './db';
+
+export const DataCtx = createContext<{ tick: number; bump: () => void }>({ tick: 0, bump: () => {} });
+
+export const S = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: C.bg },
+  pad: { paddingHorizontal: 20 },
+  h1: { fontSize: 26, fontWeight: '600', color: C.text },
+  h2: { fontSize: 18, fontWeight: '600', color: C.text },
+  title: { fontSize: 15, fontWeight: '600', color: C.text },
+  sub: { fontSize: 13, color: C.sub },
+  small: { fontSize: 12, color: C.sub },
+  amount: { fontSize: 16, fontWeight: '600', color: C.text },
+  big: { fontSize: 30, fontWeight: '700', color: C.text, letterSpacing: -0.5 },
+  label: { fontSize: 13, color: C.sub, marginBottom: 6 },
+  input: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: C.text },
+  card: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: R, padding: 16, marginBottom: 12 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+});
+
+export function Header({ title, right }: { title: string; right?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 }}>
+      <Text style={S.h1}>{title}</Text>
+      {right}
+    </View>
+  );
+}
+
+export function Btn({ title, onPress, kind = 'primary', icon, style }: { title: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const bg = kind === 'primary' ? C.accent : C.card;
+  const color = kind === 'primary' ? '#fff' : kind === 'danger' ? C.danger : C.text;
+  return (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={onPress}
+      style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, paddingHorizontal: 18, borderRadius: 14, backgroundColor: bg, borderWidth: kind === 'primary' ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.border }, style]}
+    >
+      {icon}
+      <Text style={{ color, fontWeight: '600', fontSize: 15 }}>{title}</Text>
+    </TouchableOpacity>
+  );
+}
+
+export function Field({ label, ...p }: { label: string } & TextInputProps) {
+  return (
+    <View style={{ marginBottom: 14 }}>
+      <Text style={S.label}>{label}</Text>
+      <TextInput placeholderTextColor={C.sub} {...p} style={[S.input, p.multiline ? { minHeight: 84, textAlignVertical: 'top' } : null, p.style]} />
+    </View>
+  );
+}
+
+export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: active ? C.accent : C.border, backgroundColor: active ? C.accent : C.card, marginRight: 8, marginBottom: 8 }}
+    >
+      <Text style={{ color: active ? '#fff' : C.text, fontSize: 14 }}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+export function Sheet({ visible, title, onClose, children, footer }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaProvider>
+        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 8 }}>
+            <Text style={S.h2}>{title}</Text>
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <X size={24} strokeWidth={1.6} color={C.text} />
+            </TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+          {footer ? <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card }}>{footer}</View> : null}
+        </SafeAreaView>
+      </SafeAreaProvider>
+    </Modal>
+  );
+}
+
+export function Photo({ name, size, style }: { name: string | null; size: number; style?: StyleProp<ViewStyle> }) {
+  if (name) {
+    return <Image source={{ uri: photoUri(name) }} style={[{ width: size, height: size, borderRadius: 12, backgroundColor: C.border }, style as object]} />;
+  }
+  return (
+    <View style={[{ width: size, height: size, borderRadius: 12, backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }, style]}>
+      <ImageIcon size={size / 3} strokeWidth={1.4} color={C.sub} />
+    </View>
+  );
+}
+
+export function pickDateTime(value: Date, cb: (d: Date) => void) {
+  DateTimePickerAndroid.open({
+    value,
+    mode: 'date',
+    onChange: (e, d) => {
+      if (e.type !== 'set' || !d) return;
+      DateTimePickerAndroid.open({
+        value: d,
+        mode: 'time',
+        is24Hour: true,
+        onChange: (e2, d2) => {
+          if (e2.type === 'set' && d2) cb(d2);
+        },
+      });
+    },
+  });
+}
+
+export function pickDate(value: Date, cb: (d: Date) => void) {
+  DateTimePickerAndroid.open({
+    value,
+    mode: 'date',
+    onChange: (e, d) => {
+      if (e.type === 'set' && d) cb(d);
+    },
+  });
+}
