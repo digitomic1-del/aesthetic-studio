@@ -1,0 +1,51 @@
+import 'react-native-get-random-values';
+import 'react-native-url-polyfill/auto';
+import { AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import * as aesjs from 'aes-js';
+import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config';
+
+export const cloudConfigured = !SUPABASE_URL.includes('TU-PROYECTO') && !SUPABASE_ANON_KEY.startsWith('TU_');
+
+/**
+ * La sesión se guarda CIFRADA (AES-256): la clave vive en el almacén seguro del sistema
+ * (Keystore/Keychain) y el contenido cifrado en AsyncStorage (la sesión es más grande que el límite del almacén seguro).
+ */
+class EncryptedStorage {
+  private async enc(key: string, value: string) {
+    const k = (globalThis as any).crypto.getRandomValues(new Uint8Array(32)) as Uint8Array;
+    const cipher = new aesjs.ModeOfOperation.ctr(k, new aesjs.Counter(1));
+    const bytes = cipher.encrypt(aesjs.utils.utf8.toBytes(value));
+    await SecureStore.setItemAsync(key, aesjs.utils.hex.fromBytes(k));
+    return aesjs.utils.hex.fromBytes(bytes);
+  }
+  private async dec(key: string, value: string) {
+    const hex = await SecureStore.getItemAsync(key);
+    if (!hex) return null;
+    const cipher = new aesjs.ModeOfOperation.ctr(aesjs.utils.hex.toBytes(hex), new aesjs.Counter(1));
+    return aesjs.utils.utf8.fromBytes(cipher.decrypt(aesjs.utils.hex.toBytes(value)));
+  }
+  async getItem(key: string) {
+    const v = await AsyncStorage.getItem(key);
+    return v ? this.dec(key, v) : null;
+  }
+  async setItem(key: string, value: string) {
+    await AsyncStorage.setItem(key, await this.enc(key, value));
+  }
+  async removeItem(key: string) {
+    await AsyncStorage.removeItem(key);
+    await SecureStore.deleteItemAsync(key);
+  }
+}
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { storage: new EncryptedStorage(), autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+});
+
+AppState.addEventListener('change', (s) => {
+  if (!cloudConfigured) return;
+  if (s === 'active') supabase.auth.startAutoRefresh();
+  else supabase.auth.stopAutoRefresh();
+});

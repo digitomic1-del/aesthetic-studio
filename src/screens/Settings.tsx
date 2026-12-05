@@ -2,6 +2,7 @@ import React, { useContext, useState } from 'react';
 import { Text, Alert, View } from 'react-native';
 import * as Updates from 'expo-updates';
 import { S, DataCtx, Btn, Sheet } from '../ui';
+import { AuthCtx } from '../auth';
 import { resetAll } from '../db';
 import { checkForUpdate, applyUpdate, CheckResult } from '../updates';
 
@@ -14,6 +15,7 @@ const MSG: Record<CheckResult, string> = {
 
 export default function Settings({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { bump } = useContext(DataCtx);
+  const auth = useContext(AuthCtx);
   const [res, setRes] = useState<CheckResult | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -30,6 +32,17 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
 
   return (
     <Sheet visible={visible} title="Ajustes" onClose={onClose}>
+      <View style={S.card}>
+        <Text style={S.title}>Cuenta</Text>
+        {auth.session ? (
+          <>
+            <Text style={[S.sub, { marginVertical: 8 }]}>{auth.profile ? auth.profile.business_name : ''}{'\n'}{auth.session.user.email}</Text>
+            <Btn kind="ghost" title="Cerrar sesión" onPress={async () => { await auth.signOut(); onClose(); }} />
+          </>
+        ) : (
+          <Text style={[S.sub, { marginTop: 8 }]}>Modo sin cuenta. Para recibir turnos online, entrá a la pestaña Turnos y creá tu cuenta.</Text>
+        )}
+      </View>
       <View style={S.card}>
         <Text style={S.title}>Actualizaciones</Text>
         <Text style={[S.sub, { marginVertical: 8 }]}>{res ? MSG[res] : 'Buscá si hay una versión nueva publicada.'}</Text>

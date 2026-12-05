@@ -1,10 +1,11 @@
-import React, { useContext, useEffect, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, Alert, Image } from 'react-native';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { View, Text, SectionList, TouchableOpacity, Alert, Image } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Plus, Camera, Image as ImageIcon, CalendarDays } from 'lucide-react-native';
+import { Plus, Camera, Image as ImageIcon, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { C } from '../theme';
-import { money, fmtDT, num } from '../utils';
-import { Client, ServiceFull, JobItem, listJobs, listClients, listServices, saveClient, createJob, voidJob, getJobServices, photoUri } from '../db';
+import { money, fmtDT, num, MONTHS } from '../utils';
+import { Client, ServiceFull, JobItem, listJobs, listClients, listServices, saveClient, createJob, voidJob, completeJob, restoreJob, getJobServices, photoUri } from '../db';
+import { BellButton } from '../requests';
 import { S, DataCtx, Header, Btn, Field, Chip, Sheet, Photo, pickDateTime } from '../ui';
 
 export function JobRow({ job, onPress }: { job: JobItem; onPress: () => void }) {
@@ -19,6 +20,7 @@ export function JobRow({ job, onPress }: { job: JobItem; onPress: () => void }) 
       <View style={{ alignItems: 'flex-end' }}>
         <Text style={S.amount}>{money(job.price)}</Text>
         {job.voided ? <Text style={{ color: C.danger, fontSize: 11, marginTop: 2 }}>Anulado</Text> : null}
+        {!job.voided && job.status === 'scheduled' ? <Text style={{ color: C.accentDark, fontSize: 11, marginTop: 2 }}>Pendiente</Text> : null}
       </View>
     </TouchableOpacity>
   );
@@ -32,12 +34,21 @@ export function JobDetail({ job, onClose }: { job: JobItem | null; onClose: () =
   }, [job]);
   if (!job) return null;
   const confirmVoid = () =>
-    Alert.alert('Anular trabajo', 'Se devuelve al stock lo que se descontó y deja de contar en el balance.', [
+    Alert.alert('Anular', 'Podés deshacerlo durante 1 hora; después desaparece de la lista. Se devuelve al stock lo descontado y deja de contar en el balance.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Anular', style: 'destructive', onPress: async () => { await voidJob(job.id); bump(); onClose(); } },
     ]);
   return (
-    <Sheet visible title="Trabajo" onClose={onClose} footer={job.voided ? undefined : <Btn kind="danger" title="Anular trabajo" onPress={confirmVoid} />}>
+    <Sheet visible title="Trabajo" onClose={onClose} footer={
+        job.voided ? undefined : (
+          <View style={{ gap: 10 }}>
+            {job.status === 'scheduled' ? (
+              <Btn title="Marcar como realizado" onPress={async () => { await completeJob(job.id); bump(); onClose(); }} />
+            ) : null}
+            <Btn kind="danger" title={job.status === 'scheduled' ? 'Anular turno' : 'Anular trabajo'} onPress={confirmVoid} />
+          </View>
+        )
+      }>
       {job.photo ? (
         <Image source={{ uri: photoUri(job.photo) }} style={{ width: '100%', aspectRatio: 1, borderRadius: 16, marginBottom: 16, backgroundColor: C.border }} />
       ) : null}
@@ -83,13 +94,14 @@ function JobForm({ visible, onClose }: { visible: boolean; onClose: () => void }
   const [price, setPrice] = useState('');
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [scheduled, setScheduled] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     listClients().then(setClients);
     listServices().then(setServices);
     setClientId(null); setNewMode(false); setNName(''); setNPhone(''); setNNotes('');
-    setSel([]); setDate(new Date()); setPhoto(null); setDetails(''); setPrice(''); setTouched(false); setSaving(false);
+    setSel([]); setDate(new Date()); setPhoto(null); setDetails(''); setPrice(''); setTouched(false); setSaving(false); setScheduled(false);
   }, [visible]);
 
   const total = services.filter((s) => sel.includes(s.id)).reduce((a, s) => a + s.price, 0);
@@ -119,7 +131,7 @@ function JobForm({ visible, onClose }: { visible: boolean; onClose: () => void }
     setSaving(true);
     try {
       if (newMode) cid = await saveClient({ name: nName.trim(), phone: nPhone.trim(), notes: nNotes.trim() });
-      await createJob({ clientId: cid as number, serviceIds: sel, date, photo, details: details.trim(), price: num(price) });
+      await createJob({ clientId: cid as number, serviceIds: sel, date, photo, details: details.trim(), price: num(price), scheduled });
       bump();
       onClose();
     } catch {
@@ -129,7 +141,11 @@ function JobForm({ visible, onClose }: { visible: boolean; onClose: () => void }
   };
 
   return (
-    <Sheet visible={visible} title="Nuevo trabajo" onClose={onClose} footer={<Btn title="Guardar trabajo" onPress={save} />}>
+    <Sheet visible={visible} title="Nuevo trabajo o turno" onClose={onClose} footer={<Btn title={scheduled ? 'Agendar turno' : 'Guardar trabajo'} onPress={save} />}>
+      <View style={{ flexDirection: 'row', marginBottom: 8 }}>
+        <Chip label="Ya realizado" active={!scheduled} onPress={() => setScheduled(false)} />
+        <Chip label="Agendar turno" active={scheduled} onPress={() => setScheduled(true)} />
+      </View>
       <Text style={S.label}>Clienta</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {clients.map((c) => (
@@ -145,7 +161,7 @@ function JobForm({ visible, onClose }: { visible: boolean; onClose: () => void }
         </View>
       ) : null}
 
-      <Text style={[S.label, { marginTop: 12 }]}>Servicios realizados</Text>
+      <Text style={[S.label, { marginTop: 12 }]}>Servicios</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {services.map((s) => (
           <Chip key={s.id} label={`${s.name} · ${money(s.price)}`} active={sel.includes(s.id)} onPress={() => toggle(s.id)} />
@@ -169,28 +185,91 @@ function JobForm({ visible, onClose }: { visible: boolean; onClose: () => void }
   );
 }
 
+const minsLeft = (voidedAt: string, now: number) =>
+  Math.max(1, Math.ceil((new Date(voidedAt).getTime() + 3600000 - now) / 60000));
+
 export default function Jobs() {
-  const { tick } = useContext(DataCtx);
+  const { tick, bump } = useContext(DataCtx);
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<JobItem | null>(null);
+  const [mode, setMode] = useState<'month' | 'year'>('month');
+  const [cursor, setCursor] = useState(new Date());
+  const [now, setNow] = useState(Date.now());
 
-  useEffect(() => {
+  const load = useCallback(() => {
     listJobs().then(setJobs);
-  }, [tick]);
+    setNow(Date.now());
+  }, []);
+  useEffect(() => { load(); }, [tick, load]);
+  // cada 30 s se refresca: los anulados que pasan de 1 hora desaparecen solos
+  useEffect(() => {
+    const t = setInterval(load, 30000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  const shift = (d: number) =>
+    setCursor((c) => (mode === 'month' ? new Date(c.getFullYear(), c.getMonth() + d, 1) : new Date(c.getFullYear() + d, c.getMonth(), 1)));
+
+  const sections = useMemo(() => {
+    const inPeriod = (j: JobItem) => {
+      const d = new Date(j.date);
+      return d.getFullYear() === cursor.getFullYear() && (mode === 'year' || d.getMonth() === cursor.getMonth());
+    };
+    const inP = jobs.filter(inPeriod);
+    const pending = inP.filter((j) => !j.voided && j.status === 'scheduled').sort((a, b) => (a.date < b.date ? -1 : 1));
+    const done = inP.filter((j) => !j.voided && j.status === 'done');
+    const voided = inP.filter((j) => j.voided && j.voided_at);
+    return [
+      { title: 'Próximos y pendientes', data: pending },
+      { title: 'Realizados', data: done },
+      { title: 'Anulados (se pueden deshacer durante 1 hora)', data: voided },
+    ].filter((sec) => sec.data.length > 0);
+  }, [jobs, mode, cursor]);
+
+  const label = mode === 'month' ? `${MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}` : String(cursor.getFullYear());
 
   return (
     <View style={S.screen}>
-      <Header title="Agenda y trabajos" />
+      <Header title="Agenda y trabajos" right={<BellButton />} />
       <View style={{ paddingHorizontal: 20, marginBottom: 12 }}>
-        <Btn title="Nuevo trabajo" icon={<Plus size={18} color="#fff" />} onPress={() => setOpen(true)} />
+        <Btn title="Nuevo trabajo o turno" icon={<Plus size={18} color="#fff" />} onPress={() => setOpen(true)} />
       </View>
-      <FlatList
-        data={jobs}
+      <View style={{ flexDirection: 'row', paddingHorizontal: 20 }}>
+        <Chip label="Mes" active={mode === 'month'} onPress={() => setMode('month')} />
+        <Chip label="Año" active={mode === 'year'} onPress={() => setMode('year')} />
+      </View>
+      <View style={[S.row, { justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 8 }]}>
+        <TouchableOpacity onPress={() => shift(-1)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}><ChevronLeft size={26} strokeWidth={1.6} color={C.text} /></TouchableOpacity>
+        <Text style={S.h2}>{label}</Text>
+        <TouchableOpacity onPress={() => shift(1)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}><ChevronRight size={26} strokeWidth={1.6} color={C.text} /></TouchableOpacity>
+      </View>
+      <SectionList
+        sections={sections}
         keyExtractor={(j) => String(j.id)}
+        stickySectionHeadersEnabled={false}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-        renderItem={({ item }) => <JobRow job={item} onPress={() => setDetail(item)} />}
-        ListEmptyComponent={<Text style={[S.sub, { textAlign: 'center', marginTop: 40 }]}>Todavía no hay trabajos. Tocá "Nuevo trabajo" para cargar el primero.</Text>}
+        renderSectionHeader={({ section }) => (
+          <Text style={[S.title, { marginTop: 12, marginBottom: 8, color: C.sub }]}>{section.title} · {section.data.length}</Text>
+        )}
+        renderItem={({ item }) => (
+          <View>
+            <JobRow job={item} onPress={() => setDetail(item)} />
+            {item.voided && item.voided_at ? (
+              <Btn
+                kind="ghost"
+                title={`Deshacer anulación · quedan ${minsLeft(item.voided_at, now)} min`}
+                onPress={async () => {
+                  const ok = await restoreJob(item.id);
+                  if (!ok) Alert.alert('Ya no se puede deshacer');
+                  bump();
+                }}
+                style={{ marginTop: -4, marginBottom: 12 }}
+              />
+            ) : null}
+          </View>
+        )}
+        ListEmptyComponent={<Text style={[S.sub, { textAlign: 'center', marginTop: 40 }]}>No hay trabajos ni turnos en este período.</Text>}
       />
       <JobForm visible={open} onClose={() => setOpen(false)} />
       <JobDetail job={detail} onClose={() => setDetail(null)} />

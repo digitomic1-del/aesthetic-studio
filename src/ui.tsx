@@ -34,7 +34,7 @@ export function Header({ title, right }: { title: string; right?: ReactNode }) {
 }
 
 export function Btn({ title, onPress, kind = 'primary', icon, style }: { title: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const bg = kind === 'primary' ? C.accent : C.card;
+  const bg = kind === 'primary' ? C.accentDark : C.card;
   const color = kind === 'primary' ? '#fff' : kind === 'danger' ? C.danger : C.text;
   return (
     <TouchableOpacity
@@ -61,7 +61,7 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
   return (
     <TouchableOpacity
       onPress={onPress}
-      style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: active ? C.accent : C.border, backgroundColor: active ? C.accent : C.card, marginRight: 8, marginBottom: 8 }}
+      style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: active ? C.accentDark : C.border, backgroundColor: active ? C.accentDark : C.card, marginRight: 8, marginBottom: 8 }}
     >
       <Text style={{ color: active ? '#fff' : C.text, fontSize: 14 }}>{label}</Text>
     </TouchableOpacity>

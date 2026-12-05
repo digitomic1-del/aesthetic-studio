@@ -65,7 +65,7 @@ export default function Clients() {
     }
   }, [profile, tick]);
 
-  const valid = jobs.filter((j) => !j.voided);
+  const valid = jobs.filter((j) => !j.voided && j.status === 'done');
   const spent = valid.reduce((a, j) => a + j.price, 0);
 
   return (

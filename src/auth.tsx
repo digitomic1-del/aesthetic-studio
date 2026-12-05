@@ -1,0 +1,240 @@
+import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
+import * as Location from 'expo-location';
+import type { Session } from '@supabase/supabase-js';
+import { MapPin } from 'lucide-react-native';
+import { C } from './theme';
+import { supabase, cloudConfigured } from './cloud';
+import { isLegacyInstall } from './db';
+import { PROVINCES, normalizeArPhone, provinceFromRegion, isEmail, passwordProblem } from './ar';
+import { S, Btn, Field, Chip, Sheet } from './ui';
+
+WebBrowser.maybeCompleteAuthSession();
+
+export interface Profile { id: string; business_name: string; phone: string | null; province: string | null; city: string | null; slug: string }
+interface AuthState {
+  loading: boolean; session: Session | null; profile: Profile | null; legacy: boolean;
+  refreshProfile: () => Promise<void>; signOut: () => Promise<void>;
+}
+export const AuthCtx = createContext<AuthState>({ loading: true, session: null, profile: null, legacy: false, refreshProfile: async () => {}, signOut: async () => {} });
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [legacy, setLegacy] = useState(false);
+
+  const loadProfile = useCallback(async (uid: string) => {
+    const { data } = await supabase.from('profiles').select('id, business_name, phone, province, city, slug').eq('id', uid).maybeSingle();
+    setProfile((data as Profile | null) ?? null);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      setLegacy(await isLegacyInstall());
+      if (cloudConfigured) {
+        const { data } = await supabase.auth.getSession();
+        if (alive && data.session) { setSession(data.session); await loadProfile(data.session.user.id); }
+      }
+      if (alive) setLoading(false);
+    })();
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      setSession(s);
+      // fuera del callback para evitar bloqueos del cliente de autenticación
+      setTimeout(() => { if (s) loadProfile(s.user.id); else setProfile(null); }, 0);
+    });
+    return () => { alive = false; sub.subscription.unsubscribe(); };
+  }, [loadProfile]);
+
+  const value: AuthState = {
+    loading, session, profile, legacy,
+    refreshProfile: async () => { if (session) await loadProfile(session.user.id); },
+    signOut: async () => { await supabase.auth.signOut(); },
+  };
+  return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
+}
+
+export const profileIncomplete = (p: Profile | null) => !p || !p.phone || !p.province;
+
+/** Nuevas usuarias deben registrarse; las instalaciones anteriores (legacy) entran libremente. */
+export function AuthGate({ children }: { children: ReactNode }) {
+  const a = useContext(AuthCtx);
+  if (a.loading) return <Centered><ActivityIndicator color={C.accent} /></Centered>;
+  if (!a.session) return a.legacy ? <>{children}</> : <AuthScreen />;
+  if (!a.profile) return <Centered><ActivityIndicator color={C.accent} /><Btn kind="ghost" title="Reintentar" onPress={a.refreshProfile} style={{ marginTop: 16 }} /></Centered>;
+  if (profileIncomplete(a.profile) && !a.legacy) return <CompleteProfile />;
+  return <>{children}</>;
+}
+
+const Centered = ({ children }: { children: ReactNode }) => (
+  <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>{children}</View>
+);
+
+/* ---------- Datos del negocio (compartido por registro y completar perfil) ---------- */
+interface Draft { business: string; province: string; city: string; area: string; number: string }
+const emptyDraft: Draft = { business: '', province: '', city: '', area: '', number: '' };
+
+function validateDraft(d: Draft): { error?: string; phone?: string } {
+  if (d.business.trim().length < 2) return { error: 'Escribí el nombre de tu negocio.' };
+  if (!d.province) return { error: 'Elegí tu provincia.' };
+  const phone = normalizeArPhone(d.area, d.number);
+  if (!phone) return { error: 'Celular inválido: código de área (sin 0) + número (sin 15), 10 dígitos en total.' };
+  return { phone };
+}
+
+function ProfileFields({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void }) {
+  const [pick, setPick] = useState(false);
+  const useLocation = async () => {
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) return Alert.alert('Sin permiso', 'Podés elegir tu provincia a mano.');
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const [g] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      if (!g || g.isoCountryCode !== 'AR') return Alert.alert('Ubicación fuera de Argentina', 'Esta app es para negocios de Argentina. Elegí tu provincia a mano.');
+      const prov = provinceFromRegion(g.region, g.city);
+      if (!prov) return Alert.alert('No pudimos detectar la provincia', 'Elegila a mano.');
+      const hint = PROVINCES.find((p) => p.name === prov);
+      set({ province: prov, city: d.city || g.city || g.subregion || '', area: d.area || (hint ? hint.area : '') });
+    } catch {
+      Alert.alert('No se pudo obtener la ubicación', 'Elegí tu provincia a mano.');
+    }
+  };
+  return (
+    <>
+      <Field label="Nombre del negocio" value={d.business} onChangeText={(v) => set({ business: v.slice(0, 80) })} />
+      <Text style={S.label}>Provincia</Text>
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+        <Btn kind="ghost" title={d.province || 'Elegir provincia'} onPress={() => setPick(true)} style={{ flex: 1 }} />
+        <Btn kind="ghost" title="Mi ubicación" icon={<MapPin size={16} color={C.text} />} onPress={useLocation} />
+      </View>
+      <Field label="Localidad" value={d.city} onChangeText={(v) => set({ city: v.slice(0, 80) })} />
+      <Text style={S.label}>Celular (Argentina)</Text>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ width: 96 }}><Field label="" value={d.area} onChangeText={(v) => set({ area: v.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" placeholder="Área" /></View>
+        <View style={{ flex: 1 }}><Field label="" value={d.number} onChangeText={(v) => set({ number: v.replace(/\D/g, '').slice(0, 10) })} keyboardType="number-pad" placeholder="Número (sin 15)" /></View>
+      </View>
+      <Sheet visible={pick} title="Provincia" onClose={() => setPick(false)}>
+        {PROVINCES.map((p) => (
+          <TouchableOpacity key={p.name} style={[S.card, { paddingVertical: 12, marginBottom: 8 }]} onPress={() => { set({ province: p.name, area: d.area || p.area }); setPick(false); }}>
+            <Text style={{ color: C.text }}>{p.name}</Text>
+          </TouchableOpacity>
+        ))}
+      </Sheet>
+    </>
+  );
+}
+
+export function CompleteProfile() {
+  const { profile, refreshProfile, signOut } = useContext(AuthCtx);
+  const [d, setD] = useState<Draft>({ ...emptyDraft, business: profile ? profile.business_name : '' });
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const v = validateDraft(d);
+    if (v.error || !profile) return Alert.alert('Revisá los datos', v.error);
+    setBusy(true);
+    const { error } = await supabase.from('profiles').update({ business_name: d.business.trim(), phone: v.phone, province: d.province, city: d.city.trim() || null }).eq('id', profile.id);
+    setBusy(false);
+    if (error) return Alert.alert('No se pudo guardar', 'Probá de nuevo.');
+    await refreshProfile();
+  };
+  return (
+    <ScrollView style={S.screen} contentContainerStyle={{ padding: 20, paddingTop: 48 }} keyboardShouldPersistTaps="handled">
+      <Text style={S.h1}>Completá tu perfil</Text>
+      <Text style={[S.sub, { marginVertical: 12 }]}>Necesitamos los datos de tu negocio para activar tu cuenta.</Text>
+      <ProfileFields d={d} set={(p) => setD((c) => ({ ...c, ...p }))} />
+      <Btn title={busy ? 'Guardando…' : 'Guardar'} onPress={save} />
+      <Btn kind="ghost" title="Cerrar sesión" onPress={signOut} style={{ marginTop: 10 }} />
+    </ScrollView>
+  );
+}
+
+/* ---------- Login / registro ---------- */
+export default function AuthScreen() {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [d, setD] = useState<Draft>(emptyDraft);
+  const [busy, setBusy] = useState(false);
+  const [fails, setFails] = useState(0);
+  const [lockUntil, setLockUntil] = useState(0);
+
+  if (!cloudConfigured) {
+    return <Centered><Text style={S.h2}>Servicio en la nube sin configurar</Text><Text style={[S.sub, { textAlign: 'center', marginTop: 8 }]}>Completá la configuración (ver README) y generá la app de nuevo.</Text></Centered>;
+  }
+
+  const login = async () => {
+    if (Date.now() < lockUntil) return Alert.alert('Demasiados intentos', `Esperá ${Math.ceil((lockUntil - Date.now()) / 1000)} segundos.`);
+    if (!isEmail(email) || !pw) return Alert.alert('Revisá los datos', 'Ingresá tu mail y contraseña.');
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: pw });
+    setBusy(false);
+    if (error) {
+      const n = fails + 1;
+      setFails(n);
+      if (n >= 5) { setLockUntil(Date.now() + 60000 * Math.min(n - 4, 5)); }
+      return Alert.alert('No se pudo ingresar', 'Mail o contraseña incorrectos.'); // mensaje genérico a propósito
+    }
+    setFails(0);
+  };
+
+  const register = async () => {
+    if (!isEmail(email)) return Alert.alert('Revisá los datos', 'Ingresá un mail válido.');
+    const pp = passwordProblem(pw);
+    if (pp) return Alert.alert('Contraseña débil', pp);
+    if (pw !== pw2) return Alert.alert('Revisá los datos', 'Las contraseñas no coinciden.');
+    const v = validateDraft(d);
+    if (v.error) return Alert.alert('Revisá los datos', v.error);
+    setBusy(true);
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim().toLowerCase(), password: pw,
+      options: { data: { business_name: d.business.trim(), phone: v.phone, province: d.province, city: d.city.trim() } },
+    });
+    setBusy(false);
+    if (error) return Alert.alert('No se pudo registrar', 'Probá con otro mail o revisá los datos.');
+    if (!data.session) Alert.alert('Revisá tu mail', 'Te enviamos un enlace para confirmar la cuenta. Después iniciá sesión.');
+  };
+
+  const google = async () => {
+    try {
+      const redirectTo = Linking.createURL('auth-callback');
+      const { data, error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true } });
+      if (error || !data.url) return Alert.alert('No se pudo abrir Google');
+      const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (res.type !== 'success') return;
+      const frag = new URLSearchParams(res.url.split('#')[1] || '');
+      const at = frag.get('access_token'); const rt = frag.get('refresh_token');
+      if (at && rt) { await supabase.auth.setSession({ access_token: at, refresh_token: rt }); return; }
+      const code = new URLSearchParams(res.url.split('?')[1] || '').get('code');
+      if (code) await supabase.auth.exchangeCodeForSession(code);
+    } catch {
+      Alert.alert('No se pudo iniciar sesión con Google');
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView style={S.screen} contentContainerStyle={{ padding: 20, paddingTop: 48 }} keyboardShouldPersistTaps="handled">
+        <Text style={S.h1}>Estudio de Uñas</Text>
+        <Text style={[S.sub, { marginTop: 4, marginBottom: 18 }]}>Acceso para administradoras de negocios de uñas</Text>
+        <View style={{ flexDirection: 'row' }}>
+          <Chip label="Ingresar" active={mode === 'login'} onPress={() => setMode('login')} />
+          <Chip label="Crear cuenta" active={mode === 'register'} onPress={() => setMode('register')} />
+        </View>
+        <Field label="Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+        <Field label="Contraseña" value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" />
+        {mode === 'register' ? (
+          <>
+            <Field label="Repetir contraseña" value={pw2} onChangeText={setPw2} secureTextEntry autoCapitalize="none" />
+            <ProfileFields d={d} set={(p) => setD((c) => ({ ...c, ...p }))} />
+          </>
+        ) : null}
+        <Btn title={busy ? 'Un momento…' : mode === 'login' ? 'Ingresar' : 'Crear cuenta'} onPress={mode === 'login' ? login : register} />
+        <Btn kind="ghost" title="Continuar con Google" onPress={google} style={{ marginTop: 10 }} />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

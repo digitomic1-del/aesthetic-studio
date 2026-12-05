@@ -8,19 +8,21 @@ export interface ServiceFull { id: number; name: string; price: number; cost: nu
 export interface JobItem {
   id: number; client_id: number | null; client_name: string | null; date: string;
   photo: string | null; details: string; price: number; cost: number; voided: number; services: string;
+  status: string; voided_at: string | null;
 }
 export interface Settings { target: number; mode: 'priority' | 'percent'; pct: number }
 
-let dbp: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export function getDb(): Promise<SQLite.SQLiteDatabase> {
-  if (!dbp) {
-    dbp = (async () => {
-      const db = await SQLite.openDatabaseAsync('studio.db');
-      await db.execAsync(`
-        PRAGMA journal_mode = WAL;
-        PRAGMA foreign_keys = ON;
-        CREATE TABLE IF NOT EXISTS clients(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT DEFAULT '', notes TEXT DEFAULT '');
+/* ---------- Migraciones ----------
+ * La versión del esquema se guarda en la base (PRAGMA user_version).
+ * Para cambiar la estructura en el futuro: NO editar las migraciones existentes;
+ * agregar una nueva al final de la lista (por ejemplo un ALTER TABLE ... ADD COLUMN).
+ * Así las bases ya existentes en los celulares se actualizan sin perder datos.
+ */
+const MIGRATIONS: string[] = [
+  // 1: esquema inicial (idempotente: no toca datos de instalaciones que ya lo tenían)
+  `
+CREATE TABLE IF NOT EXISTS clients(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT DEFAULT '', notes TEXT DEFAULT '');
         CREATE TABLE IF NOT EXISTS supplies(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, cost REAL NOT NULL, uses_total REAL NOT NULL, stock REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS services(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, price REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS recipe(service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE, supply_id INTEGER NOT NULL REFERENCES supplies(id) ON DELETE CASCADE, uses REAL NOT NULL, PRIMARY KEY(service_id, supply_id));
@@ -28,7 +30,37 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
         CREATE TABLE IF NOT EXISTS job_services(job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE, service_id INTEGER, name TEXT NOT NULL, price REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS job_usage(job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE, supply_id INTEGER NOT NULL REFERENCES supplies(id) ON DELETE CASCADE, uses REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
-      `);
+  `,
+  // 2: turnos pendientes (status) y deshacer anulación (voided_at).
+  // Además marca como "legacy_free" las instalaciones que ya existían antes de esta versión.
+  `
+  ALTER TABLE jobs ADD COLUMN status TEXT NOT NULL DEFAULT 'done';
+  ALTER TABLE jobs ADD COLUMN voided_at TEXT;
+  INSERT OR IGNORE INTO settings(key, value) SELECT 'legacy_free', '1' WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'seeded');
+  `,
+];
+
+async function migrate(db: SQLite.SQLiteDatabase) {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  let v = row ? row.user_version : 0;
+  while (v < MIGRATIONS.length) {
+    const sqlText = MIGRATIONS[v];
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(sqlText);
+    });
+    v += 1;
+    await db.execAsync(`PRAGMA user_version = ${v}`);
+  }
+}
+
+let dbp: Promise<SQLite.SQLiteDatabase> | null = null;
+
+export function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (!dbp) {
+    dbp = (async () => {
+      const db = await SQLite.openDatabaseAsync('studio.db');
+      await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+      await migrate(db);
       return db;
     })();
   }
@@ -55,6 +87,9 @@ export async function getSettings(): Promise<Settings> {
     pct: p ? Number(p) : 30,
   };
 }
+export async function isLegacyInstall(): Promise<boolean> {
+  return (await kvGet('legacy_free')) === '1';
+}
 export async function saveSettings(s: Settings) {
   await kvSet('quota_target', String(s.target));
   await kvSet('quota_mode', s.mode);
@@ -72,6 +107,12 @@ function persistPhoto(tmpUri: string): string {
   const name = `job_${Date.now()}.${ext}`;
   new File(tmpUri).copy(new File(dir, name));
   return name;
+}
+function deletePhotoFile(name: string) {
+  try {
+    const f = new File(Paths.document, 'photos', name);
+    if (f.exists) f.delete();
+  } catch {}
 }
 function deletePhotosDir() {
   try {
@@ -157,8 +198,25 @@ const JOB_SELECT = `SELECT j.*, c.name AS client_name,
   (SELECT group_concat(name, ', ') FROM job_services WHERE job_id = j.id) AS services
   FROM jobs j LEFT JOIN clients c ON c.id = j.client_id`;
 
+const HOUR = 3600000;
+
+/** Elimina definitivamente los trabajos anulados hace más de 1 hora. */
+export async function purgeExpiredVoids() {
+  const db = await getDb();
+  const cutoff = new Date(Date.now() - HOUR).toISOString();
+  const rows = await db.getAllAsync<{ id: number; photo: string | null }>(
+    'SELECT id, photo FROM jobs WHERE voided = 1 AND (voided_at IS NULL OR voided_at < ?)',
+    [cutoff]
+  );
+  for (const r of rows) {
+    if (r.photo) deletePhotoFile(r.photo);
+    await db.runAsync('DELETE FROM jobs WHERE id = ?', [r.id]);
+  }
+}
+
 export async function listJobs(clientId?: number): Promise<JobItem[]> {
   const db = await getDb();
+  await purgeExpiredVoids();
   if (clientId) return db.getAllAsync<JobItem>(`${JOB_SELECT} WHERE j.client_id = ? ORDER BY j.date DESC`, [clientId]);
   return db.getAllAsync<JobItem>(`${JOB_SELECT} ORDER BY j.date DESC`);
 }
@@ -167,51 +225,71 @@ export async function getJobServices(jobId: number) {
   return db.getAllAsync<{ name: string; price: number }>('SELECT name, price FROM job_services WHERE job_id = ?', [jobId]);
 }
 
+async function applyUsage(db: SQLite.SQLiteDatabase, jobId: number, serviceIds: number[]): Promise<number> {
+  const need: Record<number, number> = {};
+  let cost = 0;
+  for (const sid of serviceIds) {
+    const rows = await db.getAllAsync<{ supply_id: number; uses: number; cost: number; total: number }>(
+      'SELECT r.supply_id, r.uses, s.cost, s.uses_total AS total FROM recipe r JOIN supplies s ON s.id = r.supply_id WHERE r.service_id = ?',
+      [sid]
+    );
+    for (const r of rows) {
+      need[r.supply_id] = (need[r.supply_id] || 0) + r.uses;
+      cost += (r.uses * r.cost) / r.total; // costo congelado al momento del trabajo
+    }
+  }
+  for (const key of Object.keys(need)) {
+    const supplyId = Number(key);
+    const cur = await db.getFirstAsync<{ stock: number }>('SELECT stock FROM supplies WHERE id=?', [supplyId]);
+    const used = Math.min(cur ? cur.stock : 0, need[supplyId]);
+    await db.runAsync('UPDATE supplies SET stock = stock - ? WHERE id = ?', [used, supplyId]);
+    await db.runAsync('INSERT INTO job_usage(job_id, supply_id, uses) VALUES (?,?,?)', [jobId, supplyId, used]);
+  }
+  return cost;
+}
+
 export async function createJob(p: {
-  clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number;
+  clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean;
 }): Promise<number> {
   const db = await getDb();
   const photoName = p.photo ? persistPhoto(p.photo) : null;
+  const scheduled = !!p.scheduled;
   let jobId = 0;
   await db.withTransactionAsync(async () => {
-    const need: Record<number, number> = {};
-    let cost = 0;
-    const svcRows: { id: number; name: string; price: number }[] = [];
-    for (const sid of p.serviceIds) {
-      const svc = await db.getFirstAsync<{ id: number; name: string; price: number }>('SELECT * FROM services WHERE id=?', [sid]);
-      if (svc) svcRows.push(svc);
-      const rows = await db.getAllAsync<{ supply_id: number; uses: number; cost: number; total: number }>(
-        'SELECT r.supply_id, r.uses, s.cost, s.uses_total AS total FROM recipe r JOIN supplies s ON s.id = r.supply_id WHERE r.service_id = ?',
-        [sid]
-      );
-      for (const r of rows) {
-        need[r.supply_id] = (need[r.supply_id] || 0) + r.uses;
-        cost += (r.uses * r.cost) / r.total; // costo congelado al momento del trabajo
-      }
-    }
     const ins = await db.runAsync(
-      'INSERT INTO jobs(client_id, date, photo, details, price, cost) VALUES (?,?,?,?,?,?)',
-      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, cost]
+      'INSERT INTO jobs(client_id, date, photo, details, price, cost, status) VALUES (?,?,?,?,?,0,?)',
+      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, scheduled ? 'scheduled' : 'done']
     );
     jobId = ins.lastInsertRowId;
-    for (const s of svcRows) {
-      await db.runAsync('INSERT INTO job_services(job_id, service_id, name, price) VALUES (?,?,?,?)', [jobId, s.id, s.name, s.price]);
+    for (const sid of p.serviceIds) {
+      const svc = await db.getFirstAsync<{ id: number; name: string; price: number }>('SELECT * FROM services WHERE id=?', [sid]);
+      if (svc) await db.runAsync('INSERT INTO job_services(job_id, service_id, name, price) VALUES (?,?,?,?)', [jobId, svc.id, svc.name, svc.price]);
     }
-    for (const key of Object.keys(need)) {
-      const supplyId = Number(key);
-      const cur = await db.getFirstAsync<{ stock: number }>('SELECT stock FROM supplies WHERE id=?', [supplyId]);
-      const used = Math.min(cur ? cur.stock : 0, need[supplyId]);
-      await db.runAsync('UPDATE supplies SET stock = stock - ? WHERE id = ?', [used, supplyId]);
-      await db.runAsync('INSERT INTO job_usage(job_id, supply_id, uses) VALUES (?,?,?)', [jobId, supplyId, used]);
+    // un turno pendiente todavía no consume insumos: se descuentan al marcarlo como realizado
+    if (!scheduled) {
+      const cost = await applyUsage(db, jobId, p.serviceIds);
+      await db.runAsync('UPDATE jobs SET cost = ? WHERE id = ?', [cost, jobId]);
     }
   });
   return jobId;
 }
 
+/** Pasa un turno pendiente a realizado: descuenta stock y congela el costo. */
+export async function completeJob(id: number) {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    const j = await db.getFirstAsync<{ status: string; voided: number }>('SELECT status, voided FROM jobs WHERE id = ?', [id]);
+    if (!j || j.voided || j.status !== 'scheduled') return;
+    const rows = await db.getAllAsync<{ service_id: number }>('SELECT service_id FROM job_services WHERE job_id = ? AND service_id IS NOT NULL', [id]);
+    const cost = await applyUsage(db, id, rows.map((r) => r.service_id));
+    await db.runAsync("UPDATE jobs SET status = 'done', cost = ? WHERE id = ?", [cost, id]);
+  });
+}
+
 export async function voidJob(id: number) {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
-    const r = await db.runAsync('UPDATE jobs SET voided = 1 WHERE id = ? AND voided = 0', [id]);
+    const r = await db.runAsync('UPDATE jobs SET voided = 1, voided_at = ? WHERE id = ? AND voided = 0', [new Date().toISOString(), id]);
     if (r.changes === 0) return;
     const rows = await db.getAllAsync<{ supply_id: number; uses: number }>('SELECT supply_id, uses FROM job_usage WHERE job_id = ?', [id]);
     for (const u of rows) {
@@ -220,9 +298,25 @@ export async function voidJob(id: number) {
   });
 }
 
+/** Deshace una anulación si pasó menos de 1 hora. Devuelve false si ya no es posible. */
+export async function restoreJob(id: number): Promise<boolean> {
+  const db = await getDb();
+  const j = await db.getFirstAsync<{ voided: number; voided_at: string | null }>('SELECT voided, voided_at FROM jobs WHERE id = ?', [id]);
+  if (!j || !j.voided || !j.voided_at) return false;
+  if (Date.now() - new Date(j.voided_at).getTime() > HOUR) return false;
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('UPDATE jobs SET voided = 0, voided_at = NULL WHERE id = ?', [id]);
+    const rows = await db.getAllAsync<{ supply_id: number; uses: number }>('SELECT supply_id, uses FROM job_usage WHERE job_id = ?', [id]);
+    for (const u of rows) {
+      await db.runAsync('UPDATE supplies SET stock = MAX(stock - ?, 0) WHERE id = ?', [u.uses, u.supply_id]);
+    }
+  });
+  return true;
+}
+
 export async function balanceJobs(): Promise<{ date: string; price: number; cost: number }[]> {
   const db = await getDb();
-  return db.getAllAsync('SELECT date, price, cost FROM jobs WHERE voided = 0');
+  return db.getAllAsync('SELECT date, price, cost FROM jobs WHERE voided = 0 AND status = \'done\'');
 }
 
 /* ---------- Datos de ejemplo / reinicio ---------- */

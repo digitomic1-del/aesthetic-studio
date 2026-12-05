@@ -67,3 +67,5 @@ export function allocateQuota(jobs: BJob[], mode: 'priority' | 'percent', target
     return { ...j, quota };
   });
 }
+
+export const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];

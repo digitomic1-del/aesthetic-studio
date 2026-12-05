@@ -2,7 +2,7 @@
   "expo": {
     "name": "Estudio de Uñas",
     "slug": "estudio-unas",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FAF9F6",
@@ -14,8 +14,14 @@
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
-      ]
+        "android.permission.RECORD_AUDIO",
+        "CAMERA",
+        "ACCESS_COARSE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#E8CFC4"
+      }
     },
     "plugins": [
       "expo-sqlite",
@@ -26,13 +32,30 @@
           "photosPermission": "Permitir elegir fotos de la galería para los trabajos."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Se usa solo para detectar tu provincia al registrarte."
+        }
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "5debef76-f979-4907-90d6-2107884586c0"
       }
     },
-    "owner": "maximo25"
+    "owner": "maximo25",
+    "updates": {
+      "url": "https://u.expo.dev/5debef76-f979-4907-90d6-2107884586c0"
+    },
+    "ios": {
+      "bundleIdentifier": "com.estudio.unas",
+      "supportsTablet": true
+    },
+    "scheme": "estudiounas",
+    "icon": "./assets/icon.png"
   }
 }

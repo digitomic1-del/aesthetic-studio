@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StatusBar } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { CalendarDays, Users, Package, Wallet } from 'lucide-react-native';
+import { CalendarDays, Users, Package, Wallet, CalendarClock } from 'lucide-react-native';
 import { getDb, ensureSeed } from './src/db';
 import { C } from './src/theme';
 import { DataCtx } from './src/ui';
@@ -10,12 +10,16 @@ import Jobs from './src/screens/Jobs';
 import Clients from './src/screens/Clients';
 import Supplies from './src/screens/Supplies';
 import Balance from './src/screens/Balance';
+import Booking from './src/screens/Booking';
+import { AuthProvider, AuthGate } from './src/auth';
+import { RequestsProvider } from './src/requests';
 
 const TABS = [
   { label: 'Agenda', Icon: CalendarDays },
   { label: 'Clientas', Icon: Users },
   { label: 'Insumos', Icon: Package },
   { label: 'Balance', Icon: Wallet },
+  { label: 'Turnos', Icon: CalendarClock },
 ];
 
 export default function App() {
@@ -43,6 +47,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <DataCtx.Provider value={ctx}>
+       <AuthProvider>
+        <AuthGate>
+        <RequestsProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
           <StatusBar barStyle="dark-content" />
           <UpdateBanner />
@@ -51,6 +58,7 @@ export default function App() {
             {tab === 1 && <Clients />}
             {tab === 2 && <Supplies />}
             {tab === 3 && <Balance />}
+            {tab === 4 && <Booking />}
           </View>
           <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card, paddingVertical: 8 }}>
             {TABS.map(({ label, Icon }, i) => (
@@ -61,6 +69,9 @@ export default function App() {
             ))}
           </View>
         </SafeAreaView>
+        </RequestsProvider>
+        </AuthGate>
+       </AuthProvider>
       </DataCtx.Provider>
     </SafeAreaProvider>
   );
