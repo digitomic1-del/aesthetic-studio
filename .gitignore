@@ -49,3 +49,8 @@ GoogleService-Info.plist
 .dev.vars*
 !.dev.vars.example
 !.env.example
+
+# panel build artifacts
+panel/build/
+panel/dist/
+panel/*.spec
