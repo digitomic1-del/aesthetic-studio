@@ -1,10 +1,10 @@
 import React, { useContext, useState } from 'react';
-import { Text, Alert, View } from 'react-native';
+import { Text, Alert, View, Linking } from 'react-native';
 import * as Updates from 'expo-updates';
 import { S, DataCtx, Btn, Sheet } from '../ui';
 import { AuthCtx } from '../auth';
 import { resetAll } from '../db';
-import { checkForUpdate, applyUpdate, CheckResult } from '../updates';
+import { checkForUpdate, applyUpdate, checkNativeUpdate, CheckResult } from '../updates';
 
 const MSG: Record<CheckResult, string> = {
   dev: 'Las actualizaciones solo funcionan en la app instalada (no en modo desarrollo).',
@@ -18,11 +18,22 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
   const auth = useContext(AuthCtx);
   const [res, setRes] = useState<CheckResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [nativeBusy, setNativeBusy] = useState(false);
 
   const check = async () => {
     setBusy(true);
     setRes(await checkForUpdate());
     setBusy(false);
+  };
+  const checkNative = async () => {
+    setNativeBusy(true);
+    const n = await checkNativeUpdate();
+    setNativeBusy(false);
+    if (!n) return Alert.alert('Estás al día', `Versión instalada: ${Updates.runtimeVersion ?? '—'}.`);
+    Alert.alert(`Versión ${n.version}`, n.notes || 'Hay una versión nueva disponible.', [
+      { text: 'Después', style: 'cancel' },
+      { text: 'Descargar', onPress: () => Linking.openURL(n.apkUrl).catch(() => Alert.alert('No se pudo abrir el enlace')) },
+    ]);
   };
   const wipe = () =>
     Alert.alert('Borrar todos los datos', 'Se eliminan clientas, trabajos, fotos, insumos y servicios (incluidos los de ejemplo). No se puede deshacer.', [
@@ -51,7 +62,8 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         ) : (
           <Btn kind="ghost" title={busy ? 'Buscando…' : 'Buscar actualizaciones'} onPress={check} />
         )}
-        <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'}</Text>
+        <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} · Versión: {Updates.runtimeVersion ?? '—'}</Text>
+        <Btn kind="ghost" title={nativeBusy ? 'Buscando…' : 'Buscar versión nueva (APK)'} onPress={checkNative} style={{ marginTop: 10 }} />
       </View>
       <View style={S.card}>
         <Text style={S.title}>Datos</Text>

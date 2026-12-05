@@ -5,7 +5,7 @@ import { CalendarDays, Users, Package, Wallet, CalendarClock } from 'lucide-reac
 import { getDb, ensureSeed } from './src/db';
 import { C } from './src/theme';
 import { DataCtx } from './src/ui';
-import { UpdateBanner } from './src/updates';
+import { UpdateBanner, NativeUpdateBanner } from './src/updates';
 import Jobs from './src/screens/Jobs';
 import Clients from './src/screens/Clients';
 import Supplies from './src/screens/Supplies';
@@ -53,6 +53,7 @@ export default function App() {
         <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
           <StatusBar barStyle="dark-content" />
           <UpdateBanner />
+          <NativeUpdateBanner />
           <View style={{ flex: 1 }}>
             {tab === 0 && <Jobs />}
             {tab === 1 && <Clients />}
