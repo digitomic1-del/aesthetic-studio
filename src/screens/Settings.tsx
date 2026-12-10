@@ -1,10 +1,14 @@
-import React, { useContext, useState } from 'react';
-import { Text, Alert, View, Linking } from 'react-native';
+import React, { useContext, useEffect, useState } from 'react';
+import { Text, Alert, View, Linking, Switch } from 'react-native';
 import * as Updates from 'expo-updates';
 import { S, DataCtx, Btn, Sheet } from '../ui';
 import { AuthCtx } from '../auth';
 import { resetAll } from '../db';
 import { checkForUpdate, applyUpdate, checkNativeUpdate, CheckResult } from '../updates';
+import { loadTelemetryPref, setTelemetryEnabled, reportEvent } from '../telemetry';
+import { getDeviceId, isCreatorHardware } from '../device';
+import { formatArPhone } from '../ar';
+import { SITE_URL } from '../config';
 
 const MSG: Record<CheckResult, string> = {
   dev: 'Las actualizaciones solo funcionan en la app instalada (no en modo desarrollo).',
@@ -19,6 +23,12 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
   const [res, setRes] = useState<CheckResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [nativeBusy, setNativeBusy] = useState(false);
+  const [diag, setDiag] = useState(true);
+  const creator = isCreatorHardware();
+
+  useEffect(() => {
+    loadTelemetryPref().then(setDiag);
+  }, []);
 
   const check = async () => {
     setBusy(true);
@@ -40,6 +50,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Borrar todo', style: 'destructive', onPress: async () => { await resetAll(); bump(); onClose(); } },
     ]);
+  const openLegal = (path: string) => Linking.openURL(`${SITE_URL}/${path}`).catch(() => Alert.alert('No se pudo abrir', 'Revisá tu conexión e intentá de nuevo.'));
 
   return (
     <Sheet visible={visible} title="Ajustes" onClose={onClose}>
@@ -47,7 +58,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         <Text style={S.title}>Cuenta</Text>
         {auth.session ? (
           <>
-            <Text style={[S.sub, { marginVertical: 8 }]}>{auth.profile ? auth.profile.business_name : ''}{'\n'}{auth.session.user.email}</Text>
+            <Text style={[S.sub, { marginVertical: 8 }]}>{auth.profile ? auth.profile.business_name : ''}{'\n'}{auth.session.user.email}{'\n'}{auth.profile?.phone ? formatArPhone(auth.profile.phone) : 'Sin celular cargado'}</Text>
             <Btn kind="ghost" title="Cerrar sesión" onPress={async () => { await auth.signOut(); onClose(); }} />
           </>
         ) : (
@@ -64,6 +75,35 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         )}
         <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} · Versión: {Updates.runtimeVersion ?? '—'}</Text>
         <Btn kind="ghost" title={nativeBusy ? 'Buscando…' : 'Buscar versión nueva (APK)'} onPress={checkNative} style={{ marginTop: 10 }} />
+      </View>
+      <View style={S.card}>
+        <Text style={S.title}>Diagnóstico y mejora continua</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 8 }}>
+          <Text style={[S.sub, { flex: 1, marginRight: 12 }]}>Enviar errores y sugerencias anónimas al panel para que la IA aplique mejoras y las publique por OTA.</Text>
+          <Switch value={diag} onValueChange={(v) => { setDiag(v); void setTelemetryEnabled(v); }} />
+        </View>
+        <Btn
+          kind="ghost"
+          title="Enviar reporte de prueba"
+          onPress={async () => {
+            if (!diag) return Alert.alert('Diagnóstico desactivado', 'Activá el envío de diagnósticos para probar.');
+            await reportEvent('test', 'Reporte de prueba enviado desde Ajustes.');
+            Alert.alert('Enviado', 'El panel lo recibirá en su próximo chequeo.');
+          }}
+        />
+      </View>
+      {creator ? (
+      <View style={S.card}>
+        <Text style={S.title}>Modo creador</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Micrófono de reportes habilitado solo en este teléfono (S22 del creador).</Text>
+        <Text style={[S.small, { marginTop: 4 }]}>ID del dispositivo: {getDeviceId() || 'no disponible'}</Text>
+      </View>
+      ) : null}
+      <View style={S.card}>
+        <Text style={S.title}>Legal y privacidad</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Al usar la app aceptás los términos y la política de privacidad. Los reportes de diagnóstico son anónimos y podés desactivarlos arriba.</Text>
+        <Btn kind="ghost" title="Términos del servicio" onPress={() => openLegal('terminos.html')} />
+        <Btn kind="ghost" title="Política de privacidad" onPress={() => openLegal('privacidad.html')} style={{ marginTop: 8 }} />
       </View>
       <View style={S.card}>
         <Text style={S.title}>Datos</Text>

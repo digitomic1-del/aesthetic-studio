@@ -5,7 +5,7 @@ import { CalendarDays, Users, Package, Wallet, CalendarClock } from 'lucide-reac
 import { getDb, ensureSeed } from './src/db';
 import { C } from './src/theme';
 import { DataCtx } from './src/ui';
-import { UpdateBanner, NativeUpdateBanner } from './src/updates';
+import { UpdateBanner, NativeUpdateBanner, useAutoUpdate } from './src/updates';
 import Jobs from './src/screens/Jobs';
 import Clients from './src/screens/Clients';
 import Supplies from './src/screens/Supplies';
@@ -13,6 +13,9 @@ import Balance from './src/screens/Balance';
 import Booking from './src/screens/Booking';
 import { AuthProvider, AuthGate } from './src/auth';
 import { RequestsProvider } from './src/requests';
+import { initTelemetry, TelemetryBoundary } from './src/telemetry';
+import { FeedbackButton } from './src/feedback';
+import { isCreatorDevice } from './src/device';
 
 const TABS = [
   { label: 'Agenda', Icon: CalendarDays },
@@ -28,6 +31,12 @@ export default function App() {
   const [tick, setTick] = useState(0);
   const bump = useCallback(() => setTick((t) => t + 1), []);
   const ctx = useMemo(() => ({ tick, bump }), [tick, bump]);
+
+  useAutoUpdate();
+
+  useEffect(() => {
+    initTelemetry();
+  }, []);
 
   useEffect(() => {
     getDb()
@@ -45,6 +54,7 @@ export default function App() {
   }
 
   return (
+    <TelemetryBoundary>
     <SafeAreaProvider>
       <DataCtx.Provider value={ctx}>
        <AuthProvider>
@@ -60,6 +70,7 @@ export default function App() {
             {tab === 2 && <Supplies />}
             {tab === 3 && <Balance />}
             {tab === 4 && <Booking />}
+            {isCreatorDevice() && <FeedbackButton />}
           </View>
           <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card, paddingVertical: 8 }}>
             {TABS.map(({ label, Icon }, i) => (
@@ -75,5 +86,6 @@ export default function App() {
        </AuthProvider>
       </DataCtx.Provider>
     </SafeAreaProvider>
+    </TelemetryBoundary>
   );
 }
