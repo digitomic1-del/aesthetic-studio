@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StatusBar } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CalendarDays, Users, Package, Wallet, CalendarClock } from 'lucide-react-native';
-import { getDb, ensureSeed } from './src/db';
+import { getDb, ensureSeed, listJobs } from './src/db';
+import { scheduleJobReminders } from './src/notifications';
 import { C } from './src/theme';
 import { DataCtx } from './src/ui';
 import { UpdateBanner, NativeUpdateBanner, useAutoUpdate } from './src/updates';
@@ -41,7 +42,10 @@ export default function App() {
   useEffect(() => {
     getDb()
       .then(() => ensureSeed())
-      .then(() => setReady(true))
+      .then(async () => {
+        await scheduleJobReminders(await listJobs());
+        setReady(true);
+      })
       .catch(() => setReady(true));
   }, []);
 
@@ -61,7 +65,11 @@ export default function App() {
         <AuthGate>
         <RequestsProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
-          <StatusBar barStyle="dark-content" />
+          <StatusBar barStyle="light-content" />
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, paddingTop: 10 }}>
+            <Text style={{ color: C.text, fontSize: 13, fontWeight: '700', letterSpacing: 3 }}>AESTHETIC</Text>
+            <Text style={{ color: C.accent, fontSize: 13, fontWeight: '700', letterSpacing: 3 }}>STUDIO</Text>
+          </View>
           <UpdateBanner />
           <NativeUpdateBanner />
           <View style={{ flex: 1 }}>
@@ -70,11 +78,11 @@ export default function App() {
             {tab === 2 && <Supplies />}
             {tab === 3 && <Balance />}
             {tab === 4 && <Booking />}
-            {isCreatorDevice() && <FeedbackButton />}
+            <FeedbackButton />
           </View>
           <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card, paddingVertical: 8 }}>
             {TABS.map(({ label, Icon }, i) => (
-              <TouchableOpacity key={label} style={{ flex: 1, alignItems: 'center', gap: 3 }} onPress={() => setTab(i)}>
+              <TouchableOpacity key={label} accessibilityRole="tab" accessibilityState={{ selected: tab === i }} accessibilityLabel={label} style={{ flex: 1, alignItems: 'center', gap: 3 }} onPress={() => setTab(i)}>
                 <Icon size={22} strokeWidth={1.6} color={tab === i ? C.accent : C.sub} />
                 <Text style={{ fontSize: 11, color: tab === i ? C.text : C.sub, fontWeight: tab === i ? '600' : '400' }}>{label}</Text>
               </TouchableOpacity>

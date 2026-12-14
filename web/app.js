@@ -3,7 +3,9 @@
   var CFG = window.APP_CONFIG || {};
   var TZ = 'America/Argentina/Buenos_Aires';
   var app = document.getElementById('app');
-  var slug = (new URLSearchParams(location.search).get('e') || '').toLowerCase();
+  var params = new URLSearchParams(location.search);
+  var slug = (params.get('e') || '').toLowerCase();
+  var token = (params.get('gestion') || '').toLowerCase();
 
   // Construye DOM con textContent: el contenido de usuarios nunca se interpreta como HTML
   function h(tag, attrs) {
@@ -25,21 +27,91 @@
   var dayKey = function (iso) { var p = fmt({ year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)); var o = {}; p.forEach(function (x) { o[x.type] = x.value; }); return o.year + '-' + o.month + '-' + o.day; };
   var timeStr = function (iso) { return fmt({ hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)); };
 
-  var S = { data: null, ym: null, day: null, slot: null, services: {}, catalog: null, ctype: 'whatsapp', error: '', busy: false, done: false, token: '' };
+  var S = { data: null, ym: null, day: null, slot: null, services: {}, catalog: null, ctype: 'whatsapp', error: '', busy: false, done: false, token: '', manageUrl: '' };
+  var M = { data: null, newSlot: null, error: '', message: '', busy: false, done: false };
+
+  function api(url, options) {
+    return fetch(url, options).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Error'); return j; }); });
+  }
 
   function load() {
+    if (token) return loadManage();
+    if (!slug) return;
     if (!/^[a-z0-9]{10,32}$/.test(slug)) return fail('Este enlace no es válido.');
+    app.replaceChildren(h('p', { class: 'muted center' }, 'Cargando turnos…'));
     fetch(CFG.FUNCTION_URL + '?e=' + encodeURIComponent(slug))
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Error'); return j; }); })
       .then(function (d) {
         S.data = d;
+        setMeta(d);
         var first = d.slots[0] ? dayKey(d.slots[0].at) : dayKey(new Date().toISOString());
         S.ym = first.slice(0, 7);
         render();
       })
       .catch(function (e) { fail(e.message || 'No se pudo cargar.'); });
   }
-  function fail(msg) { app.replaceChildren(h('p', { class: 'muted center' }, msg)); }
+  function setMeta(d) {
+    var name = (d && d.business && d.business.name) || 'Turnos';
+    document.title = name + ' · Turnos';
+    var desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute('content', 'Reservá tu turno en ' + name + (d && d.business && d.business.place ? ' (' + d.business.place + ')' : '') + '. Elegí día, horario y servicio online.');
+  }
+  function fail(msg) { document.title = 'Turnos'; app.replaceChildren(h('p', { class: 'muted center' }, msg)); }
+
+  function loadManage() {
+    if (!/^[0-9a-f-]{36}$/i.test(token)) return fail('Este enlace de gestión no es válido.');
+    app.replaceChildren(h('p', { class: 'muted center' }, 'Cargando tu turno...'));
+    api(CFG.FUNCTION_URL + '?action=manage&token=' + encodeURIComponent(token))
+      .then(function (d) { M.data = d; renderManage(); })
+      .catch(function (e) { fail(e.message || 'No se pudo cargar el turno.'); });
+  }
+
+  function manageBooking(intent) {
+    if (intent === 'reschedule' && !M.newSlot) return;
+    M.busy = true; M.error = ''; renderManage();
+    api(CFG.FUNCTION_URL, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'manage', token: token, intent: intent, slot_id: M.newSlot, reason: '' }),
+    }).then(function (j) {
+      M.busy = false; M.message = j.message || ''; M.done = intent === 'cancel' || intent === 'reschedule';
+      if (intent === 'reschedule' && M.data && M.data.booking) M.data.booking.startsAt = j.startsAt || M.data.booking.startsAt;
+      renderManage();
+    }).catch(function (e) { M.busy = false; M.error = e.message || 'No se pudo completar.'; renderManage(); });
+  }
+
+  function renderManage() {
+    if (!M.data) return;
+    document.title = 'Gestionar turno - ' + M.data.booking.business;
+    if (M.done) {
+      app.replaceChildren(h('div', { class: 'ok' }, h('h1', null, 'Listo'), h('p', { class: 'muted' }, M.message || 'Tu turno quedó actualizado.')));
+      return;
+    }
+    var b = M.data.booking;
+    var root = h('div', null,
+      h('div', { class: 'brand' }, h('span', { class: 'brand-a' }, 'AESTHETIC'), h('span', { class: 'brand-b' }, 'STUDIO')),
+      h('h1', null, 'Gestioná tu turno'),
+      h('div', { class: 'muted' }, b.business),
+      h('div', { class: 'card' },
+        h('h2', null, 'Turno actual'),
+        h('p', null, fmt({ dateStyle: 'full', timeStyle: 'short' }).format(new Date(b.startsAt))),
+        h('p', { class: 'muted' }, b.services.join(', ')),
+        b.depositRequired && b.depositAmount != null ? h('p', { class: 'muted' }, 'Seña: ' + money(b.depositAmount) + (b.depositDetails ? ' - ' + b.depositDetails : '')) : null,
+        h('p', { class: 'muted small' }, 'Podés cancelar hasta ' + b.cancellationHours + ' hs antes del turno.')
+      ));
+    var slots = h('div', { class: 'chips' });
+    M.data.slots.forEach(function (s) {
+      slots.appendChild(h('button', { class: 'slot' + (M.newSlot === s.id ? ' on' : ''), 'aria-pressed': M.newSlot === s.id ? 'true' : 'false', onclick: function () { M.newSlot = s.id; renderManage(); } }, timeStr(s.at) + ' hs'));
+    });
+    root.appendChild(h('div', { class: 'card' },
+      h('h2', null, 'Reprogramar'),
+      h('p', { class: 'muted small' }, 'Elegí otro horario disponible y confirmá.'),
+      slots,
+      h('button', { class: 'btn', disabled: M.busy || !M.newSlot, onclick: function () { manageBooking('reschedule'); } }, M.busy ? 'Guardando...' : 'Confirmar nuevo horario')
+    ));
+    root.appendChild(h('button', { class: 'btn danger', disabled: M.busy, onclick: function () { manageBooking('cancel'); } }, 'Cancelar turno'));
+    if (M.error) root.appendChild(h('div', { class: 'err', role: 'alert' }, M.error));
+    app.replaceChildren(root);
+  }
 
   function slotsByDay() { var m = {}; S.data.slots.forEach(function (s) { (m[dayKey(s.at)] = m[dayKey(s.at)] || []).push(s); }); return m; }
 
@@ -52,7 +124,13 @@
     for (var i = 0; i < lead; i++) grid.appendChild(h('div'));
     for (var d = 1; d <= days; d++) {
       var key = S.ym + '-' + String(d).padStart(2, '0'), has = !!by[key];
-      grid.appendChild(h('button', { class: 'day' + (S.day === key ? ' on' : ''), disabled: !has, onclick: (function (k) { return function () { S.day = k; S.slot = null; render(); }; })(key) }, d));
+      grid.appendChild(h('button', {
+        class: 'day' + (S.day === key ? ' on' : ''),
+        disabled: !has,
+        'aria-pressed': S.day === key ? 'true' : 'false',
+        'aria-label': d + ' de ' + title + (has ? '' : ' (sin turnos)'),
+        onclick: (function (k) { return function () { S.day = k; S.slot = null; render(); }; })(key),
+      }, d));
     }
     var shift = function (n) { return function () { var dt = new Date(Date.UTC(y, mo - 1 + n, 1)); S.ym = dt.getUTCFullYear() + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0'); S.day = null; S.slot = null; render(); }; };
     var box = h('div', null,
@@ -60,7 +138,7 @@
       h('div', { class: 'muted small' }, ' '), grid);
     if (S.day && by[S.day]) {
       var chips = h('div', { class: 'chips' });
-      by[S.day].forEach(function (s) { chips.appendChild(h('button', { class: 'slot' + (S.slot === s.id ? ' on' : ''), onclick: function () { S.slot = s.id; render(); } }, timeStr(s.at) + ' hs')); });
+      by[S.day].forEach(function (s) { chips.appendChild(h('button', { class: 'slot' + (S.slot === s.id ? ' on' : ''), 'aria-pressed': S.slot === s.id ? 'true' : 'false', 'aria-label': timeStr(s.at) + ' horas', onclick: function () { S.slot = s.id; render(); } }, timeStr(s.at) + ' hs')); });
       box.appendChild(chips);
     } else if (!S.data.slots.length) box.appendChild(h('p', { class: 'muted' }, 'No hay turnos disponibles por ahora.'));
     return box;
@@ -69,7 +147,7 @@
   function services() {
     var box = h('div', { class: 'chips' });
     S.data.services.forEach(function (s) {
-      box.appendChild(h('button', { class: 'chip' + (S.services[s.name] ? ' on' : ''), onclick: function () {
+      box.appendChild(h('button', { class: 'chip' + (S.services[s.name] ? ' on' : ''), 'aria-pressed': S.services[s.name] ? 'true' : 'false', onclick: function () {
         // elegir el servicio NO elige ningún diseño del catálogo (puede no tener el color/diseño que quiere)
         if (S.services[s.name]) { delete S.services[s.name]; var it = S.data.catalog.filter(function (c) { return c.id === S.catalog; })[0]; if (it && it.service === s.name) S.catalog = null; }
         else S.services[s.name] = true;
@@ -84,12 +162,12 @@
     var grid = h('div', { class: 'grid' });
     items.forEach(function (c) {
       var media = c.type === 'video' ? h('video', { src: c.url, muted: '', playsinline: '', preload: 'metadata', controls: '' }) : h('img', { src: c.url, alt: c.title, loading: 'lazy' });
-      grid.appendChild(h('div', { class: 'item' + (S.catalog === c.id ? ' on' : ''), role: 'button', tabindex: '0', onclick: function (e) {
+      grid.appendChild(h('div', { class: 'item' + (S.catalog === c.id ? ' on' : ''), role: 'button', tabindex: '0', 'aria-pressed': S.catalog === c.id ? 'true' : 'false', 'aria-label': 'Elegir diseño ' + c.title, onclick: function (e) {
         if (e.target.tagName === 'VIDEO') return;
         if (S.catalog === c.id) { S.catalog = null; }
         else { S.catalog = c.id; if (S.data.services.some(function (s) { return s.name === c.service; })) S.services[c.service] = true; } // elegir un diseño sí selecciona su servicio
         render();
-      } }, media, h('div', { class: 'meta' }, h('strong', null, c.title), h('div', { class: 'muted small' }, c.service + (c.price != null ? ' · ' + money(c.price) : '')))));
+      }, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } }, media, h('div', { class: 'meta' }, h('strong', null, c.title), h('div', { class: 'muted small' }, c.service + (c.price != null ? ' · ' + money(c.price) : '')))));
     });
     return grid;
   }
@@ -105,8 +183,8 @@
       h('label', { for: 'f-name' }, 'Nombre'), name,
       h('label', null, '¿Dónde querés recibir la confirmación?'),
       h('div', { class: 'chips' },
-        h('button', { class: 'chip' + (S.ctype === 'whatsapp' ? ' on' : ''), onclick: function () { S.ctype = 'whatsapp'; render(); } }, 'WhatsApp'),
-        h('button', { class: 'chip' + (S.ctype === 'email' ? ' on' : ''), onclick: function () { S.ctype = 'email'; render(); } }, 'Mail')),
+        h('button', { class: 'chip' + (S.ctype === 'whatsapp' ? ' on' : ''), 'aria-pressed': S.ctype === 'whatsapp' ? 'true' : 'false', onclick: function () { S.ctype = 'whatsapp'; render(); } }, 'WhatsApp'),
+        h('button', { class: 'chip' + (S.ctype === 'email' ? ' on' : ''), 'aria-pressed': S.ctype === 'email' ? 'true' : 'false', onclick: function () { S.ctype = 'email'; render(); } }, 'Mail')),
       h('label', { for: 'f-contact' }, S.ctype === 'email' ? 'Mail' : 'Celular de WhatsApp'), contact,
       h('label', { for: 'f-notes' }, 'Comentarios'), notes, hp, tsBox, btn,
       S.error ? h('div', { class: 'err', role: 'alert' }, S.error) : null);
@@ -118,18 +196,18 @@
     if (!S.slot) return err('Elegí un día y horario.');
     if (!names.length) return err('Elegí al menos un servicio.');
     if (name.trim().length < 2) return err('Escribí tu nombre.');
-    if (CFG.TURNSTILE_SITEKEY && !S.token) return err('Completá la verificación.');
+    if (CFG.TURNSTILE_SITEKEY && S.data.captcha && !S.token) return err('Completá la verificación.');
     S.busy = true; S.error = ''; render();
     fetch(CFG.FUNCTION_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       e: slug, slot_id: S.slot, name: name, contact_type: S.ctype, contact: contact, services: names, catalog_id: S.catalog, notes: notes, website: hp, token: S.token }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Error'); return j; }); })
-      .then(function () { S.done = true; S.busy = false; render(); })
+      .then(function (j) { S.done = true; S.manageUrl = j.manageUrl || ''; S.busy = false; render(); })
       .catch(function (e) { S.busy = false; S.error = e.message || 'No se pudo enviar.'; S.token = ''; render(); });
   }
   function err(m) { S.error = m; render(); }
 
   function mountTurnstile() {
-    if (!CFG.TURNSTILE_SITEKEY) return;
+    if (!S.data || !S.data.captcha || !CFG.TURNSTILE_SITEKEY) return;
     var box = document.getElementById('ts-box');
     if (!box) return;
     var go = function () { window.turnstile.render(box, { sitekey: CFG.TURNSTILE_SITEKEY, callback: function (t) { S.token = t; } }); };
@@ -141,10 +219,22 @@
 
   function render() {
     if (!S.data) return;
-    if (S.done) { app.replaceChildren(h('div', { class: 'ok' }, h('h1', null, '¡Solicitud enviada! 💅'), h('p', { class: 'muted' }, S.data.business.name + ' va a revisar tu pedido y te confirma por ' + (S.ctype === 'email' ? 'mail' : 'WhatsApp') + '.'))); return; }
+    if (S.done) {
+      var ok = h('div', { class: 'ok' },
+        h('h1', null, '¡Solicitud enviada! 💅'),
+        h('p', { class: 'muted' }, S.data.business.name + ' va a revisar tu pedido y te confirma por ' + (S.ctype === 'email' ? 'mail' : 'WhatsApp') + '.'),
+        S.manageUrl ? h('div', { class: 'card' }, h('h2', null, 'Gestioná tu turno'), h('p', { class: 'muted' }, 'Guardá este enlace: desde ahí podés reprogramar o cancelar sin llamar.'), h('a', { class: 'manage-link', href: S.manageUrl }, 'Abrir enlace de gestión')) : null);
+      app.replaceChildren(ok);
+      return;
+    }
     var keep = { n: val('f-name'), c: val('f-contact'), t: val('f-notes') };
     var root = h('div', null,
       h('h1', null, S.data.business.name), h('div', { class: 'muted' }, S.data.business.place || ''),
+      S.data.policy ? h('div', { class: 'card policy' },
+        h('div', { class: 'row' }, h('span', null, 'Duración'), h('strong', null, S.data.policy.slotMinutes + ' min')),
+        S.data.policy.depositRequired && S.data.policy.depositAmount != null ? h('div', { class: 'row' }, h('span', null, 'Seña'), h('strong', null, money(S.data.policy.depositAmount))) : null,
+        S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null,
+        h('p', { class: 'muted small' }, 'Cancelación hasta ' + S.data.policy.cancellationHours + ' hs antes · recordatorio ' + S.data.policy.reminderHours + ' hs antes')) : null,
       h('h2', null, '1. Elegí tu turno'), calendar());
     if (S.slot) {
       root.appendChild(h('h2', null, '2. ¿Qué servicio querés?')); root.appendChild(services());

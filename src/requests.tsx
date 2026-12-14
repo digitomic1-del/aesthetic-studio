@@ -2,15 +2,17 @@ import React, { createContext, useCallback, useContext, useEffect, useState, Rea
 import { View, Text, Modal, TouchableOpacity, Alert, Linking, AppState } from 'react-native';
 import { Bell, X } from 'lucide-react-native';
 import { C, R } from './theme';
-import { money, fmtTime, MONTHS } from './utils';
+import { fmtTime, MONTHS } from './utils';
 import { supabase } from './cloud';
 import { AuthCtx } from './auth';
+import { SITE_URL } from './config';
 import { S, DataCtx, Btn, Sheet } from './ui';
-import { listClients, listServices, saveClient, createJob } from './db';
+import { listClients, listJobs, listServices, saveClient, createJob, findScheduleConflict } from './db';
+import { enableReminders, scheduleJobReminders } from './notifications';
 
 export interface Req {
   id: string; slot_id: string | null; slot_starts_at: string; client_name: string; contact_type: 'whatsapp' | 'email';
-  contact_value: string; services: string[]; catalog_title: string | null; notes: string | null; status: string; created_at: string;
+  contact_value: string; services: string[]; catalog_title: string | null; notes: string | null; status: string; created_at: string; manage_token?: string | null;
 }
 interface ReqState { pending: Req[]; openList: () => void; refresh: () => Promise<void> }
 export const ReqCtx = createContext<ReqState>({ pending: [], openList: () => {}, refresh: async () => {} });
@@ -23,6 +25,7 @@ const when = (iso: string) => {
 
 function confirmationMessage(r: Req, business: string) {
   const d = new Date(r.slot_starts_at);
+  const manage = r.manage_token ? `${SITE_URL}/?gestion=${r.manage_token}` : '';
   return [
     `¡Hola ${r.client_name}! 💅`,
     `Tu turno en ${business} quedó confirmado.`,
@@ -31,7 +34,8 @@ function confirmationMessage(r: Req, business: string) {
     `🕒 ${fmtTime(r.slot_starts_at)} hs`,
     `✨ ${r.services.join(', ')}`,
     '',
-    'Gracias por elegirnos, ¡te esperamos con muchas ganas! Si necesitás reprogramar, avisanos con tiempo.',
+    'Gracias por elegirnos, ¡te esperamos con muchas ganas!',
+    manage ? `Podés reprogramar o cancelar desde acá: ${manage}` : 'Si necesitás reprogramar, avisanos con tiempo.',
   ].join('\n');
 }
 
@@ -75,10 +79,14 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<Req | null>(null);
 
-  const refresh = useCallback(async () => {
-    if (!session) { setPending([]); return; }
-    const { data } = await supabase.from('appointment_requests').select('*').eq('status', 'pending').order('created_at');
-    setPending((data as Req[] | null) ?? []);
+  const shown = session ? pending : [];
+
+  const refresh = useCallback((): Promise<void> => {
+    if (!session) return Promise.resolve();
+    return Promise.resolve(
+      supabase.from('appointment_requests').select('*').eq('status', 'pending').order('created_at')
+        .then(({ data }) => { setPending((data as Req[] | null) ?? []); }),
+    );
   }, [session]);
 
   useEffect(() => {
@@ -90,13 +98,21 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   }, [session, refresh]);
 
   const accept = async (r: Req) => {
+    const conflict = await findScheduleConflict(new Date(r.slot_starts_at));
+    if (conflict) {
+      return Alert.alert('Horario ocupado', 'Ya tenés un turno agendado en ese horario. Rechazá la solicitud o reprogramá la agenda antes de aceptar.');
+    }
     const { error } = await supabase.from('appointment_requests').update({ status: 'accepted' }).eq('id', r.id);
     if (error) return Alert.alert('No se pudo aceptar', 'Probá de nuevo.');
+    const { data: manageToken } = profile
+      ? await supabase.rpc('create_manage_token', { p_req: r.id, p_owner: profile.id })
+      : { data: null };
     await registerLocal(r);
+    if (await enableReminders()) await scheduleJobReminders(await listJobs());
     bump();
     setPending((p) => p.filter((x) => x.id !== r.id));
     setListOpen(false);
-    setConfirm(r);
+    setConfirm({ ...r, manage_token: typeof manageToken === 'string' ? manageToken : r.manage_token });
   };
   const reject = (r: Req) =>
     Alert.alert('No aceptar el turno', 'El horario vuelve a quedar disponible.', [
@@ -107,12 +123,12 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
       } },
     ]);
 
-  const single = !listOpen && !confirm && pending.length === 1 && !dismissed.includes(pending[0].id) ? pending[0] : null;
+  const single = !listOpen && !confirm && shown.length === 1 && !dismissed.includes(shown[0].id) ? shown[0] : null;
   const business = profile ? profile.business_name : 'el estudio';
   const msg = confirm ? confirmationMessage(confirm, business) : '';
 
   return (
-    <ReqCtx.Provider value={{ pending, openList: () => setListOpen(true), refresh }}>
+    <ReqCtx.Provider value={{ pending: shown, openList: () => setListOpen(true), refresh }}>
       {children}
       <Modal visible={!!single} transparent animationType="fade" onRequestClose={() => { if (single) setDismissed((d) => [...d, single.id]); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(28,28,30,0.45)', justifyContent: 'center', padding: 20 }}>
@@ -127,8 +143,8 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
           </View>
         </View>
       </Modal>
-      <Sheet visible={listOpen} title={`Solicitudes (${pending.length})`} onClose={() => setListOpen(false)}>
-        {pending.length ? pending.map((r) => <ReqCard key={r.id} r={r} onAccept={() => accept(r)} onReject={() => reject(r)} />) : <Text style={S.sub}>No hay solicitudes pendientes.</Text>}
+      <Sheet visible={listOpen} title={`Solicitudes (${shown.length})`} onClose={() => setListOpen(false)}>
+        {shown.length ? shown.map((r) => <ReqCard key={r.id} r={r} onAccept={() => accept(r)} onReject={() => reject(r)} />) : <Text style={S.sub}>No hay solicitudes pendientes.</Text>}
       </Sheet>
       <Sheet visible={!!confirm} title="Turno aceptado" onClose={() => setConfirm(null)}>
         {confirm ? (
@@ -140,6 +156,9 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
             ) : (
               <Btn title="Enviar por mail" onPress={() => Linking.openURL(`mailto:${confirm.contact_value}?subject=${encodeURIComponent('Tu turno está confirmado')}&body=${encodeURIComponent(msg)}`)} />
             )}
+            {confirm.manage_token ? (
+              <Btn kind="ghost" title="Abrir enlace de gestión" onPress={() => Linking.openURL(`${SITE_URL}/?gestion=${confirm.manage_token}`).catch(() => Alert.alert('No se pudo abrir el enlace'))} style={{ marginTop: 10 }} />
+            ) : null}
             <Btn kind="ghost" title="Listo" onPress={() => setConfirm(null)} style={{ marginTop: 10 }} />
           </>
         ) : null}

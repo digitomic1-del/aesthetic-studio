@@ -20,15 +20,39 @@ export function provinceFromRegion(region: string | null | undefined, city?: str
   return hit ? hit.name : null;
 }
 
-/** Celular argentino: código de área (2-4 dígitos, sin 0) + número (sin 15) = 10 dígitos. Devuelve 549XXXXXXXXXX. */
-export function normalizeArPhone(area: string, number: string): string | null {
-  const a = area.replace(/\D/g, '').replace(/^0/, '');
-  let n = number.replace(/\D/g, '');
-  if (n.startsWith('15')) n = n.slice(2);
-  if (a.length < 2 || a.length > 4 || a.length + n.length !== 10) return null;
-  return '549' + a + n;
+/** Normaliza celular argentino a formato WhatsApp 549 + código de área + número (13 dígitos).
+ *  Acepta formatos comunes: con/sin +54, con/sin 9, con/sin 0, con/sin 15, espacios/guiones. */
+export function normalizeArPhone(rawOrArea: string, number?: string): string | null {
+  let d = (number === undefined ? rawOrArea : `${rawOrArea}${number}`).replace(/\D/g, '');
+  d = d.replace(/^00/, '');
+  if (d.startsWith('549') && d.length === 13) return d;
+  if (d.startsWith('54') && !d.startsWith('549') && d.length === 12) return '549' + d.slice(2);
+  if (d.startsWith('9') && d.length === 11) return '54' + d;
+  if (d.startsWith('0')) d = d.slice(1);
+  if (d.length === 12 || d.length === 11) {
+    for (const pos of [2, 3, 4]) {
+      if (d.slice(pos, pos + 2) === '15') {
+        const c = d.slice(0, pos) + d.slice(pos + 2);
+        if (c.length === 10) return '549' + c;
+      }
+    }
+  }
+  if (d.length === 10) return '549' + d;
+  return null;
 }
 
+const AREAS = Array.from(new Set(PROVINCES.map((p) => p.area).concat(['11']))).sort((a, b) => b.length - a.length);
+
+/** Formato legible para mostrar: +54 9 381 412-3456 */
+export function formatArPhone(phone: string | null | undefined): string {
+  const d = String(phone || '').replace(/\D/g, '');
+  if (!d.startsWith('549') || d.length !== 13) return phone || '';
+  const rest = d.slice(3);
+  const area = AREAS.find((a) => rest.startsWith(a)) ?? rest.slice(0, 3);
+  const num = rest.slice(area.length);
+  const pretty = num.length > 4 ? `${num.slice(0, -4)}-${num.slice(-4)}` : num;
+  return `+54 9 ${area} ${pretty}`;
+}
 export const isEmail = (s: string) => /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(s.trim());
 
 export function passwordProblem(pw: string): string | null {

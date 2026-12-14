@@ -39,3 +39,16 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Lecciones aprendidas (Estudio de Uñas y futuras apps)
+
+- Editar archivos con acentos usando las herramientas `read`/`edit`, nunca `Get-Content -Raw` + `Set-Content` en PowerShell: produjo mojibake y reemplazos `NOTFOUND`.
+- Antes de reemplazar una función en `src/db.ts`, leer su bloque completo y verificar que no se pise otra firma. Pasó con `createJob`/`updateJob`; validar con `npx tsc --noEmit`.
+- El ejecutable del panel debe generarse en `panel/dist/PanelApps.exe`; `panel/build/` y `panel/*.spec` están ignorados por git.
+- `opencode` en Windows: resolver `opencode.cmd`/`opencode.ps1` al `node_modules/opencode-ai/bin/opencode.exe` real; usar `--dir`, `--continue` y `--auto` solo si el CLI los acepta.
+- El topic de diagnóstico debe ser idéntico en `panel/app.py` y `src/telemetry.tsx`; los mensajes son anónimos y visibles en ntfy, nunca incluir datos personales.
+- No cambiar `version`/`versionCode` ni `runtimeVersion` para enviar OTA a una APK ya instalada. Usar `eas update --environment preview` y verificar con `eas update:list`.
+- La clave `anon` es pública por diseño; la `service_role` solo vive en la Edge Function de Supabase. No incluir secretos en `src/config.ts`.
+- Tras cada tanda de cambios: `npx tsc --noEmit`, `npx expo lint`, probar los flujos tocados y recién después publicar OTA.
+- Toda app con cuentas o datos personales debe tener Política de Privacidad y Términos en `web/`, enlazados en el registro y en Ajustes; incluir diagnóstico anónimo, seguridad/RLS y un canal de baja de datos.
+- El dictado por voz usa `expo-speech-recognition`, que es nativo: requiere build nuevo. La OTA del runtime 1.3.0 solo actualiza el JS sobre esa APK; mantener el fallback de escritura si falla el permiso o el servicio.

@@ -9,7 +9,7 @@ import * as Updates from 'expo-updates';
  * lee, los pasa al asistente IA y publica la corrección por OTA (EAS Update).
  * El identificador debe coincidir con TELEMETRY_TOPIC en panel/app.py.
  */
-export const TELEMETRY_TOPIC = 'estudio-unas-diag-7f3c9a2e5b8d4c1f';
+export const TELEMETRY_TOPIC = 'aesthetic-studio-diag-9d6e2c7b4a1f';
 const NTFY = 'https://ntfy.sh';
 const QUEUE_KEY = 'diag_queue_v1';
 const ENABLED_KEY = 'diag_enabled_v1';
@@ -32,6 +32,22 @@ let enabled = true;
 let flushing = false;
 let started = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
+
+export type TelemetrySignal = {
+  topic: string;
+  url: string;
+  at: string;
+  ok: boolean | null;
+  kind: DiagKind | '';
+  message: string;
+  payload: string;
+};
+
+let lastSignal: TelemetrySignal | null = null;
+
+export function getTelemetrySignal(): TelemetrySignal | null {
+  return lastSignal;
+}
 
 function meta() {
   return {
@@ -125,19 +141,32 @@ function scheduleFlush(ms: number) {
 }
 
 async function sendEvent(ev: DiagEvent): Promise<boolean> {
+  const url = `${NTFY}/${TELEMETRY_TOPIC}`;
+  const payload = JSON.stringify(ev);
+  lastSignal = {
+    topic: TELEMETRY_TOPIC,
+    url,
+    at: new Date().toISOString(),
+    ok: null,
+    kind: ev.kind,
+    message: ev.message,
+    payload,
+  };
   try {
-    const res = await fetch(`${NTFY}/${TELEMETRY_TOPIC}`, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain',
-        Title: 'Estudio de Uñas',
+        Title: 'Aesthetic Studio',
         Priority: ev.kind === 'error' || ev.kind === 'crash' ? 'high' : 'default',
         Tags: ev.kind,
       },
-      body: JSON.stringify(ev),
+      body: payload,
     });
+    lastSignal = { ...lastSignal, ok: res.ok, at: new Date().toISOString() };
     return res.ok;
   } catch {
+    lastSignal = { ...lastSignal, ok: false, at: new Date().toISOString() };
     return false;
   }
 }

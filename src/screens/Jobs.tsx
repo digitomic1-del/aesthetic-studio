@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Plus, Camera, Image as ImageIcon, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { C } from '../theme';
 import { money, fmtDT, num, MONTHS } from '../utils';
-import { Client, ServiceFull, JobItem, listJobs, listClients, listServices, saveClient, createJob, voidJob, completeJob, restoreJob, getJobServices, photoUri } from '../db';
+import { Client, ServiceFull, JobItem, listJobs, listClients, listServices, saveClient, createJob, updateJob, voidJob, completeJob, restoreJob, getJobServices, getJobServiceIds, photoUri } from '../db';
 import { BellButton } from '../requests';
 import { S, DataCtx, Header, Btn, Field, Chip, Sheet, Photo, pickDateTime } from '../ui';
 
@@ -26,7 +26,7 @@ export function JobRow({ job, onPress }: { job: JobItem; onPress: () => void }) 
   );
 }
 
-export function JobDetail({ job, onClose }: { job: JobItem | null; onClose: () => void }) {
+export function JobDetail({ job, onClose, onEdit }: { job: JobItem | null; onClose: () => void; onEdit?: (job: JobItem) => void }) {
   const { bump } = useContext(DataCtx);
   const [svcs, setSvcs] = useState<{ name: string; price: number }[]>([]);
   useEffect(() => {
@@ -45,6 +45,7 @@ export function JobDetail({ job, onClose }: { job: JobItem | null; onClose: () =
             {job.status === 'scheduled' ? (
               <Btn title="Marcar como realizado" onPress={async () => { await completeJob(job.id); bump(); onClose(); }} />
             ) : null}
+            {onEdit ? <Btn kind="ghost" title="Editar trabajo o turno" onPress={() => onEdit(job)} /> : null}
             <Btn kind="danger" title={job.status === 'scheduled' ? 'Anular turno' : 'Anular trabajo'} onPress={confirmVoid} />
           </View>
         )
@@ -78,36 +79,34 @@ export function JobDetail({ job, onClose }: { job: JobItem | null; onClose: () =
   );
 }
 
-function JobForm({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: () => void; job?: JobItem | null }) {
   const { bump } = useContext(DataCtx);
   const [clients, setClients] = useState<Client[]>([]);
   const [services, setServices] = useState<ServiceFull[]>([]);
-  const [clientId, setClientId] = useState<number | null>(null);
+  const [clientId, setClientId] = useState<number | null>(job ? job.client_id : null);
   const [newMode, setNewMode] = useState(false);
   const [nName, setNName] = useState('');
   const [nPhone, setNPhone] = useState('');
   const [nNotes, setNNotes] = useState('');
   const [sel, setSel] = useState<number[]>([]);
-  const [date, setDate] = useState(new Date());
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [details, setDetails] = useState('');
-  const [price, setPrice] = useState('');
-  const [touched, setTouched] = useState(false);
+  const [date, setDate] = useState(job ? new Date(job.date) : new Date());
+  const [photo, setPhoto] = useState<string | null>(job ? job.photo : null);
+  const [details, setDetails] = useState(job ? job.details : '');
+  const [price, setPrice] = useState(job ? String(job.price) : '');
+  const [touched, setTouched] = useState(!!job);
   const [saving, setSaving] = useState(false);
-  const [scheduled, setScheduled] = useState(false);
+  const [scheduled, setScheduled] = useState(job ? job.status === 'scheduled' : false);
 
   useEffect(() => {
     if (!visible) return;
     listClients().then(setClients);
     listServices().then(setServices);
-    setClientId(null); setNewMode(false); setNName(''); setNPhone(''); setNNotes('');
-    setSel([]); setDate(new Date()); setPhoto(null); setDetails(''); setPrice(''); setTouched(false); setSaving(false); setScheduled(false);
-  }, [visible]);
+    if (job) getJobServiceIds(job.id).then(setSel);
+  }, [visible, job]);
 
   const total = services.filter((s) => sel.includes(s.id)).reduce((a, s) => a + s.price, 0);
-  useEffect(() => {
-    if (!touched) setPrice(total ? String(total) : '');
-  }, [total, touched]);
+  const effectivePrice = touched ? price : total ? String(total) : '';
+  const photoSrc = photo ? (photo.includes('/') ? photo : photoUri(photo)) : null;
 
   const toggle = (id: number) => setSel((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
 
@@ -131,17 +130,21 @@ function JobForm({ visible, onClose }: { visible: boolean; onClose: () => void }
     setSaving(true);
     try {
       if (newMode) cid = await saveClient({ name: nName.trim(), phone: nPhone.trim(), notes: nNotes.trim() });
-      await createJob({ clientId: cid as number, serviceIds: sel, date, photo, details: details.trim(), price: num(price), scheduled });
+      if (job) {
+        await updateJob({ id: job.id, clientId: cid as number, serviceIds: sel, date, photo, details: details.trim(), price: num(effectivePrice), scheduled });
+      } else {
+        await createJob({ clientId: cid as number, serviceIds: sel, date, photo, details: details.trim(), price: num(effectivePrice), scheduled });
+      }
       bump();
       onClose();
-    } catch {
+    } catch (e) {
       setSaving(false);
-      Alert.alert('No se pudo guardar', 'Probá de nuevo.');
+      Alert.alert('No se pudo guardar', e instanceof Error ? e.message : 'Probá de nuevo.');
     }
   };
 
   return (
-    <Sheet visible={visible} title="Nuevo trabajo o turno" onClose={onClose} footer={<Btn title={scheduled ? 'Agendar turno' : 'Guardar trabajo'} onPress={save} />}>
+    <Sheet visible={visible} title={job ? 'Editar trabajo o turno' : 'Nuevo trabajo o turno'} onClose={onClose} footer={<Btn title={job ? 'Guardar cambios' : scheduled ? 'Agendar turno' : 'Guardar trabajo'} onPress={save} />}>
       <View style={{ flexDirection: 'row', marginBottom: 8 }}>
         <Chip label="Ya realizado" active={!scheduled} onPress={() => setScheduled(false)} />
         <Chip label="Agendar turno" active={scheduled} onPress={() => setScheduled(true)} />
@@ -174,13 +177,13 @@ function JobForm({ visible, onClose }: { visible: boolean; onClose: () => void }
 
       <Text style={S.label}>Foto del trabajo</Text>
       <View style={[S.row, { gap: 12, marginBottom: 14 }]}>
-        {photo ? <Image source={{ uri: photo }} style={{ width: 72, height: 72, borderRadius: 12 }} /> : <Photo name={null} size={72} />}
+        {photoSrc ? <Image source={{ uri: photoSrc }} style={{ width: 72, height: 72, borderRadius: 12 }} /> : <Photo name={null} size={72} />}
         <Btn kind="ghost" title="Cámara" icon={<Camera size={18} color={C.text} />} onPress={takePhoto} />
         <Btn kind="ghost" title="Galería" icon={<ImageIcon size={18} color={C.text} />} onPress={pickPhoto} />
       </View>
 
       <Field label="Qué se hizo (colores, diseño, largo, observaciones)" value={details} onChangeText={setDetails} multiline />
-      <Field label="Precio cobrado ($)" value={price} onChangeText={(v) => { setTouched(true); setPrice(v); }} keyboardType="decimal-pad" />
+      <Field label="Precio cobrado ($)" value={effectivePrice} onChangeText={(v) => { setTouched(true); setPrice(v); }} keyboardType="decimal-pad" />
     </Sheet>
   );
 }
@@ -193,13 +196,13 @@ export default function Jobs() {
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<JobItem | null>(null);
+  const [editing, setEditing] = useState<JobItem | null>(null);
   const [mode, setMode] = useState<'month' | 'year'>('month');
   const [cursor, setCursor] = useState(new Date());
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(() => {
-    listJobs().then(setJobs);
-    setNow(Date.now());
+    listJobs().then((data) => { setJobs(data); setNow(Date.now()); });
   }, []);
   useEffect(() => { load(); }, [tick, load]);
   // cada 30 s se refresca: los anulados que pasan de 1 hora desaparecen solos
@@ -233,7 +236,7 @@ export default function Jobs() {
     <View style={S.screen}>
       <Header title="Agenda y trabajos" right={<BellButton />} />
       <View style={{ paddingHorizontal: 20, marginBottom: 12 }}>
-        <Btn title="Nuevo trabajo o turno" icon={<Plus size={18} color="#fff" />} onPress={() => setOpen(true)} />
+        <Btn title="Nuevo trabajo o turno" icon={<Plus size={18} color="#fff" />} onPress={() => { setEditing(null); setOpen(true); }} />
       </View>
       <View style={{ flexDirection: 'row', paddingHorizontal: 20 }}>
         <Chip label="Mes" active={mode === 'month'} onPress={() => setMode('month')} />
@@ -271,8 +274,8 @@ export default function Jobs() {
         )}
         ListEmptyComponent={<Text style={[S.sub, { textAlign: 'center', marginTop: 40 }]}>No hay trabajos ni turnos en este período.</Text>}
       />
-      <JobForm visible={open} onClose={() => setOpen(false)} />
-      <JobDetail job={detail} onClose={() => setDetail(null)} />
+      <JobForm key={open ? (editing ? `edit-${editing.id}` : 'new') : 'closed'} visible={open} job={editing} onClose={() => { setOpen(false); setEditing(null); }} />
+      <JobDetail job={detail} onClose={() => setDetail(null)} onEdit={(j) => { setDetail(null); setEditing(j); setOpen(true); }} />
     </View>
   );
 }

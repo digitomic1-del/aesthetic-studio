@@ -10,20 +10,18 @@ import SettingsSheet from './Settings';
 /* ---------- Catálogo ---------- */
 function ServiceForm({ service, visible, onClose }: { service: ServiceFull | null; visible: boolean; onClose: () => void }) {
   const { bump } = useContext(DataCtx);
-  const [name, setName] = useState('');
-  const [price, setPrice] = useState('');
+  const [name, setName] = useState(service ? service.name : '');
+  const [price, setPrice] = useState(service ? String(service.price) : '');
   const [supplies, setSupplies] = useState<Supply[]>([]);
-  const [uses, setUses] = useState<Record<number, number>>({});
-
-  useEffect(() => {
-    if (!visible) return;
-    listSupplies().then(setSupplies);
-    setName(service ? service.name : '');
-    setPrice(service ? String(service.price) : '');
+  const [uses, setUses] = useState<Record<number, number>>(() => {
     const u: Record<number, number> = {};
     if (service) service.recipe.forEach((r) => { u[r.supply_id] = r.uses; });
-    setUses(u);
-  }, [visible, service]);
+    return u;
+  });
+
+  useEffect(() => {
+    if (visible) listSupplies().then(setSupplies);
+  }, [visible]);
 
   const step = (id: number, d: number) => setUses((c) => ({ ...c, [id]: Math.max(0, (c[id] || 0) + d) }));
   const cost = supplies.reduce((a, s) => a + (uses[s.id] || 0) * (s.uses_total > 0 ? s.cost / s.uses_total : 0), 0);
@@ -84,7 +82,7 @@ function Catalog() {
         </TouchableOpacity>
       ))}
       {!list.length ? <Text style={[S.sub, { textAlign: 'center', marginTop: 30 }]}>Sin servicios. Creá el primero para poder cargar trabajos.</Text> : null}
-      <ServiceForm service={form.service} visible={form.open} onClose={() => setForm({ open: false, service: null })} />
+      <ServiceForm key={form.open ? String(form.service?.id ?? 'new') : 'closed'} service={form.service} visible={form.open} onClose={() => setForm({ open: false, service: null })} />
     </ScrollView>
   );
 }
@@ -183,7 +181,7 @@ export default function Balance() {
   const [settings, setSettings] = useState(false);
   return (
     <View style={S.screen}>
-      <Header title="Servicios y balance" right={<TouchableOpacity onPress={() => setSettings(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}><Gear size={24} strokeWidth={1.6} color={C.text} /></TouchableOpacity>} />
+      <Header title="Servicios y balance" right={<TouchableOpacity onPress={() => setSettings(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Ajustes de balance" accessibilityRole="button"><Gear size={24} strokeWidth={1.6} color={C.text} /></TouchableOpacity>} />
       <View style={{ flexDirection: 'row', paddingHorizontal: 20 }}>
         <Chip label="Balance y cuota" active={sub === 'balance'} onPress={() => setSub('balance')} />
         <Chip label="Catálogo de servicios" active={sub === 'catalog'} onPress={() => setSub('catalog')} />

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import * as Updates from 'expo-updates';
-import { Linking } from 'react-native';
 import { C, R } from './theme';
 import { SITE_URL } from './config';
 
@@ -22,28 +21,64 @@ export async function applyUpdate() {
   await Updates.reloadAsync();
 }
 
+let autoUpdateAttempted = false;
+
+/**
+ * Aplica automáticamente una actualización OTA al iniciar (solo producción).
+ * Descarga y recarga una sola vez por sesión para evitar bucles.
+ */
+export async function autoApplyUpdate(): Promise<boolean> {
+  if (autoUpdateAttempted) return false;
+  autoUpdateAttempted = true;
+  if (__DEV__ || !Updates.isEnabled) return false;
+  try {
+    const r = await Updates.checkForUpdateAsync();
+    if (!r.isAvailable) return false;
+    await Updates.fetchUpdateAsync();
+    await Updates.reloadAsync();
+    return true;
+  } catch {
+    return false; // sin internet u otro fallo: la app sigue con la versión actual
+  }
+}
+
+/** Hook que intenta aplicar una OTA al montar el componente raíz. */
+export function useAutoUpdate() {
+  useEffect(() => {
+    autoApplyUpdate();
+  }, []);
+}
+
 export function UpdateBanner() {
-  const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<'idle' | 'applying' | 'error'>('idle');
 
   useEffect(() => {
-    checkForUpdate().then((r) => setAvailable(r === 'available'));
-  }, []);
+    let on = true;
+    const t = setInterval(async () => {
+      if (!on || busy || state === 'applying') return;
+      const r = await checkForUpdate();
+      if (!on || r !== 'available') return;
+      setState('applying');
+      setBusy(true);
+      try {
+        await applyUpdate();
+      } catch {
+        if (on) { setBusy(false); setState('error'); }
+      }
+    }, 5 * 60 * 1000);
+    return () => { on = false; clearInterval(t); };
+  }, [busy, state]);
 
-  if (!available) return null;
+  if (state !== 'error') return null;
   return (
     <View style={{ margin: 12, marginBottom: 0, padding: 14, borderRadius: R, backgroundColor: C.card, borderWidth: 1, borderColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Text style={{ flex: 1, color: C.text, fontSize: 14 }}>Hay una nueva actualización disponible</Text>
-      <TouchableOpacity
-        disabled={busy}
-        onPress={async () => {
-          setBusy(true);
-          try { await applyUpdate(); } catch { setBusy(false); }
-        }}
-        style={{ backgroundColor: C.accent, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 }}
-      >
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '600' }}>Actualizar ahora</Text>}
-      </TouchableOpacity>
+      <Text style={{ flex: 1, color: C.text, fontSize: 14 }}>No se pudo aplicar la actualización.</Text>
+      {busy ? <ActivityIndicator color={C.accent} /> : (
+        <TouchableOpacity onPress={async () => { setBusy(true); setState('applying'); try { await applyUpdate(); } catch { setBusy(false); setState('error'); } }} style={{ backgroundColor: C.accent, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 }}>
+          <Text style={{ color: '#fff', fontWeight: '600' }}>Reintentar</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -78,23 +113,13 @@ export async function checkNativeUpdate(): Promise<NativeUpdate | null> {
 
 export function NativeUpdateBanner() {
   const [info, setInfo] = useState<NativeUpdate | null>(null);
-  const [hidden, setHidden] = useState(false);
   useEffect(() => { checkNativeUpdate().then(setInfo); }, []);
-  if (!info || hidden) return null;
+  if (!info) return null;
   return (
-    <View style={{ margin: 12, marginBottom: 0, padding: 14, borderRadius: R, backgroundColor: C.card, borderWidth: 1, borderColor: C.accent, gap: 10 }}>
-      <View>
-        <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>Nueva versión {info.version}</Text>
-        {info.notes ? <Text style={{ color: C.sub, fontSize: 12, marginTop: 2 }}>{info.notes}</Text> : null}
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <TouchableOpacity onPress={() => setHidden(true)} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: C.border }}>
-          <Text style={{ color: C.text, fontWeight: '600' }}>Después</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => Linking.openURL(info.apkUrl).catch(() => {})} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: C.accent }}>
-          <Text style={{ color: '#fff', fontWeight: '600' }}>Descargar</Text>
-        </TouchableOpacity>
-      </View>
+    <View style={{ margin: 12, marginBottom: 0, padding: 14, borderRadius: R, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, gap: 6 }}>
+      <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>Nueva versión base {info.version} disponible</Text>
+      <Text style={{ color: C.sub, fontSize: 12 }}>Las mejoras se aplican automáticamente. Esta versión base se instalará cuando el dispositivo lo permita.</Text>
+      {info.notes ? <Text style={{ color: C.sub, fontSize: 12 }}>{info.notes}</Text> : null}
     </View>
   );
 }

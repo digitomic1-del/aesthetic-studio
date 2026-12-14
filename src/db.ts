@@ -8,7 +8,7 @@ export interface ServiceFull { id: number; name: string; price: number; cost: nu
 export interface JobItem {
   id: number; client_id: number | null; client_name: string | null; date: string;
   photo: string | null; details: string; price: number; cost: number; voided: number; services: string;
-  status: string; voided_at: string | null;
+  status: string; voided_at: string | null; catalog_item_id: string | null; catalog_skipped: number;
 }
 export interface Settings { target: number; mode: 'priority' | 'percent'; pct: number }
 
@@ -38,6 +38,11 @@ CREATE TABLE IF NOT EXISTS clients(id INTEGER PRIMARY KEY AUTOINCREMENT, name TE
   ALTER TABLE jobs ADD COLUMN voided_at TEXT;
   INSERT OR IGNORE INTO settings(key, value) SELECT 'legacy_free', '1' WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'seeded');
   `,
+  // 3: vínculo entre un trabajo realizado y su publicación en el catálogo online.
+  `
+  ALTER TABLE jobs ADD COLUMN catalog_item_id TEXT;
+  ALTER TABLE jobs ADD COLUMN catalog_skipped INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 async function migrate(db: SQLite.SQLiteDatabase) {
@@ -58,7 +63,7 @@ let dbp: Promise<SQLite.SQLiteDatabase> | null = null;
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbp) {
     dbp = (async () => {
-      const db = await SQLite.openDatabaseAsync('studio.db');
+      const db = await SQLite.openDatabaseAsync('aesthetic-studio.db');
       await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
       await migrate(db);
       return db;
@@ -94,6 +99,14 @@ export async function saveSettings(s: Settings) {
   await kvSet('quota_target', String(s.target));
   await kvSet('quota_mode', s.mode);
   await kvSet('quota_pct', String(s.pct));
+}
+export async function getReminderHours(): Promise<number> {
+  const h = await kvGet('reminder_hours');
+  const n = h ? Number(h) : 24;
+  return isFinite(n) && n >= 1 && n <= 168 ? n : 24;
+}
+export async function saveReminderHours(hours: number) {
+  await kvSet('reminder_hours', String(Math.min(168, Math.max(1, Math.round(hours)))));
 }
 
 /* ---------- Fotos (almacenamiento interno) ---------- */
@@ -224,6 +237,38 @@ export async function getJobServices(jobId: number) {
   const db = await getDb();
   return db.getAllAsync<{ name: string; price: number }>('SELECT name, price FROM job_services WHERE job_id = ?', [jobId]);
 }
+export async function getJobServiceIds(jobId: number): Promise<number[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ service_id: number | null }>('SELECT service_id FROM job_services WHERE job_id = ?', [jobId]);
+  return rows.map((r) => r.service_id).filter((id): id is number => id != null);
+}
+
+/** Trabajos realizados, con foto y todavía sin publicar en el catálogo online. */
+export async function listJobsForCatalog(): Promise<JobItem[]> {
+  const db = await getDb();
+  await purgeExpiredVoids();
+  return db.getAllAsync<JobItem>(
+    `${JOB_SELECT} WHERE j.voided = 0 AND j.status = 'done' AND j.photo IS NOT NULL AND j.catalog_item_id IS NULL AND j.catalog_skipped = 0 ORDER BY j.date DESC`
+  );
+}
+
+/** Vincula un trabajo con el item del catálogo (uuid de Supabase) para no duplicarlo. */
+export async function setJobCatalogItem(jobId: number, itemId: string) {
+  const db = await getDb();
+  await db.runAsync('UPDATE jobs SET catalog_item_id = ?, catalog_skipped = 0 WHERE id = ?', [itemId, jobId]);
+}
+
+/** Oculta un trabajo de la lista de pendientes sin publicarlo. */
+export async function skipJobCatalog(jobId: number) {
+  const db = await getDb();
+  await db.runAsync('UPDATE jobs SET catalog_skipped = 1 WHERE id = ?', [jobId]);
+}
+
+/** Si se elimina el item del catálogo, el trabajo vuelve a quedar pendiente. */
+export async function clearJobCatalogByItem(itemId: string) {
+  const db = await getDb();
+  await db.runAsync('UPDATE jobs SET catalog_item_id = NULL, catalog_skipped = 0 WHERE catalog_item_id = ?', [itemId]);
+}
 
 async function applyUsage(db: SQLite.SQLiteDatabase, jobId: number, serviceIds: number[]): Promise<number> {
   const need: Record<number, number> = {};
@@ -248,12 +293,80 @@ async function applyUsage(db: SQLite.SQLiteDatabase, jobId: number, serviceIds: 
   return cost;
 }
 
+export async function updateJob(p: {
+  id: number; clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean;
+}): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    const cur = await db.getFirstAsync<{ status: string; voided: number; photo: string | null }>('SELECT status, voided, photo FROM jobs WHERE id = ?', [p.id]);
+    if (!cur || cur.voided) return;
+    let photoName = cur.photo;
+    if (p.photo === null) {
+      if (cur.photo) deletePhotoFile(cur.photo);
+      photoName = null;
+    } else if (p.photo !== cur.photo) {
+      const looksNew = p.photo.includes('/') || p.photo.includes('\\');
+      if (looksNew) {
+        if (cur.photo) deletePhotoFile(cur.photo);
+        photoName = persistPhoto(p.photo);
+      } else {
+        photoName = p.photo;
+      }
+    }
+    const scheduled = !!p.scheduled;
+    if (scheduled) {
+      const conflict = await findScheduleConflict(p.date, p.id);
+      if (conflict) throw new Error('Ya hay otro turno agendado en ese horario.');
+    }
+    // Revertir uso de insumos si el trabajo ya estaba realizado.
+    if (cur.status === 'done') {
+      const rows = await db.getAllAsync<{ supply_id: number; uses: number }>('SELECT supply_id, uses FROM job_usage WHERE job_id = ?', [p.id]);
+      for (const u of rows) {
+        await db.runAsync('UPDATE supplies SET stock = stock + ? WHERE id = ?', [u.uses, u.supply_id]);
+      }
+      await db.runAsync('DELETE FROM job_usage WHERE job_id = ?', [p.id]);
+    }
+    await db.runAsync('DELETE FROM job_services WHERE job_id = ?', [p.id]);
+    for (const sid of p.serviceIds) {
+      const svc = await db.getFirstAsync<{ id: number; name: string; price: number }>('SELECT * FROM services WHERE id=?', [sid]);
+      if (svc) await db.runAsync('INSERT INTO job_services(job_id, service_id, name, price) VALUES (?,?,?,?)', [p.id, svc.id, svc.name, svc.price]);
+    }
+    let cost = 0;
+    const nextStatus = scheduled ? 'scheduled' : 'done';
+    if (!scheduled) {
+      cost = await applyUsage(db, p.id, p.serviceIds);
+    }
+    await db.runAsync(
+      'UPDATE jobs SET client_id=?, date=?, photo=?, details=?, price=?, cost=?, status=? WHERE id=?',
+      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, cost, nextStatus, p.id]
+    );
+  });
+}
+
+const SCHEDULE_WINDOW_MS = 30 * 60 * 1000;
+
+/** Busca otro turno agendado que se solape con `date` (ventana de 30 min). Devuelve null si está libre. */
+export async function findScheduleConflict(date: Date, excludeId?: number) {
+  const db = await getDb();
+  const t = date.getTime();
+  if (!Number.isFinite(t)) return null;
+  const rows = await db.getAllAsync<{ id: number; date: string; client_id: number }>(
+    "SELECT id, date, client_id FROM jobs WHERE voided = 0 AND status = 'scheduled' AND id != ?",
+    [excludeId ?? -1]
+  );
+  return rows.find((r) => Math.abs(new Date(r.date).getTime() - t) < SCHEDULE_WINDOW_MS) ?? null;
+}
+
 export async function createJob(p: {
   clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean;
 }): Promise<number> {
   const db = await getDb();
   const photoName = p.photo ? persistPhoto(p.photo) : null;
   const scheduled = !!p.scheduled;
+  if (scheduled) {
+    const conflict = await findScheduleConflict(p.date);
+    if (conflict) throw new Error('Ya hay un turno agendado en ese horario.');
+  }
   let jobId = 0;
   await db.withTransactionAsync(async () => {
     const ins = await db.runAsync(
@@ -312,6 +425,56 @@ export async function restoreJob(id: number): Promise<boolean> {
     }
   });
   return true;
+}
+
+/* ---------- Backup / restauración (portapapeles) ---------- */
+export async function exportData(): Promise<string> {
+  const db = await getDb();
+  const [clients, supplies, services, recipe, jobs, jobServices, jobUsage, settings] = await Promise.all([
+    db.getAllAsync('SELECT * FROM clients ORDER BY id'),
+    db.getAllAsync('SELECT * FROM supplies ORDER BY id'),
+    db.getAllAsync('SELECT * FROM services ORDER BY id'),
+    db.getAllAsync('SELECT * FROM recipe'),
+    db.getAllAsync('SELECT * FROM jobs ORDER BY id'),
+    db.getAllAsync('SELECT * FROM job_services'),
+    db.getAllAsync('SELECT * FROM job_usage'),
+    db.getAllAsync('SELECT * FROM settings'),
+  ]);
+  return JSON.stringify({
+    app: 'aesthetic-studio', version: 1, exportedAt: new Date().toISOString(),
+    clients, supplies, services, recipe, jobs, job_services: jobServices, job_usage: jobUsage, settings,
+  }, null, 2);
+}
+
+/** Reemplaza todos los datos locales por los de un backup exportado con `exportData`. */
+export async function importData(text: string): Promise<{ clients: number; jobs: number }> {
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('El texto no es un backup válido.');
+  }
+  if (!data || data.app !== 'aesthetic-studio' || !Array.isArray(data.clients) || !Array.isArray(data.jobs)) {
+    throw new Error('El backup no corresponde a esta app.');
+  }
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    for (const t of ['job_usage', 'job_services', 'jobs', 'recipe', 'services', 'supplies', 'clients']) {
+      await db.runAsync(`DELETE FROM ${t}`);
+    }
+    for (const r of data.clients) await db.runAsync('INSERT INTO clients(id,name,phone,notes) VALUES (?,?,?,?)', [r.id, r.name, r.phone ?? '', r.notes ?? '']);
+    for (const r of data.supplies ?? []) await db.runAsync('INSERT INTO supplies(id,name,cost,uses_total,stock) VALUES (?,?,?,?,?)', [r.id, r.name, r.cost, r.uses_total, r.stock]);
+    for (const r of data.services ?? []) await db.runAsync('INSERT INTO services(id,name,price) VALUES (?,?,?)', [r.id, r.name, r.price]);
+    for (const r of data.recipe ?? []) await db.runAsync('INSERT INTO recipe(service_id,supply_id,uses) VALUES (?,?,?)', [r.service_id, r.supply_id, r.uses]);
+    for (const r of data.jobs) await db.runAsync('INSERT INTO jobs(id,client_id,date,photo,details,price,cost,voided,status,voided_at) VALUES (?,?,?,?,?,?,?,?,?,?)', [r.id, r.client_id ?? null, r.date, r.photo ?? null, r.details ?? '', r.price, r.cost, r.voided ?? 0, r.status ?? 'done', r.voided_at ?? null]);
+    for (const r of data.job_services ?? []) await db.runAsync('INSERT INTO job_services(job_id,service_id,name,price) VALUES (?,?,?,?)', [r.job_id, r.service_id ?? null, r.name, r.price]);
+    for (const r of data.job_usage ?? []) await db.runAsync('INSERT INTO job_usage(job_id,supply_id,uses) VALUES (?,?,?)', [r.job_id, r.supply_id, r.uses]);
+    for (const r of data.settings ?? []) {
+      if (r && typeof r.key === 'string') await db.runAsync('INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)', [r.key, r.value ?? '']);
+    }
+    await db.runAsync("INSERT OR REPLACE INTO settings(key,value) VALUES ('seeded','1')");
+  });
+  return { clients: data.clients.length, jobs: data.jobs.length };
 }
 
 export async function balanceJobs(): Promise<{ date: string; price: number; cost: number }[]> {

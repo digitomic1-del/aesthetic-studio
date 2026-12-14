@@ -9,15 +9,9 @@ import { JobRow, JobDetail } from './Jobs';
 
 function ClientForm({ client, visible, onClose }: { client: Client | null; visible: boolean; onClose: () => void }) {
   const { bump } = useContext(DataCtx);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [notes, setNotes] = useState('');
-  useEffect(() => {
-    if (!visible) return;
-    setName(client ? client.name : '');
-    setPhone(client ? client.phone : '');
-    setNotes(client ? client.notes : '');
-  }, [visible, client]);
+  const [name, setName] = useState(client ? client.name : '');
+  const [phone, setPhone] = useState(client ? client.phone : '');
+  const [notes, setNotes] = useState(client ? client.notes : '');
   return (
     <Sheet
       visible={visible}
@@ -70,7 +64,7 @@ export default function Clients() {
 
   return (
     <View style={S.screen}>
-      <Header title="Clientas" right={<TouchableOpacity onPress={() => setForm({ open: true, client: null })}><Plus size={26} strokeWidth={1.6} color={C.accent} /></TouchableOpacity>} />
+      <Header title="Clientas" right={<TouchableOpacity onPress={() => setForm({ open: true, client: null })} accessibilityLabel="Nueva clienta" accessibilityRole="button"><Plus size={26} strokeWidth={1.6} color={C.accent} /></TouchableOpacity>} />
       <View style={[S.row, { marginHorizontal: 20, marginBottom: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, gap: 8 }]}>
         <Search size={18} strokeWidth={1.6} color={C.sub} />
         <TextInput value={q} onChangeText={setQ} placeholder="Buscar por nombre" placeholderTextColor={C.sub} style={{ flex: 1, paddingVertical: 12, fontSize: 15, color: C.text }} />
@@ -117,7 +111,7 @@ export default function Clients() {
           </>
         ) : null}
       </Sheet>
-      <ClientForm client={form.client} visible={form.open} onClose={() => setForm({ open: false, client: null })} />
+      <ClientForm key={form.open ? String(form.client?.id ?? 'new') : 'closed'} client={form.client} visible={form.open} onClose={() => setForm({ open: false, client: null })} />
       <JobDetail job={detail} onClose={() => setDetail(null)} />
     </View>
   );

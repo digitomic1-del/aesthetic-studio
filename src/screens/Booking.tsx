@@ -1,6 +1,7 @@
 import React, { useCallback, useContext, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert, Share, Switch, ActivityIndicator, Image } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Alert, Share, Switch, ActivityIndicator, Image, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { File } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
 import QRCode from 'react-native-qrcode-svg';
 import { Plus } from 'lucide-react-native';
@@ -8,9 +9,8 @@ import { C } from '../theme';
 import { money, num, fmtDT, MONTHS } from '../utils';
 import { SITE_URL } from '../config';
 import { supabase } from '../cloud';
-import { listServices, ServiceFull } from '../db';
-import { AuthCtx, profileIncomplete, CompleteProfile } from '../auth';
-import AuthScreen from '../auth';
+import { listServices, ServiceFull, JobItem, getJobServices, listJobsForCatalog, setJobCatalogItem, skipJobCatalog, clearJobCatalogByItem, photoUri } from '../db';
+import AuthScreen, { AuthCtx, profileIncomplete, CompleteProfile } from '../auth';
 import { BellButton } from '../requests';
 import { S, Header, Btn, Field, Chip, Sheet } from '../ui';
 
@@ -18,23 +18,47 @@ import { S, Header, Btn, Field, Chip, Sheet } from '../ui';
 function LinkPanel() {
   const { profile, refreshProfile } = useContext(AuthCtx);
   if (!profile) return null;
-  const url = `${SITE_URL}/?e=${profile.slug}`;
+  const slug = (profile.slug || '').trim();
+  const url = slug ? `${SITE_URL}/?e=${slug}` : '';
   const rotate = () =>
     Alert.alert('Generar enlace nuevo', 'El enlace y el QR anteriores dejan de funcionar. Tendrás que volver a compartirlos.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Generar', style: 'destructive', onPress: async () => { const { error } = await supabase.rpc('rotate_slug'); if (error) Alert.alert('No se pudo generar'); else await refreshProfile(); } },
     ]);
+  const createLink = async () => {
+    const { error } = await supabase.rpc('rotate_slug');
+    if (error) Alert.alert('No se pudo crear el enlace', 'Probá de nuevo en unos segundos.');
+    else await refreshProfile();
+  };
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
-      {SITE_URL.includes('TU-SITIO') ? <Text style={{ color: C.danger, marginBottom: 12 }}>Falta configurar la dirección de la página de turnos (ver README).</Text> : null}
-      <View style={[S.card, { alignItems: 'center' }]}>
-        <QRCode value={url} size={200} color={C.text} backgroundColor="#FFFFFF" />
-        <Text selectable style={[S.small, { marginTop: 14, textAlign: 'center' }]}>{url}</Text>
+      <View style={S.card}>
+        <Text style={S.title}>Tu link de turnos</Text>
+        {url ? (
+          <>
+            <View style={{ borderWidth: 1, borderColor: C.accent, borderRadius: 12, padding: 12, marginVertical: 10, backgroundColor: '#FFFFFF' }}>
+              <Text selectable style={{ color: C.text, fontSize: 15, fontWeight: '600', textAlign: 'center' }}>{url}</Text>
+            </View>
+            <View style={{ alignItems: 'center', marginBottom: 6 }}>
+              <QRCode value={url} size={190} color={C.text} backgroundColor="#FFFFFF" />
+            </View>
+            <Text style={S.small}>Este es el enlace que tus clientas usan para reservar turno. Es único y solo vos lo ves.</Text>
+          </>
+        ) : (
+          <>
+            <Text style={[S.sub, { marginVertical: 8 }]}>Todavía no tenés un enlace público. Generalo para que tus clientas puedan solicitar turnos.</Text>
+            <Btn title="Generar mi link de turnos" onPress={createLink} />
+          </>
+        )}
       </View>
-      <Text style={[S.sub, { marginBottom: 12 }]}>Este enlace es único y solo vos lo ves. Compartilo en tus redes para que tus clientas reserven.</Text>
-      <Btn title="Copiar enlace" onPress={async () => { await Clipboard.setStringAsync(url); Alert.alert('Enlace copiado'); }} />
-      <Btn kind="ghost" title="Compartir" onPress={() => Share.share({ message: `Reservá tu turno acá: ${url}` })} style={{ marginTop: 10 }} />
-      <Btn kind="ghost" title="Generar enlace nuevo" onPress={rotate} style={{ marginTop: 10 }} />
+      {url ? (
+        <>
+          <Btn title="Abrir mi página de turnos" onPress={() => Linking.openURL(url).catch(() => Alert.alert('No se pudo abrir el enlace'))} />
+          <Btn kind="ghost" title="Copiar enlace" onPress={async () => { await Clipboard.setStringAsync(url); Alert.alert('Enlace copiado'); }} style={{ marginTop: 10 }} />
+          <Btn kind="ghost" title="Compartir" onPress={() => Share.share({ message: `Reservá tu turno acá: ${url}` })} style={{ marginTop: 10 }} />
+          <Btn kind="ghost" title="Generar enlace nuevo" onPress={rotate} style={{ marginTop: 10 }} />
+        </>
+      ) : null}
     </ScrollView>
   );
 }
@@ -46,6 +70,100 @@ const WD: { label: string; js: number }[] = [
 interface SlotRow { id: string; starts_at: string; status: string }
 const STATUS: Record<string, string> = { open: 'Disponible', requested: 'Solicitado', taken: 'Reservado', closed: 'Cerrado' };
 
+interface BookingSettings {
+  slot_minutes: number; deposit_required: boolean; deposit_amount: number | null;
+  deposit_details: string | null; cancellation_hours: number; reminder_hours: number;
+  notify_whatsapp: boolean; notify_email: boolean;
+}
+const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
+  slot_minutes: 60, deposit_required: false, deposit_amount: null, deposit_details: null,
+  cancellation_hours: 24, reminder_hours: 24, notify_whatsapp: true, notify_email: true,
+};
+
+function SettingsPanel() {
+  const { profile } = useContext(AuthCtx);
+  const [s, setS] = useState<BookingSettings>(DEFAULT_BOOKING_SETTINGS);
+  const [minutes, setMinutes] = useState('60');
+  const [amount, setAmount] = useState('');
+  const [details, setDetails] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => {
+    if (!profile) return;
+    supabase.from('booking_settings').select('slot_minutes, deposit_required, deposit_amount, deposit_details, cancellation_hours, reminder_hours, notify_whatsapp, notify_email')
+      .eq('owner', profile.id).maybeSingle()
+      .then(({ data, error }) => {
+        if (error) return;
+        const row = (data as BookingSettings | null) ?? DEFAULT_BOOKING_SETTINGS;
+        setS(row);
+        setMinutes(String(row.slot_minutes));
+        setAmount(row.deposit_amount != null ? String(row.deposit_amount) : '');
+        setDetails(row.deposit_details ?? '');
+      });
+  }, [profile]);
+  useEffect(() => { load(); }, [load]);
+  const save = async () => {
+    if (!profile) return;
+    const m = Math.min(480, Math.max(15, Math.round(num(minutes))));
+    setBusy(true);
+    const { error } = await supabase.from('booking_settings').upsert({
+      owner: profile.id, slot_minutes: m, deposit_required: s.deposit_required,
+      deposit_amount: s.deposit_required && amount.trim() ? num(amount) : null,
+      deposit_details: s.deposit_required ? details.trim().slice(0, 300) : null,
+      cancellation_hours: s.cancellation_hours, reminder_hours: s.reminder_hours,
+      notify_whatsapp: s.notify_whatsapp, notify_email: s.notify_email,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'owner' });
+    setBusy(false);
+    if (error) return Alert.alert('No se pudo guardar', 'Aplicá primero el SQL de Aesthetic Studio en Supabase.');
+    setMinutes(String(m));
+    Alert.alert('Políticas guardadas', 'La página pública y el enlace de gestión ya muestran las nuevas condiciones.');
+  };
+  const toggle = (key: keyof BookingSettings, value: boolean) => setS((c) => ({ ...c, [key]: value }));
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
+      <View style={S.card}>
+        <Text style={S.title}>Duración y seña</Text>
+        <Text style={[S.small, { marginVertical: 8 }]}>Estas reglas se muestran en tu página pública y en el enlace de gestión que recibe cada clienta.</Text>
+        <Field label="Duración de cada turno (minutos)" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" />
+        <View style={[S.row, { justifyContent: 'space-between', marginBottom: 8 }]}>
+          <Text style={S.sub}>Pedir seña</Text>
+          <Switch value={s.deposit_required} onValueChange={(v) => toggle('deposit_required', v)} trackColor={{ true: C.accent, false: C.border }} thumbColor="#fff" />
+        </View>
+        {s.deposit_required ? (
+          <>
+            <Field label="Monto de la seña ($)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+            <Field label="Cómo pagarla (alias, link, efectivo...)" value={details} onChangeText={setDetails} multiline />
+          </>
+        ) : null}
+        <Btn title={busy ? 'Guardando...' : 'Guardar políticas'} onPress={save} />
+      </View>
+      <View style={S.card}>
+        <Text style={S.title}>Cancelación y recordatorios</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 8 }}>
+          {[0, 6, 12, 24, 48].map((h) => <Chip key={h} label={`${h} h`} active={s.cancellation_hours === h} onPress={() => setS((c) => ({ ...c, cancellation_hours: h }))} />)}
+        </View>
+        <Text style={S.small}>Anticipación mínima para cancelar desde el enlace de gestión.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
+          {[2, 6, 12, 24, 48].map((h) => <Chip key={h} label={`${h} h antes`} active={s.reminder_hours === h} onPress={() => setS((c) => ({ ...c, reminder_hours: h }))} />)}
+        </View>
+        <Text style={S.small}>Recordatorio que ven las clientas en la confirmación.</Text>
+        <View style={[S.row, { justifyContent: 'space-between', marginTop: 12 }]}>
+          <Text style={S.sub}>Avisar por WhatsApp</Text>
+          <Switch value={s.notify_whatsapp} onValueChange={(v) => toggle('notify_whatsapp', v)} trackColor={{ true: C.accent, false: C.border }} thumbColor="#fff" />
+        </View>
+        <View style={[S.row, { justifyContent: 'space-between', marginTop: 8 }]}>
+          <Text style={S.sub}>Avisar por mail</Text>
+          <Switch value={s.notify_email} onValueChange={(v) => toggle('notify_email', v)} trackColor={{ true: C.accent, false: C.border }} thumbColor="#fff" />
+        </View>
+      </View>
+      <View style={S.card}>
+        <Text style={S.title}>Cómo funciona</Text>
+        <Text style={[S.sub, { marginTop: 8 }]}>Cada solicitud genera un enlace privado de gestión. Desde ahí la clienta puede reprogramar o cancelar según tus reglas, sin ver datos de otras personas ni acceder a tu app.</Text>
+      </View>
+    </ScrollView>
+  );
+}
+
 function SlotsPanel() {
   const { profile } = useContext(AuthCtx);
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
@@ -54,9 +172,9 @@ function SlotsPanel() {
   const [rows, setRows] = useState<SlotRow[]>([]);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    const { data } = await supabase.from('slots').select('id, starts_at, status').gte('starts_at', new Date().toISOString()).order('starts_at').limit(120);
-    setRows((data as SlotRow[] | null) ?? []);
+  const load = useCallback(() => {
+    supabase.from('slots').select('id, starts_at, status').gte('starts_at', new Date().toISOString()).order('starts_at').limit(120)
+      .then(({ data }) => setRows((data as SlotRow[] | null) ?? []));
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -120,11 +238,12 @@ function SlotsPanel() {
 }
 
 /* ---------- Catálogo ---------- */
-interface CatRow { id: string; service_name: string; title: string; price: number | null; media_path: string; media_type: 'image' | 'video'; published: boolean }
+interface CatRow { id: string; service_name: string; title: string; price: number | null; media_path: string; media_type: 'image' | 'video'; published: boolean; source_job_id: number | null }
 
 function CatalogPanel() {
   const { profile } = useContext(AuthCtx);
   const [rows, setRows] = useState<CatRow[]>([]);
+  const [pending, setPending] = useState<JobItem[]>([]);
   const [open, setOpen] = useState(false);
   const [local, setLocal] = useState<ServiceFull[]>([]);
   const [asset, setAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
@@ -132,12 +251,19 @@ function CatalogPanel() {
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [job, setJob] = useState<JobItem | null>(null);
+  const [jobServices, setJobServices] = useState<{ name: string; price: number }[]>([]);
+  const [jService, setJService] = useState('');
+  const [jTitle, setJTitle] = useState('');
+  const [jPrice, setJPrice] = useState('');
+  const [jobBusy, setJobBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    const { data } = await supabase.from('catalog_items').select('id, service_name, title, price, media_path, media_type, published').order('created_at', { ascending: false });
-    setRows((data as CatRow[] | null) ?? []);
+  const load = useCallback(() => {
+    supabase.from('catalog_items').select('id, service_name, title, price, media_path, media_type, published, source_job_id').order('created_at', { ascending: false })
+      .then(({ data }) => setRows((data as CatRow[] | null) ?? []));
   }, []);
-  useEffect(() => { load(); listServices().then(setLocal); }, [load]);
+  const loadPending = useCallback(() => { listJobsForCatalog().then(setPending); }, []);
+  useEffect(() => { load(); loadPending(); listServices().then(setLocal); }, [load, loadPending]);
   const pub = (path: string) => supabase.storage.from('catalog').getPublicUrl(path).data.publicUrl;
 
   const choose = async () => {
@@ -170,17 +296,102 @@ function CatalogPanel() {
     setBusy(false);
   };
 
+  const openJob = async (j: JobItem) => {
+    const svcs = await getJobServices(j.id);
+    const top = svcs.slice().sort((a, b) => b.price - a.price)[0];
+    const base = top ? top.name : (j.services || '').split(',')[0].trim();
+    setJob(j);
+    setJobServices(svcs);
+    setJService(base.slice(0, 80));
+    setJTitle((j.details.trim() || base).slice(0, 80));
+    setJPrice(top ? String(top.price) : j.price ? String(j.price) : '');
+  };
+
+  const pickJobService = (name: string, p: number) => {
+    setJService(name);
+    setJPrice(String(p));
+  };
+
+  const publishJob = async () => {
+    if (!profile || !job || !job.photo) return;
+    if (jService.trim().length < 2) return Alert.alert('Falta el servicio', 'Elegí o escribí el tipo de servicio.');
+    if (!jTitle.trim()) return Alert.alert('Falta el título', 'Escribí un título para el trabajo.');
+    setJobBusy(true);
+    let path = '';
+    try {
+      const rawExt = (job.photo.split('.').pop() || 'jpg').toLowerCase();
+      const ext = rawExt === 'png' || rawExt === 'webp' ? rawExt : 'jpg';
+      const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+      const buf = await new File(photoUri(job.photo)).arrayBuffer();
+      if (buf.byteLength > 25 * 1024 * 1024) throw new Error('La foto pesa más de 25 MB.');
+      path = `${profile.id}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const up = await supabase.storage.from('catalog').upload(path, buf, { contentType: mime });
+      if (up.error) throw up.error;
+      const ins = await supabase.from('catalog_items').insert({
+        owner: profile.id, service_name: jService.trim().slice(0, 80), title: jTitle.trim().slice(0, 80),
+        price: jPrice ? num(jPrice) : null, media_path: path, media_type: 'image', source_job_id: job.id,
+      }).select('id').single();
+      if (ins.error) {
+        await supabase.storage.from('catalog').remove([path]);
+        if ((ins.error as { code?: string }).code === '23505') {
+          const { data } = await supabase.from('catalog_items').select('id').eq('owner', profile.id).eq('source_job_id', job.id).maybeSingle();
+          const existing = (data as { id: string } | null)?.id;
+          if (existing) {
+            await setJobCatalogItem(job.id, existing);
+            setJob(null); setJobBusy(false); load(); loadPending();
+            return Alert.alert('Ya estaba publicado', 'El trabajo ya figuraba en tu catálogo.');
+          }
+        }
+        throw ins.error;
+      }
+      const created = (ins.data as { id: string } | null)?.id;
+      if (!created) throw new Error('No se pudo confirmar la publicación.');
+      await setJobCatalogItem(job.id, created);
+      setJob(null);
+      load();
+      loadPending();
+      Alert.alert('Publicado en el catálogo', 'Tus clientas ya pueden ver este trabajo en tu link de turnos.');
+    } catch (e) {
+      Alert.alert('No se pudo publicar', e instanceof Error ? e.message : 'Revisá tu conexión e intentá de nuevo.');
+    }
+    setJobBusy(false);
+  };
+
+  const skipJob = (j: JobItem) =>
+    Alert.alert('Ocultar de la lista', 'El trabajo no se publica y deja de aparecer acá. La foto sigue en la Agenda.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Ocultar', style: 'destructive', onPress: async () => { await skipJobCatalog(j.id); loadPending(); } },
+    ]);
+
   const setPublished = async (r: CatRow, v: boolean) => { await supabase.from('catalog_items').update({ published: v }).eq('id', r.id); load(); };
   const remove = (r: CatRow) =>
     Alert.alert('Eliminar del catálogo', 'Se borra la foto o video de la nube.', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Eliminar', style: 'destructive', onPress: async () => { await supabase.storage.from('catalog').remove([r.media_path]); await supabase.from('catalog_items').delete().eq('id', r.id); load(); } },
+      { text: 'Eliminar', style: 'destructive', onPress: async () => { await supabase.storage.from('catalog').remove([r.media_path]); await supabase.from('catalog_items').delete().eq('id', r.id); if (r.source_job_id) { await clearJobCatalogByItem(r.id); loadPending(); } load(); } },
     ]);
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
       <Btn title="Agregar al catálogo" icon={<Plus size={18} color="#fff" />} onPress={() => setOpen(true)} style={{ marginBottom: 14 }} />
-      <Text style={[S.small, { marginBottom: 10 }]}>Solo lo que agregues acá se muestra a tus clientas. Tus fotos de trabajos de la Agenda no se suben.</Text>
+      {pending.length ? (
+        <View style={{ marginBottom: 16 }}>
+          <Text style={S.title}>Trabajos de la Agenda para publicar</Text>
+          <Text style={[S.small, { marginVertical: 8 }]}>Trabajos realizados con foto que todavía no se ven en tu link. Se publica la foto con el servicio que elijas.</Text>
+          {pending.map((j) => (
+            <View key={j.id} style={[S.card, S.row, { gap: 12 }]}>
+              <Image source={{ uri: photoUri(j.photo as string) }} style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: C.border }} />
+              <View style={{ flex: 1 }}>
+                <Text style={S.title} numberOfLines={1}>{j.services || 'Trabajo'}</Text>
+                <Text style={S.sub}>{fmtDT(j.date)}</Text>
+                <Text style={S.small}>{money(j.price)}</Text>
+                <TouchableOpacity onPress={() => skipJob(j)}><Text style={{ color: C.sub, fontSize: 12, marginTop: 4 }}>Ocultar</Text></TouchableOpacity>
+              </View>
+              <Btn kind="ghost" title="Publicar" onPress={() => openJob(j)} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <Text style={[S.small, { marginBottom: 10 }]}>Solo lo que agregues acá se muestra a tus clientas. Las fotos de la Agenda se suben únicamente cuando las publicás desde esta pantalla.</Text>
       {rows.map((r) => (
         <View key={r.id} style={[S.card, S.row, { gap: 12 }]}>
           {r.media_type === 'image' ? <Image source={{ uri: pub(r.media_path) }} style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: C.border }} /> : <View style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: C.border, alignItems: 'center', justifyContent: 'center' }}><Text style={S.small}>Video</Text></View>}
@@ -209,6 +420,18 @@ function CatalogPanel() {
         <Field label="Título (ej: Capping rosa pastel)" value={title} onChangeText={setTitle} />
         <Field label="Precio (opcional)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
       </Sheet>
+
+      <Sheet visible={!!job} title="Publicar trabajo en el catálogo" onClose={() => setJob(null)} footer={<Btn title={jobBusy ? 'Publicando…' : 'Publicar'} onPress={publishJob} />}>
+        {job?.photo ? <Image source={{ uri: photoUri(job.photo) }} style={{ width: '100%', aspectRatio: 1, borderRadius: 16, marginBottom: 14 }} /> : null}
+        {job ? <Text style={[S.sub, { marginBottom: 14 }]}>{fmtDT(job.date)} · {money(job.price)}</Text> : null}
+        <Text style={S.label}>Tipo de servicio</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {jobServices.map((s, i) => <Chip key={i} label={`${s.name} · ${money(s.price)}`} active={jService === s.name} onPress={() => pickJobService(s.name, s.price)} />)}
+        </View>
+        <Field label="Servicio (escribilo o tocá uno de arriba)" value={jService} onChangeText={setJService} />
+        <Field label="Título (ej: Capping rosa pastel)" value={jTitle} onChangeText={setJTitle} />
+        <Field label="Precio (opcional)" value={jPrice} onChangeText={setJPrice} keyboardType="decimal-pad" />
+      </Sheet>
     </ScrollView>
   );
 }
@@ -218,9 +441,9 @@ function ServicesPanel() {
   const { profile } = useContext(AuthCtx);
   const [rows, setRows] = useState<{ name: string; price: number }[]>([]);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    const { data } = await supabase.from('public_services').select('name, price').order('name');
-    setRows((data as { name: string; price: number }[] | null) ?? []);
+  const load = useCallback(() => {
+    supabase.from('public_services').select('name, price').order('name')
+      .then(({ data }) => setRows((data as { name: string; price: number }[] | null) ?? []));
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -255,7 +478,7 @@ function ServicesPanel() {
 /* ---------- Pantalla principal ---------- */
 export default function Booking() {
   const a = useContext(AuthCtx);
-  const [sub, setSub] = useState<'link' | 'slots' | 'catalog' | 'services'>('link');
+  const [sub, setSub] = useState<'link' | 'slots' | 'catalog' | 'services' | 'settings'>('link');
   if (a.loading) return <View style={[S.screen, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={C.accent} /></View>;
   if (!a.session) return <AuthScreen />;
   if (!a.profile) return <View style={[S.screen, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={C.accent} /></View>;
@@ -268,11 +491,13 @@ export default function Booking() {
         <Chip label="Horarios" active={sub === 'slots'} onPress={() => setSub('slots')} />
         <Chip label="Catálogo" active={sub === 'catalog'} onPress={() => setSub('catalog')} />
         <Chip label="Servicios" active={sub === 'services'} onPress={() => setSub('services')} />
+        <Chip label="Políticas" active={sub === 'settings'} onPress={() => setSub('settings')} />
       </View>
       {sub === 'link' && <LinkPanel />}
       {sub === 'slots' && <SlotsPanel />}
       {sub === 'catalog' && <CatalogPanel />}
       {sub === 'services' && <ServicesPanel />}
+      {sub === 'settings' && <SettingsPanel />}
     </View>
   );
 }

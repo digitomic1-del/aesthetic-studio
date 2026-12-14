@@ -1,9 +1,9 @@
 {
-  "name": "Estudio de Uñas",
-  "version": "1.2.0",
-  "versionCode": 2,
-  "apkUrl": "https://expo.dev/artifacts/eas/CU94dGUMExwpt5NtScPW2eKsCawrlN57EgcL1FtdJOg.apk",
-  "pageUrl": "https://estudio-unas.pages.dev/",
-  "notes": "Cuentas, turnos online, catálogo y página pública.",
-  "publishedAt": "2026-12-05T03:30:00Z"
+    "version":  "1.3.0",
+    "name":  "Aesthetic Studio",
+    "notes":  "Identidad Aesthetic Studio, diseño premium oscuro, políticas de reserva, gestión por enlace y recordatorios.",
+    "publishedAt":  "2026-12-14T16:06:51Z",
+    "versionCode":  2,
+    "pageUrl":  "https://aestheticstudio.pages.dev/",
+    "apkUrl":  "https://expo.dev/artifacts/eas/EUaVmxxeVejQGHHS5Lj8k3I7bWvz9Amp2QY6YkjQ9AE.apk"
 }

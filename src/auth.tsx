@@ -7,6 +7,7 @@ import type { Session } from '@supabase/supabase-js';
 import { MapPin } from 'lucide-react-native';
 import { C } from './theme';
 import { supabase, cloudConfigured } from './cloud';
+import { SITE_URL } from './config';
 import { isLegacyInstall } from './db';
 import { PROVINCES, normalizeArPhone, provinceFromRegion, isEmail, passwordProblem } from './ar';
 import { S, Btn, Field, Chip, Sheet } from './ui';
@@ -77,12 +78,13 @@ const Centered = ({ children }: { children: ReactNode }) => (
 interface Draft { business: string; province: string; city: string; area: string; number: string }
 const emptyDraft: Draft = { business: '', province: '', city: '', area: '', number: '' };
 
-function validateDraft(d: Draft): { error?: string; phone?: string } {
+function validateDraft(d: Draft): { error?: string; phone?: string; province?: string } {
   if (d.business.trim().length < 2) return { error: 'Escribí el nombre de tu negocio.' };
-  if (!d.province) return { error: 'Elegí tu provincia.' };
-  const phone = normalizeArPhone(d.area, d.number);
-  if (!phone) return { error: 'Celular inválido: código de área (sin 0) + número (sin 15), 10 dígitos en total.' };
-  return { phone };
+  const province = PROVINCES.find((p) => p.name === d.province.trim())?.name;
+  if (!province) return { error: 'Elegí tu provincia de la lista.' };
+  const phone = normalizeArPhone(d.number);
+  if (!phone) return { error: 'Celular inválido. Ingresá tu número con código de área, ej: 381 4123456.' };
+  return { phone, province };
 }
 
 function ProfileFields({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void }) {
@@ -97,7 +99,7 @@ function ProfileFields({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void 
       const prov = provinceFromRegion(g.region, g.city);
       if (!prov) return Alert.alert('No pudimos detectar la provincia', 'Elegila a mano.');
       const hint = PROVINCES.find((p) => p.name === prov);
-      set({ province: prov, city: d.city || g.city || g.subregion || '', area: d.area || (hint ? hint.area : '') });
+      set({ province: prov, city: d.city || g.city || g.subregion || '', area: d.area || (hint ? hint.area : ''), number: d.number });
     } catch {
       Alert.alert('No se pudo obtener la ubicación', 'Elegí tu provincia a mano.');
     }
@@ -111,14 +113,11 @@ function ProfileFields({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void 
         <Btn kind="ghost" title="Mi ubicación" icon={<MapPin size={16} color={C.text} />} onPress={useLocation} />
       </View>
       <Field label="Localidad" value={d.city} onChangeText={(v) => set({ city: v.slice(0, 80) })} />
-      <Text style={S.label}>Celular (Argentina)</Text>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <View style={{ width: 96 }}><Field label="" value={d.area} onChangeText={(v) => set({ area: v.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" placeholder="Área" /></View>
-        <View style={{ flex: 1 }}><Field label="" value={d.number} onChangeText={(v) => set({ number: v.replace(/\D/g, '').slice(0, 10) })} keyboardType="number-pad" placeholder="Número (sin 15)" /></View>
-      </View>
+      <Field label="Celular (con código de área, sin 0 ni 15)" value={d.number} onChangeText={(v) => set({ number: v.replace(/[^\d\s-]/g, '').slice(0, 16) })} keyboardType="phone-pad" placeholder="Ej: 381 4123456" />
+      <Text style={[S.small, { marginTop: -8, marginBottom: 12 }]}>Se guarda con formato internacional para WhatsApp.</Text>
       <Sheet visible={pick} title="Provincia" onClose={() => setPick(false)}>
         {PROVINCES.map((p) => (
-          <TouchableOpacity key={p.name} style={[S.card, { paddingVertical: 12, marginBottom: 8 }]} onPress={() => { set({ province: p.name, area: d.area || p.area }); setPick(false); }}>
+            <TouchableOpacity key={p.name} style={[S.card, { paddingVertical: 12, marginBottom: 8 }]} onPress={() => { set({ province: p.name, area: p.area }); setPick(false); }}>
             <Text style={{ color: C.text }}>{p.name}</Text>
           </TouchableOpacity>
         ))}
@@ -129,15 +128,27 @@ function ProfileFields({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void 
 
 export function CompleteProfile() {
   const { profile, refreshProfile, signOut } = useContext(AuthCtx);
-  const [d, setD] = useState<Draft>({ ...emptyDraft, business: profile ? profile.business_name : '' });
+  const [d, setD] = useState<Draft>({
+    business: profile?.business_name ?? '',
+    province: profile?.province ?? '',
+    city: profile?.city ?? '',
+    area: '',
+    number: profile?.phone ? profile.phone.replace(/^549/, '') : '',
+  });
   const [busy, setBusy] = useState(false);
   const save = async () => {
     const v = validateDraft(d);
     if (v.error || !profile) return Alert.alert('Revisá los datos', v.error);
     setBusy(true);
-    const { error } = await supabase.from('profiles').update({ business_name: d.business.trim(), phone: v.phone, province: d.province, city: d.city.trim() || null }).eq('id', profile.id);
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ business_name: d.business.trim(), phone: v.phone, province: v.province, city: d.city.trim() || null })
+      .eq('id', profile.id)
+      .select('id')
+      .maybeSingle();
     setBusy(false);
-    if (error) return Alert.alert('No se pudo guardar', 'Probá de nuevo.');
+    if (error) return Alert.alert('No se pudo guardar', `${error.message || 'Probá de nuevo.'}\n\nProvincia: ${v.province || '-'}\nCelular: ${v.phone || '-'}`);
+    if (!data) return Alert.alert('No se pudo guardar', 'No se encontró tu perfil. Cerrá sesión y volvé a entrar.');
     await refreshProfile();
   };
   return (
@@ -191,7 +202,7 @@ export default function AuthScreen() {
     setBusy(true);
     const { data, error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(), password: pw,
-      options: { data: { business_name: d.business.trim(), phone: v.phone, province: d.province, city: d.city.trim() } },
+      options: { data: { business_name: d.business.trim(), phone: v.phone, province: v.province, city: d.city.trim() } },
     });
     setBusy(false);
     if (error) return Alert.alert('No se pudo registrar', 'Probá con otro mail o revisá los datos.');
@@ -218,8 +229,8 @@ export default function AuthScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={S.screen} contentContainerStyle={{ padding: 20, paddingTop: 48 }} keyboardShouldPersistTaps="handled">
-        <Text style={S.h1}>Estudio de Uñas</Text>
-        <Text style={[S.sub, { marginTop: 4, marginBottom: 18 }]}>Acceso para administradoras de negocios de uñas</Text>
+        <Text style={S.h1}>Aesthetic Studio</Text>
+        <Text style={[S.sub, { marginTop: 4, marginBottom: 18 }]}>Acceso para administradoras de estudios de uñas</Text>
         <View style={{ flexDirection: 'row' }}>
           <Chip label="Ingresar" active={mode === 'login'} onPress={() => setMode('login')} />
           <Chip label="Crear cuenta" active={mode === 'register'} onPress={() => setMode('register')} />
@@ -230,6 +241,12 @@ export default function AuthScreen() {
           <>
             <Field label="Repetir contraseña" value={pw2} onChangeText={setPw2} secureTextEntry autoCapitalize="none" />
             <ProfileFields d={d} set={(p) => setD((c) => ({ ...c, ...p }))} />
+            <Text style={[S.small, { marginBottom: 10 }]}>
+              Al crear tu cuenta aceptás los{' '}
+              <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${SITE_URL}/terminos.html`).catch(() => Alert.alert('No se pudo abrir el enlace'))}>Términos del Servicio</Text>
+              {' '}y la{' '}
+              <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${SITE_URL}/privacidad.html`).catch(() => Alert.alert('No se pudo abrir el enlace'))}>Política de Privacidad</Text>.
+            </Text>
           </>
         ) : null}
         <Btn title={busy ? 'Un momento…' : mode === 'login' ? 'Ingresar' : 'Crear cuenta'} onPress={mode === 'login' ? login : register} />

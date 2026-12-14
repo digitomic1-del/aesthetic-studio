@@ -1,5 +1,5 @@
 -- =====================================================================
--- Estudio de Uñas - esquema de la nube (Supabase / PostgreSQL)
+-- Aesthetic Studio - esquema de la nube (Supabase / PostgreSQL)
 -- Pegar completo en: Supabase > SQL Editor > New query > Run
 -- Los datos sensibles (finanzas, stock, clientas) NO se suben: quedan en el celular.
 -- En la nube solo hay: cuentas, turnos publicados, catálogo público y solicitudes.
@@ -47,8 +47,12 @@ create table if not exists public.slots (
   owner     uuid not null references public.profiles(id) on delete cascade,
   starts_at timestamptz not null,
   status    text not null default 'open' check (status in ('open','requested','taken','closed')),
+  request_expires_at timestamptz,
   unique (owner, starts_at)
 );
+-- migración para bases ya creadas: libera el slot si la solicitud no se responde a tiempo
+alter table public.slots add column if not exists request_expires_at timestamptz;
+create index if not exists idx_slots_requested_expiry on public.slots(status, request_expires_at);
 
 -- ---------- Servicios y precios publicados ----------
 create table if not exists public.public_services (
@@ -70,8 +74,10 @@ create table if not exists public.catalog_items (
   media_path   text not null check (char_length(media_path) <= 200 and media_path like owner::text || '/%'),
   media_type   text not null check (media_type in ('image','video')),
   published    boolean not null default true,
+  source_job_id bigint,
   created_at   timestamptz not null default now()
 );
+create unique index if not exists idx_catalog_owner_source on public.catalog_items(owner, source_job_id) where source_job_id is not null;
 
 -- ---------- Solicitudes de turno (datos personales de clientas: solo las ve su dueña) ----------
 create table if not exists public.appointment_requests (
@@ -204,3 +210,180 @@ create policy catalog_update_own on storage.objects for update to authenticated
 drop policy if exists catalog_delete_own on storage.objects;
 create policy catalog_delete_own on storage.objects for delete to authenticated
   using (bucket_id = 'catalog' and (storage.foldername(name))[1] = auth.uid()::text);
+
+
+-- =====================================================================
+-- Aesthetic Studio - flujo completo de reservas, recordatorios y gestión
+-- por token (sin exponer datos personales ni IDs técnicos al público).
+-- Pegar después del esquema base.
+-- =====================================================================
+
+create table if not exists public.booking_settings (
+  owner uuid primary key references public.profiles(id) on delete cascade,
+  slot_minutes integer not null default 60 check (slot_minutes between 15 and 480),
+  deposit_required boolean not null default false,
+  deposit_amount numeric(12,2) check (deposit_amount is null or deposit_amount >= 0),
+  deposit_details text check (char_length(deposit_details) <= 300),
+  cancellation_hours integer not null default 24 check (cancellation_hours between 0 and 720),
+  reminder_hours integer not null default 24 check (reminder_hours between 1 and 168),
+  notify_whatsapp boolean not null default true,
+  notify_email boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+alter table public.booking_settings enable row level security;
+drop policy if exists booking_settings_all on public.booking_settings;
+create policy booking_settings_all on public.booking_settings for all to authenticated
+  using (owner = auth.uid()) with check (owner = auth.uid());
+revoke all on public.booking_settings from anon;
+
+alter table public.appointment_requests add column if not exists manage_token uuid;
+create unique index if not exists idx_req_manage_token on public.appointment_requests(manage_token) where manage_token is not null;
+alter table public.appointment_requests add column if not exists reminder_sent_at timestamptz;
+alter table public.appointment_requests add column if not exists reschedule_count integer not null default 0;
+
+create or replace function public.ensure_booking_settings() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.booking_settings(owner) values (new.id) on conflict (owner) do nothing;
+  return new;
+end $$;
+drop trigger if exists trg_ensure_booking_settings on public.profiles;
+create trigger trg_ensure_booking_settings after insert on public.profiles
+  for each row execute function public.ensure_booking_settings();
+
+create or replace function public.public_booking_settings(p_slug text)
+returns table (slot_minutes integer, deposit_required boolean, deposit_amount numeric,
+               deposit_details text, cancellation_hours integer, reminder_hours integer)
+language plpgsql security definer set search_path = public as $$
+begin
+  return query
+  select s.slot_minutes, s.deposit_required,
+    case when s.deposit_required then s.deposit_amount else null end,
+    case when s.deposit_required then s.deposit_details else null end,
+    s.cancellation_hours, s.reminder_hours
+  from public.booking_settings s join public.profiles p on p.id = s.owner
+  where p.slug = p_slug;
+end $$;
+revoke all on function public.public_booking_settings(text) from public, anon, authenticated;
+grant execute on function public.public_booking_settings(text) to service_role;
+
+create or replace function public.create_manage_token(p_req uuid, p_owner uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare t uuid;
+begin
+  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' and p_owner <> auth.uid() then
+    return null;
+  end if;
+  update public.appointment_requests
+    set manage_token = coalesce(manage_token, gen_random_uuid())
+    where id = p_req and owner = p_owner
+    returning manage_token into t;
+  return t;
+end $$;
+revoke all on function public.create_manage_token(uuid, uuid) from public, anon;
+grant execute on function public.create_manage_token(uuid, uuid) to authenticated, service_role;
+
+create or replace function public.get_manage_booking(p_token uuid)
+returns table (id uuid, owner uuid, slot_id uuid, slot_starts_at timestamptz,
+               client_name text, contact_type text, contact_value text,
+               services text[], notes text, status text, business_name text,
+               deposit_required boolean, deposit_amount numeric, deposit_details text,
+               cancellation_hours integer)
+language plpgsql security definer set search_path = public as $$
+begin
+  return query
+  select r.id, r.owner, r.slot_id, r.slot_starts_at, r.client_name, r.contact_type,
+    r.contact_value, r.services, r.notes, r.status, p.business_name,
+    s.deposit_required,
+    case when s.deposit_required then s.deposit_amount else null end,
+    case when s.deposit_required then s.deposit_details else null end,
+    s.cancellation_hours
+  from public.appointment_requests r
+  join public.profiles p on p.id = r.owner
+  left join public.booking_settings s on s.owner = r.owner
+  where r.manage_token = p_token and r.status in ('pending','accepted');
+end $$;
+revoke all on function public.get_manage_booking(uuid) from public, anon, authenticated;
+grant execute on function public.get_manage_booking(uuid) to service_role;
+
+create or replace function public.cancel_booking_by_token(p_token uuid, p_reason text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v record; h integer;
+begin
+  select r.*, s.cancellation_hours into v
+    from public.appointment_requests r left join public.booking_settings s on s.owner = r.owner
+    where r.manage_token = p_token and r.status in ('pending','accepted');
+  if not found then return false; end if;
+  if v.slot_starts_at <= now() then return false; end if;
+  h := coalesce(v.cancellation_hours, 24);
+  if extract(epoch from (v.slot_starts_at - now())) / 3600.0 < h then return false; end if;
+  update public.appointment_requests set status = 'rejected', notes = coalesce(notes,'') || ' | Baja: ' || left(coalesce(p_reason,''),120) where id = v.id;
+  if v.slot_id is not null then
+    update public.slots set status = 'open', request_expires_at = null where id = v.slot_id and owner = v.owner;
+  end if;
+  return true;
+end $$;
+revoke all on function public.cancel_booking_by_token(uuid, text) from public, anon, authenticated;
+grant execute on function public.cancel_booking_by_token(uuid, text) to service_role;
+
+create or replace function public.reschedule_booking_by_token(p_token uuid, p_slot uuid)
+returns table (ok boolean, message text, starts_at timestamptz)
+language plpgsql security definer set search_path = public as $$
+declare v record; target record;
+begin
+  select r.* into v from public.appointment_requests r
+    where r.manage_token = p_token and r.status in ('pending','accepted');
+  if not found then
+    return query select false, 'Enlace inválido.', null::timestamptz; return;
+  end if;
+  if v.slot_starts_at <= now() then
+    return query select false, 'El turno ya pasó.', null::timestamptz; return;
+  end if;
+  select s.* into target from public.slots s
+    where s.id = p_slot and s.owner = v.owner and s.status = 'open' and s.starts_at > now();
+  if not found then
+    return query select false, 'Ese horario ya no está disponible.', null::timestamptz; return;
+  end if;
+  if v.slot_id is not null then
+    update public.slots set status = 'open', request_expires_at = null where id = v.slot_id and owner = v.owner;
+  end if;
+  update public.slots set status = case when v.status = 'accepted' then 'taken' else 'requested' end,
+    request_expires_at = case when v.status = 'accepted' then null else now() + interval '24 hours' end
+    where id = target.id;
+  update public.appointment_requests
+    set slot_id = target.id, slot_starts_at = target.starts_at,
+        reschedule_count = coalesce(reschedule_count,0) + 1,
+        status = case when status = 'accepted' then 'accepted' else 'pending' end
+    where id = v.id;
+  return query select true, 'Turno reprogramado.', target.starts_at;
+end $$;
+revoke all on function public.reschedule_booking_by_token(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.reschedule_booking_by_token(uuid, uuid) to service_role;
+
+create or replace function public.pending_booking_reminders(p_limit integer default 50)
+returns table (id uuid, owner uuid, client_name text, contact_type text, contact_value text,
+               slot_starts_at timestamptz, services text[], business_name text, owner_phone text)
+language plpgsql security definer set search_path = public as $$
+begin
+  return query
+  select r.id, r.owner, r.client_name, r.contact_type, r.contact_value, r.slot_starts_at,
+         r.services, p.business_name, p.phone
+  from public.appointment_requests r
+  join public.profiles p on p.id = r.owner
+  join public.booking_settings s on s.owner = r.owner
+  where r.status = 'accepted' and r.reminder_sent_at is null
+    and r.slot_starts_at > now()
+    and r.slot_starts_at - now() <= make_interval(hours => s.reminder_hours)
+  order by r.slot_starts_at
+  limit p_limit;
+end $$;
+revoke all on function public.pending_booking_reminders(integer) from public, anon, authenticated;
+grant execute on function public.pending_booking_reminders(integer) to service_role;
+
+create or replace function public.mark_booking_reminder(p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.appointment_requests set reminder_sent_at = now() where id = p_id;
+end $$;
+revoke all on function public.mark_booking_reminder(uuid) from public, anon, authenticated;
+grant execute on function public.mark_booking_reminder(uuid) to service_role;

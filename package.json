@@ -1,5 +1,5 @@
 {
-  "name": "estudio-unas",
+  "name": "aesthetic-studio",
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
@@ -14,6 +14,7 @@
     "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
     "expo-location": "~58.0.24",
+    "expo-notifications": "~58.1.11",
     "expo-secure-store": "~58.0.3",
     "expo-speech-recognition": "^58.2.0",
     "expo-sqlite": "~58.0.18",

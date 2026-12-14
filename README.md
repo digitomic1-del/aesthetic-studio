@@ -1,4 +1,4 @@
-# Estudio de Uñas — guía completa (versión 1.2.0)
+# Aesthetic Studio — guía completa (versión 1.3.0)
 
 Todo lo de esta guía usa planes **gratuitos** (Supabase, Cloudflare Pages, Expo/EAS).
 Las finanzas, el stock y las clientas siguen **solo en el celular**; en la nube únicamente hay cuentas, turnos publicados, catálogo público y solicitudes.
@@ -11,7 +11,7 @@ Las finanzas, el stock y las clientas siguen **solo en el celular**; en la nube 
 
 ## Paso 2 — Login (Authentication)
 - **Providers → Email**: dejá activada la confirmación de mail y subí el largo mínimo de contraseña a 8.
-- **URL Configuration → Redirect URLs**: agregá `estudiounas://auth-callback`.
+- **URL Configuration → Redirect URLs**: agregá `aestheticstudio://auth-callback`.
 - **Google** (gratis): en https://console.cloud.google.com → APIs y servicios → Credenciales → *ID de cliente de OAuth* tipo **Aplicación web**.
   En "URI de redireccionamiento autorizados" pegá `https://TU-PROYECTO.supabase.co/auth/v1/callback`.
   Copiá el *Client ID* y *Client secret* en **Supabase → Authentication → Providers → Google** y activalo.
@@ -42,22 +42,21 @@ npm install -D @types/aes-js
 
 ## Paso 7 — Copiar los archivos, actualizar configuración y generar la app
 ```powershell
-Expand-Archive "$HOME\Downloads\estudio-unas.zip" -DestinationPath "$HOME\Downloads\estudio-tmp" -Force
-Copy-Item "$HOME\Downloads\estudio-tmp\estudio-unas\*" . -Recurse -Force
+Expand-Archive "$HOME\Downloads\aesthetic-studio.zip" -DestinationPath "$HOME\Downloads\aesthetic-studio-tmp" -Force
+Copy-Item "$HOME\Downloads\aesthetic-studio-tmp\aesthetic-studio\*" . -Recurse -Force
 node scripts/actualizar-app-json.js
 npx tsc --noEmit
 git add .
-git commit -m "Version 1.2.0"
+git commit -m "Version 1.3.0"
 eas build -p android --profile preview
 ```
 (Repetí el Paso 5 después de copiar, porque copiar pisa `src/config.ts` con la plantilla.)
-Instalá el APK nuevo **encima** del anterior: los datos del celular se conservan.
-Esta versión incluye código nativo nuevo, por eso necesita APK nuevo.
+Esta versión cambia el identificador de la app y agrega código nativo nuevo, por eso se instala como app separada; exportá los datos desde la app anterior y importalos en Aesthetic Studio si querés conservarlos.
 
 ## Actualizaciones futuras (solo código)
 ```powershell
 npx tsc --noEmit
-eas update --channel preview --message "Qué cambió"
+eas update --environment preview --message "Qué cambió"
 ```
 
 ## Usuarias existentes

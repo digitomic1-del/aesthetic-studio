@@ -11,17 +11,10 @@ const fmtN = (n: number) => String(Math.round(n * 100) / 100);
 
 function SupplyForm({ supply, visible, onClose }: { supply: Supply | null; visible: boolean; onClose: () => void }) {
   const { bump } = useContext(DataCtx);
-  const [name, setName] = useState('');
-  const [cost, setCost] = useState('');
-  const [uses, setUses] = useState('');
-  const [stock, setStock] = useState('');
-  useEffect(() => {
-    if (!visible) return;
-    setName(supply ? supply.name : '');
-    setCost(supply ? String(supply.cost) : '');
-    setUses(supply ? String(supply.uses_total) : '');
-    setStock(supply ? String(supply.stock) : '');
-  }, [visible, supply]);
+  const [name, setName] = useState(supply ? supply.name : '');
+  const [cost, setCost] = useState(supply ? String(supply.cost) : '');
+  const [uses, setUses] = useState(supply ? String(supply.uses_total) : '');
+  const [stock, setStock] = useState(supply ? String(supply.stock) : '');
 
   const save = async () => {
     if (!name.trim()) return Alert.alert('Falta el nombre');
@@ -61,7 +54,7 @@ export default function Supplies() {
 
   return (
     <View style={S.screen}>
-      <Header title="Insumos" right={<TouchableOpacity onPress={() => setForm({ open: true, supply: null })}><Plus size={26} strokeWidth={1.6} color={C.accent} /></TouchableOpacity>} />
+      <Header title="Insumos" right={<TouchableOpacity onPress={() => setForm({ open: true, supply: null })} accessibilityLabel="Nuevo insumo" accessibilityRole="button"><Plus size={26} strokeWidth={1.6} color={C.accent} /></TouchableOpacity>} />
       <View style={[S.card, { marginHorizontal: 20 }]}>
         <Text style={S.small}>Valor del stock disponible</Text>
         <Text style={S.big}>{money(totalValue)}</Text>
@@ -97,7 +90,7 @@ export default function Supplies() {
         }}
         ListEmptyComponent={<Text style={[S.sub, { textAlign: 'center', marginTop: 40 }]}>Sin insumos. Tocá + para agregar el primero.</Text>}
       />
-      <SupplyForm supply={form.supply} visible={form.open} onClose={() => setForm({ open: false, supply: null })} />
+      <SupplyForm key={form.open ? String(form.supply?.id ?? 'new') : 'closed'} supply={form.supply} visible={form.open} onClose={() => setForm({ open: false, supply: null })} />
     </View>
   );
 }

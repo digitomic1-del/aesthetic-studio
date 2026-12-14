@@ -4,14 +4,17 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
-const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;   // solo existe en el servidor
-const SITE_ORIGIN = Deno.env.get('SITE_ORIGIN') ?? '';            // ej: https://mi-sitio.pages.dev
-const TURNSTILE_SECRET = Deno.env.get('TURNSTILE_SECRET') ?? '';  // opcional (Cloudflare Turnstile, gratis)
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const SITE_ORIGIN = (Deno.env.get('SITE_ORIGIN') ?? '').replace(/\/$/, '');
+const TURNSTILE_SECRET = Deno.env.get('TURNSTILE_SECRET') ?? '';
+const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? '';
+const CAPTCHA = TURNSTILE_SECRET !== '';
+const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
 const cors = {
   'Access-Control-Allow-Origin': SITE_ORIGIN || '*',
-  'Access-Control-Allow-Headers': 'content-type, apikey, authorization',
+  'Access-Control-Allow-Headers': 'content-type, apikey, authorization, x-cron-secret',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Vary': 'Origin',
 };
@@ -40,40 +43,132 @@ async function turnstileOk(token: string, ip: string) {
   return j.success === true;
 }
 
+async function publicData(slug: string, ipHash: string) {
+  if (!(await allowed(`get:${ipHash}`, 90, 60))) return { error: 'Demasiadas consultas. Probá en un minuto.', status: 429 };
+  if (!SLUG.test(slug)) return { error: 'Enlace inválido.', status: 404 };
+  const { data: p } = await db.from('profiles').select('id, business_name, city, province').eq('slug', slug).maybeSingle();
+  if (!p) return { error: 'Enlace inválido.', status: 404 };
+  await db.from('slots').update({ status: 'open', request_expires_at: null })
+    .eq('owner', p.id).eq('status', 'requested').lt('request_expires_at', new Date().toISOString());
+  const [svc, cat, slots, settings] = await Promise.all([
+    db.from('public_services').select('name, price').eq('owner', p.id).order('name'),
+    db.from('catalog_items').select('id, service_name, title, price, media_path, media_type').eq('owner', p.id).eq('published', true).order('created_at', { ascending: false }).limit(60),
+    db.from('slots').select('id, starts_at').eq('owner', p.id).eq('status', 'open').gt('starts_at', new Date().toISOString()).order('starts_at').limit(500),
+    db.rpc('public_booking_settings', { p_slug: slug }),
+  ]);
+  const s = Array.isArray(settings.data) ? settings.data[0] : null;
+  return {
+    business: { name: p.business_name, place: [p.city, p.province].filter(Boolean).join(', ') },
+    captcha: CAPTCHA,
+    services: svc.data ?? [],
+    catalog: (cat.data ?? []).map((c) => ({ id: c.id, service: c.service_name, title: c.title, price: c.price, type: c.media_type, url: `${SUPABASE_URL}/storage/v1/object/public/catalog/${c.media_path}` })),
+    slots: (slots.data ?? []).map((s) => ({ id: s.id, at: s.starts_at })),
+    policy: s ? {
+      slotMinutes: s.slot_minutes,
+      depositRequired: s.deposit_required,
+      depositAmount: s.deposit_amount,
+      depositDetails: s.deposit_details,
+      cancellationHours: s.cancellation_hours,
+      reminderHours: s.reminder_hours,
+    } : null,
+  };
+}
+
+async function manageData(token: string, ipHash: string, slug: string) {
+  if (!(await allowed(`manage:${ipHash}`, 120, 300))) return { error: 'Demasiadas consultas. Probá en unos minutos.', status: 429 };
+  if (!UUID.test(token)) return { error: 'Enlace inválido.', status: 404 };
+  const { data } = await db.rpc('get_manage_booking', { p_token: token });
+  const r = Array.isArray(data) ? data[0] : null;
+  if (!r) return { error: 'Enlace inválido o el turno ya no está activo.', status: 404 };
+  const { data: slots } = await db.from('slots').select('id, starts_at')
+    .eq('owner', r.owner).eq('status', 'open').gt('starts_at', new Date().toISOString()).order('starts_at').limit(200);
+  return {
+    booking: {
+      client: r.client_name, startsAt: r.slot_starts_at, services: r.services,
+      status: r.status, business: r.business_name, contactType: r.contact_type,
+      depositRequired: r.deposit_required, depositAmount: r.deposit_amount,
+      depositDetails: r.deposit_details, cancellationHours: r.cancellation_hours,
+    },
+    slots: (slots ?? []).map((s) => ({ id: s.id, at: s.starts_at })),
+    ownerSlug: slug || '',
+  };
+}
+
+async function reminders(secret: string) {
+  if (!CRON_SECRET || secret !== CRON_SECRET) return { error: 'No autorizado.', status: 401 };
+  const { data } = await db.rpc('pending_booking_reminders', { p_limit: 50 });
+  return {
+    reminders: (data ?? []).map((r) => ({
+      id: r.id, business: r.business_name, client: r.client_name,
+      contactType: r.contact_type, contactValue: r.contact_value,
+      startsAt: r.slot_starts_at, services: r.services,
+      whatsappLink: r.contact_type === 'whatsapp'
+        ? `https://wa.me/${r.contact_value}?text=${encodeURIComponent(`Recordatorio: tu turno en ${r.business_name} es el ${new Date(r.slot_starts_at).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}.`)}`
+        : null,
+      mailLink: r.contact_type === 'email'
+        ? `mailto:${r.contact_value}?subject=${encodeURIComponent('Recordatorio de tu turno')}&body=${encodeURIComponent(`Tu turno en ${r.business_name} es el ${new Date(r.slot_starts_at).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}.`)}`
+        : null,
+    })),
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   const ip = (req.headers.get('x-forwarded-for') ?? 'x').split(',')[0].trim();
   const ipHash = await sha(ip);
   const url = new URL(req.url);
+  const action = clean(url.searchParams.get('action'), 20);
 
   try {
-    // ---------- Consulta pública: negocio, servicios, catálogo y turnos libres ----------
     if (req.method === 'GET') {
-      if (!(await allowed(`get:${ipHash}`, 90, 60))) return json({ error: 'Demasiadas consultas. Probá en un minuto.' }, 429);
-      const slug = clean(url.searchParams.get('e'), 40);
-      if (!SLUG.test(slug)) return json({ error: 'Enlace inválido.' }, 404);
-      const { data: p } = await db.from('profiles').select('id, business_name, city, province').eq('slug', slug).maybeSingle();
-      if (!p) return json({ error: 'Enlace inválido.' }, 404);
-      const [svc, cat, slots] = await Promise.all([
-        db.from('public_services').select('name, price').eq('owner', p.id).order('name'),
-        db.from('catalog_items').select('id, service_name, title, price, media_path, media_type').eq('owner', p.id).eq('published', true).order('created_at', { ascending: false }).limit(60),
-        db.from('slots').select('id, starts_at').eq('owner', p.id).eq('status', 'open').gt('starts_at', new Date().toISOString()).order('starts_at').limit(500),
-      ]);
-      // respuesta recortada: nunca se expone id de usuaria, teléfono ni mail
-      return json({
-        business: { name: p.business_name, place: [p.city, p.province].filter(Boolean).join(', ') },
-        services: svc.data ?? [],
-        catalog: (cat.data ?? []).map((c) => ({ id: c.id, service: c.service_name, title: c.title, price: c.price, type: c.media_type, url: `${SUPABASE_URL}/storage/v1/object/public/catalog/${c.media_path}` })),
-        slots: (slots.data ?? []).map((s) => ({ id: s.id, at: s.starts_at })),
-      });
+      if (action === 'reminders') {
+        const out = await reminders(req.headers.get('x-cron-secret') ?? '');
+        return json(out, out.status ?? 200);
+      }
+      if (action === 'manage') {
+        const out = await manageData(clean(url.searchParams.get('token'), 40), ipHash, clean(url.searchParams.get('e'), 40));
+        return json(out, out.status ?? 200);
+      }
+      const out = await publicData(clean(url.searchParams.get('e'), 40), ipHash);
+      return json(out, out.status ?? 200);
     }
 
-    // ---------- Solicitud de turno ----------
     if (req.method === 'POST') {
+      const body = await req.json().catch(() => null);
+      if (!body || typeof body !== 'object') return json({ error: 'Datos inválidos.' }, 400);
+      const b = body as Record<string, unknown>;
+      const postAction = clean(b.action, 20);
+
+      if (postAction === 'reminder-done') {
+        const out = await reminders(req.headers.get('x-cron-secret') ?? '');
+        if (out.status) return json(out, out.status);
+        const id = clean(b.id, 40);
+        if (!UUID.test(id)) return json({ error: 'Datos inválidos.' }, 400);
+        await db.rpc('mark_booking_reminder', { p_id: id });
+        return json({ ok: true });
+      }
+
+      if (postAction === 'manage') {
+        if (!(await allowed(`manage-post:${ipHash}`, 20, 600))) return json({ error: 'Demasiadas solicitudes. Probá más tarde.' }, 429);
+        const token = clean(b.token, 40);
+        if (!UUID.test(token)) return json({ error: 'Enlace inválido.' }, 400);
+        const intent = b.intent === 'cancel' ? 'cancel' : b.intent === 'reschedule' ? 'reschedule' : '';
+        if (!intent) return json({ error: 'Acción inválida.' }, 400);
+        if (intent === 'cancel') {
+          const { data } = await db.rpc('cancel_booking_by_token', { p_token: token, p_reason: clean(b.reason, 120) });
+          if (data !== true) return json({ error: 'No se puede cancelar: el turno es muy cercano o ya pasó. Contactá al estudio.' }, 400);
+          return json({ ok: true, message: 'Turno cancelado. El horario quedó libre.' });
+        }
+        const slotId = clean(b.slot_id, 40);
+        if (!UUID.test(slotId)) return json({ error: 'Elegí un horario válido.' }, 400);
+        const { data } = await db.rpc('reschedule_booking_by_token', { p_token: token, p_slot: slotId });
+        const r = Array.isArray(data) ? data[0] : null;
+        if (!r?.ok) return json({ error: r?.message || 'No se pudo reprogramar.' }, 400);
+        return json({ ok: true, message: r.message, startsAt: r.starts_at });
+      }
+
       if (!(await allowed(`post:${ipHash}`, 6, 600))) return json({ error: 'Demasiadas solicitudes. Probá más tarde.' }, 429);
-      const b = await req.json().catch(() => null);
-      if (!b || typeof b !== 'object') return json({ error: 'Datos inválidos.' }, 400);
-      if (clean(b.website, 50) !== '') return json({ ok: true });                  // honeypot: los bots lo completan
+      if (clean(b.website, 50) !== '') return json({ ok: true });
       if (!(await turnstileOk(clean(b.token, 2048), ip))) return json({ error: 'No pudimos verificar que sos una persona. Reintentá.' }, 400);
 
       const slug = clean(b.e, 40);
@@ -99,7 +194,6 @@ Deno.serve(async (req) => {
       if (!p) return json({ error: 'Enlace inválido.' }, 404);
       if (!(await allowed(`slug:${slug}`, 40, 3600))) return json({ error: 'Este estudio recibió muchas solicitudes. Probá más tarde.' }, 429);
 
-      // servicios: solo los que realmente publicó esa administradora
       const { data: pub } = await db.from('public_services').select('name').eq('owner', p.id);
       const valid = new Set((pub ?? []).map((s) => s.name));
       const services = Array.isArray(b.services) ? [...new Set(b.services.map((s: unknown) => clean(s, 80)))].filter((s) => valid.has(s)).slice(0, 6) : [];
@@ -111,24 +205,39 @@ Deno.serve(async (req) => {
         catalogTitle = c ? c.title : null;
       }
 
-      // reserva atómica del horario: si otra persona lo tomó, no se pisa
-      const { data: held } = await db.from('slots').update({ status: 'requested' })
+      const { data: dup } = await db.from('appointment_requests')
+        .select('id, manage_token').eq('owner', p.id).eq('slot_id', slotId).eq('contact_value', contact).eq('status', 'pending')
+        .gt('created_at', new Date(Date.now() - 120000).toISOString()).maybeSingle();
+      if (dup) {
+        const manage = dup.manage_token || (await db.rpc('create_manage_token', { p_req: dup.id, p_owner: p.id })).data;
+        return json({ ok: true, manageToken: manage, manageUrl: manage && SITE_ORIGIN ? `${SITE_ORIGIN}/?gestion=${manage}` : '' });
+      }
+
+      const { data: held } = await db.from('slots').update({
+        status: 'requested',
+        request_expires_at: new Date(Date.now() + REQUEST_TTL_MS).toISOString(),
+      })
         .eq('id', slotId).eq('owner', p.id).eq('status', 'open').gt('starts_at', new Date().toISOString())
         .select('id, starts_at').maybeSingle();
       if (!held) return json({ error: 'Ese horario ya no está disponible. Elegí otro.' }, 409);
 
-      const { error } = await db.from('appointment_requests').insert({
+      const { data: created, error } = await db.from('appointment_requests').insert({
         owner: p.id, slot_id: held.id, slot_starts_at: held.starts_at, client_name: name,
         contact_type: contactType, contact_value: contact, services, catalog_title: catalogTitle, notes: notes || null,
-      });
-      if (error) {
-        await db.from('slots').update({ status: 'open' }).eq('id', held.id);
+      }).select('id').single();
+      if (error || !created) {
+        await db.from('slots').update({ status: 'open', request_expires_at: null }).eq('id', held.id);
         return json({ error: 'No se pudo enviar la solicitud.' }, 500);
       }
-      return json({ ok: true });
+      const manage = (await db.rpc('create_manage_token', { p_req: created.id, p_owner: p.id })).data;
+      return json({
+        ok: true,
+        manageToken: manage,
+        manageUrl: manage && SITE_ORIGIN ? `${SITE_ORIGIN}/?gestion=${manage}` : '',
+      });
     }
     return json({ error: 'Método no permitido.' }, 405);
   } catch (_e) {
-    return json({ error: 'Error del servidor.' }, 500);   // sin detalles internos
+    return json({ error: 'Error del servidor.' }, 500);
   }
 });

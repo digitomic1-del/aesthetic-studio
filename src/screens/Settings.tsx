@@ -1,11 +1,14 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { Text, Alert, View, Linking, Switch } from 'react-native';
+import { C } from '../theme';
 import * as Updates from 'expo-updates';
-import { S, DataCtx, Btn, Sheet } from '../ui';
+import * as Clipboard from 'expo-clipboard';
+import { S, DataCtx, Btn, Sheet, Chip } from '../ui';
 import { AuthCtx } from '../auth';
-import { resetAll } from '../db';
+import { resetAll, exportData, importData, getReminderHours, saveReminderHours, listJobs } from '../db';
+import { enableReminders, scheduleJobReminders } from '../notifications';
 import { checkForUpdate, applyUpdate, checkNativeUpdate, CheckResult } from '../updates';
-import { loadTelemetryPref, setTelemetryEnabled, reportEvent } from '../telemetry';
+import { getTelemetrySignal, loadTelemetryPref, setTelemetryEnabled, reportEvent } from '../telemetry';
 import { getDeviceId, isCreatorHardware } from '../device';
 import { formatArPhone } from '../ar';
 import { SITE_URL } from '../config';
@@ -24,11 +27,17 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
   const [busy, setBusy] = useState(false);
   const [nativeBusy, setNativeBusy] = useState(false);
   const [diag, setDiag] = useState(true);
+  const [reminderHours, setReminderHours] = useState(24);
+  const [signalTick, setSignalTick] = useState(0);
   const creator = isCreatorHardware();
+  const signal = signalTick >= 0 ? getTelemetrySignal() : null;
 
   useEffect(() => {
     loadTelemetryPref().then(setDiag);
+    getReminderHours().then(setReminderHours);
   }, []);
+
+  const refreshSignal = () => setSignalTick((n) => n + 1);
 
   const check = async () => {
     setBusy(true);
@@ -51,6 +60,31 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       { text: 'Borrar todo', style: 'destructive', onPress: async () => { await resetAll(); bump(); onClose(); } },
     ]);
   const openLegal = (path: string) => Linking.openURL(`${SITE_URL}/${path}`).catch(() => Alert.alert('No se pudo abrir', 'Revisá tu conexión e intentá de nuevo.'));
+  const exportBackup = async () => {
+    try {
+      const text = await exportData();
+      await Clipboard.setStringAsync(text);
+      Alert.alert('Backup copiado', `Se copió el respaldo (${(text.length / 1024).toFixed(1)} KB) al portapapeles. Pegalo en un lugar seguro (mail, notas, etc.).`);
+    } catch (e) {
+      Alert.alert('No se pudo exportar', e instanceof Error ? e.message : 'Probá de nuevo.');
+    }
+  };
+  const importBackup = () =>
+    Alert.alert('Restaurar desde el portapapeles', 'Se reemplazan TODOS los datos actuales por los del backup copiado. No se puede deshacer.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Restaurar', style: 'destructive', onPress: async () => {
+        try {
+          const text = await Clipboard.getStringAsync();
+          if (!text.trim()) return Alert.alert('Portapapeles vacío', 'Copiá primero un backup generado con Exportar.');
+          const r = await importData(text);
+          bump();
+          onClose();
+          Alert.alert('Restaurado', `${r.clients} clientas y ${r.jobs} trabajos importados.`);
+        } catch (e) {
+          Alert.alert('No se pudo restaurar', e instanceof Error ? e.message : 'Probá de nuevo.');
+        }
+      } },
+    ]);
 
   return (
     <Sheet visible={visible} title="Ajustes" onClose={onClose}>
@@ -64,6 +98,18 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         ) : (
           <Text style={[S.sub, { marginTop: 8 }]}>Modo sin cuenta. Para recibir turnos online, entrá a la pestaña Turnos y creá tu cuenta.</Text>
         )}
+      </View>
+      <View style={S.card}>
+        <Text style={S.title}>Recordatorios de turnos</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Avisos locales antes de cada turno pendiente. Requiere permiso del celular; si lo activás, también se reprograman los turnos ya agendados.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {[2, 6, 12, 24, 48].map((h) => <Chip key={h} label={`${h} h antes`} active={reminderHours === h} onPress={() => { setReminderHours(h); void saveReminderHours(h); void listJobs().then(scheduleJobReminders); }} />)}
+        </View>
+        <Btn kind="ghost" title="Activar y reprogramar recordatorios" onPress={async () => {
+          const ok = await enableReminders();
+          if (ok) await scheduleJobReminders(await listJobs());
+          Alert.alert(ok ? 'Recordatorios activados' : 'Permiso no concedido', ok ? 'Vas a recibir avisos antes de cada turno pendiente.' : 'Podés habilitar notificaciones en los ajustes del celular.');
+        }} style={{ marginTop: 10 }} />
       </View>
       <View style={S.card}>
         <Text style={S.title}>Actualizaciones</Text>
@@ -88,9 +134,19 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
           onPress={async () => {
             if (!diag) return Alert.alert('Diagnóstico desactivado', 'Activá el envío de diagnósticos para probar.');
             await reportEvent('test', 'Reporte de prueba enviado desde Ajustes.');
+            refreshSignal();
             Alert.alert('Enviado', 'El panel lo recibirá en su próximo chequeo.');
           }}
         />
+        <View style={{ marginTop: 10, padding: 10, borderWidth: 1, borderColor: C.border, borderRadius: 10, backgroundColor: C.bg }}>
+          <Text style={[S.small, { fontWeight: '600', marginBottom: 4 }]}>Señal (verificación)</Text>
+          <Text style={S.small} selectable>Canal: {signal?.topic ?? 'aesthetic-studio-diag-9d6e2c7b4a1f'}</Text>
+          <Text style={S.small} selectable>Destino: {signal?.url ?? 'https://ntfy.sh/aesthetic-studio-diag-9d6e2c7b4a1f'}</Text>
+          <Text style={S.small}>Último intento: {signal?.at ? new Date(signal.at).toLocaleString() : 'sin envíos todavía'}</Text>
+          <Text style={S.small}>Estado: {signal ? (signal.ok === null ? 'enviando...' : signal.ok ? 'enviado OK' : 'falló (sin red)') : 'sin envíos todavía'}</Text>
+          {signal ? <Text style={S.small} numberOfLines={2}>Mensaje: [{signal.kind}] {signal.message}</Text> : null}
+          {signal?.payload ? <Text style={[S.small, { marginTop: 4 }]} selectable numberOfLines={4}>Payload: {signal.payload}</Text> : null}
+        </View>
       </View>
       {creator ? (
       <View style={S.card}>
@@ -107,7 +163,10 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       </View>
       <View style={S.card}>
         <Text style={S.title}>Datos</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>Borrá los datos de ejemplo para empezar de cero.</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Respaldá clientas, trabajos, insumos y servicios. El backup se copia al portapapeles para guardarlo donde quieras; las fotos no se incluyen.</Text>
+        <Btn kind="ghost" title="Exportar datos (copiar backup)" onPress={exportBackup} />
+        <Btn kind="ghost" title="Restaurar desde el portapapeles" onPress={importBackup} style={{ marginTop: 8 }} />
+        <Text style={[S.sub, { marginTop: 16, marginBottom: 8 }]}>Borrá los datos de ejemplo para empezar de cero.</Text>
         <Btn kind="danger" title="Borrar datos de prueba" onPress={wipe} />
       </View>
     </Sheet>

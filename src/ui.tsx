@@ -20,7 +20,7 @@ export const S = StyleSheet.create({
   big: { fontSize: 30, fontWeight: '700', color: C.text, letterSpacing: -0.5 },
   label: { fontSize: 13, color: C.sub, marginBottom: 6 },
   input: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: C.text },
-  card: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: R, padding: 16, marginBottom: 12 },
+  card: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: R, padding: 16, marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   row: { flexDirection: 'row', alignItems: 'center' },
 });
 
@@ -40,7 +40,7 @@ export function Btn({ title, onPress, kind = 'primary', icon, style }: { title: 
     <TouchableOpacity
       activeOpacity={0.8}
       onPress={onPress}
-      style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, paddingHorizontal: 18, borderRadius: 14, backgroundColor: bg, borderWidth: kind === 'primary' ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.border }, style]}
+      style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, paddingHorizontal: 18, borderRadius: 14, backgroundColor: bg, borderWidth: kind === 'primary' ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.border, shadowColor: kind === 'primary' ? C.accent : '#000', shadowOpacity: kind === 'primary' ? 0.24 : 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }, style]}
     >
       {icon}
       <Text style={{ color, fontWeight: '600', fontSize: 15 }}>{title}</Text>

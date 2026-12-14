@@ -154,15 +154,17 @@ export function FeedbackButton() {
         onClose={close}
         footer={<Btn title={busy ? 'Enviando…' : 'Enviar al panel'} onPress={send} />}
       >
-        <Text style={[S.sub, { marginBottom: 10 }]}>Tocá el micrófono y hablá; podés corregir el texto antes de enviarlo. Se envía de forma anónima junto con la versión de la app.</Text>
+        <Text style={[S.sub, { marginBottom: 10 }]}>Tocá el micrófono y hablá; podés corregir el texto antes de enviarlo. Se envía de forma anónima con la versión de la app y el panel lo recibe en segundos.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 }}>
           <Chip label="Error" active={kind === 'error'} onPress={() => setKind('error')} />
           <Chip label="Mejora o función nueva" active={kind === 'suggestion'} onPress={() => setKind('suggestion')} />
         </View>
-        <TouchableOpacity
-          onPress={toggleSpeech}
-          style={{ alignSelf: 'center', width: 72, height: 72, borderRadius: 36, backgroundColor: listening ? C.accentDark : C.accent, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}
-        >
+      <TouchableOpacity
+        onPress={toggleSpeech}
+        accessibilityRole="button"
+        accessibilityLabel={listening ? 'Detener dictado' : 'Dictar con voz'}
+        style={{ alignSelf: 'center', width: 72, height: 72, borderRadius: 36, backgroundColor: listening ? C.accentDark : C.accent, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}
+      >
           {listening ? <Square size={28} color="#fff" fill="#fff" /> : <Mic size={30} color="#fff" />}
         </TouchableOpacity>
         <Text style={[S.small, { textAlign: 'center', marginTop: 8, marginBottom: 10 }]}>
