@@ -295,51 +295,147 @@ def fetch(url, timeout=12, as_json=False):
     return raw.decode("utf-8", "replace"), status
 
 
+def http_json(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "PanelApps/2.0"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return resp.status, json.loads(resp.read().decode("utf-8"))
+
+
+def http_text(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "PanelApps/2.0"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return resp.status, resp.read().decode("utf-8", errors="replace")
+
+
 def check_app(app):
-    out = {
+    started = time.perf_counter()
+    manifest = app.get("manifestUrl") or ""
+    page = app.get("pageUrl") or ""
+    base = {
         "id": app.get("id"),
-        "name": str(app.get("name") or "(sin nombre)"),
-        "version": "—",
+        "name": app.get("name") or "(sin nombre)",
+        "version": "-",
         "versionCode": "",
         "status": "Offline",
-        "latency": "—",
-        "notes": "",
-        "apk": "",
-        "page": str(app.get("pageUrl") or ""),
+        "latency": "-",
+        "notes": "No hay manifiesto publicado todavía.",
+        "apk": app.get("apkUrl") or "",
+        "page": page,
         "publishedAt": "",
         "ok": False,
     }
-    t0 = time.time()
-    manifest = None
+    if not manifest:
+        return base
     try:
-        murl = str(app.get("manifestUrl") or "").strip()
-        if murl:
-            manifest, _ = fetch(murl, as_json=True)
-        out["latency"] = f"{int((time.time() - t0) * 1000)} ms"
-    except Exception as e:
-        out["notes"] = f"Manifiesto: {e}"
-    health_ok = None
+        status, body = http_json(manifest)
+        if status < 200 or status >= 300:
+            base["status"] = f"Error {status}"
+            base["notes"] = "No se pudo leer version.json."
+            return base
+        latency = int((time.perf_counter() - started) * 1000)
+        out = dict(base)
+        out["version"] = str(body.get("version") or "-")
+        out["versionCode"] = str(body.get("versionCode") or "")
+        out["notes"] = str(body.get("notes") or "")
+        out["apk"] = str(body.get("apkUrl") or app.get("apkUrl") or "")
+        out["page"] = str(body.get("pageUrl") or page)
+        out["publishedAt"] = str(body.get("publishedAt") or "")
+        out["status"] = "Online"
+        out["latency"] = f"{latency} ms"
+        out["ok"] = True
+        return out
+    except urllib.error.HTTPError as e:
+        base["status"] = f"Error {e.code}"
+        base["notes"] = "El manifiesto respondió con error."
+        return base
+    except Exception:
+        if page:
+            try:
+                status, _ = http_text(page)
+                if 200 <= status < 400:
+                    base["status"] = "Online (sin manifiesto)"
+                    base["notes"] = "La página responde, pero falta version.json."
+                    base["latency"] = f"{int((time.perf_counter() - started) * 1000)} ms"
+                    base["ok"] = True
+                    return base
+            except Exception:
+                pass
+        base["status"] = "Offline"
+        base["notes"] = "No responde la página/manifest en este momento."
+        return base
+
+
+def local_app_version(app):
+    project = Path(app.get("projectDir") or "")
+    app_json = project / "app.json"
+    if not app_json.exists():
+        return "-", ""
     try:
-        hurl = str(app.get("healthUrl") or app.get("pageUrl") or "").strip()
-        if hurl:
-            _, code = fetch(hurl)
-            health_ok = 200 <= code < 400
+        data = json.loads(app_json.read_text(encoding="utf-8"))
+        expo = data.get("expo") or {}
+        version = str(expo.get("version") or "-")
+        android = expo.get("android") or {}
+        code = android.get("versionCode")
+        if code is None:
+            code = ""
+        return version, str(code)
+    except Exception:
+        return "-", ""
+
+
+def local_app_package(app):
+    project = Path(app.get("projectDir") or "")
+    app_json = project / "app.json"
+    if not app_json.exists():
+        return str(app.get("package") or "")
+    try:
+        data = json.loads(app_json.read_text(encoding="utf-8"))
+        expo = data.get("expo") or {}
+        android = expo.get("android") or {}
+        pkg = android.get("package") or ""
+        return str(pkg or app.get("package") or "")
+    except Exception:
+        return str(app.get("package") or "")
+
+
+def adb_installed_version(package):
+    if not package:
+        return {"installed": False, "error": "sin package"}
+    try:
+        r = subprocess.run(["adb", "devices"], capture_output=True, text=True, timeout=10)
+        lines = [l for l in (r.stdout or "").splitlines() if l.strip() and not l.lower().startswith("list of devices")]
+        authorized = [l for l in lines if "\tdevice" in l or l.endswith(" device")]
+        unauthorized = [l for l in lines if "unauthorized" in l]
+        if not authorized:
+            if unauthorized:
+                return {"installed": False, "error": "dispositivo no autorizado (aceptá depuración USB en el teléfono)"}
+            return {"installed": False, "error": "sin dispositivo USB"}
+        r2 = subprocess.run(["adb", "shell", "dumpsys", "package", package], capture_output=True, text=True, timeout=20)
+        out = r2.stdout or ""
+        if "Unable to find package" in out or not out.strip():
+            return {"installed": False, "error": "no instalada"}
+        version_name = ""
+        version_code = ""
+        for line in out.splitlines():
+            line = line.strip()
+            if line.startswith("versionName=") and not version_name:
+                version_name = line.split("=", 1)[1].strip()
+            m = re.search(r"versionCode=(\d+)", line)
+            if m and not version_code:
+                version_code = m.group(1)
+            m2 = re.search(r"longVersionCode=(\d+)", line)
+            if m2:
+                version_code = m2.group(1)
+        return {"installed": bool(version_name or version_code), "versionName": version_name, "versionCode": version_code, "error": ""}
     except Exception as e:
-        health_ok = False
-        if not out["notes"]:
-            out["notes"] = f"Sitio: {e}"
-    if isinstance(manifest, dict):
-        out["version"] = str(manifest.get("version") or "—")
-        out["versionCode"] = str(manifest.get("versionCode") or "")
-        out["publishedAt"] = str(manifest.get("publishedAt") or "")
-        out["notes"] = str(manifest.get("notes") or out["notes"] or "")
-        out["apk"] = str(manifest.get("apkUrl") or app.get("apkUrl") or "")
-        out["page"] = str(manifest.get("pageUrl") or out["page"] or "")
-        out["ok"] = health_ok is not False
-        out["status"] = "Online" if health_ok is not False else "Online (sitio con error)"
-    else:
-        out["status"] = "Sin manifiesto" if health_ok else "Offline"
-    return out
+        return {"installed": False, "error": str(e)}
+
+
+def installed_android_info(app):
+    pkg = local_app_package(app)
+    info = adb_installed_version(pkg)
+    info["package"] = pkg
+    return info
 
 
 def tail_log(lines=400):
@@ -934,7 +1030,7 @@ if ctk is not None:
             head.pack(fill="x", padx=18, pady=(16, 6))
             ctk.CTkLabel(head, text=str(app.get("name")), font=self._font(17, "bold"), text_color=p["text"]).pack(side="left")
             sc, sct = self._status_colors(st.get("status"))
-            self._chip(head, str(st.get("status") or "—"), sc, sct).pack(side="right")
+            self._chip(head, str(st.get("status") or "-"), sc, sct).pack(side="right")
             if app.get("updateAvailable"):
                 self._chip(head, "Nueva versión", p["warn"], p["warn_text"]).pack(side="right", padx=(0, 6))
             pend = self.pending_count(app.get("id"))
@@ -943,21 +1039,33 @@ if ctk is not None:
 
             meta = ctk.CTkFrame(card, fg_color="transparent")
             meta.pack(fill="x", padx=18, pady=(2, 0))
-            version = str(st.get("version") or "—")
-            vcode = str(st.get("versionCode") or "")
+            web_version = str(st.get("version") or "-")
+            web_vcode = str(st.get("versionCode") or "")
+            creator_version, creator_code = local_app_version(app)
+            consumer = installed_android_info(app)
+            consumer_txt = "-"
+            if consumer.get("installed"):
+                consumer_txt = str(consumer.get("versionName") or "-")
+                vc = str(consumer.get("versionCode") or "")
+                if vc:
+                    consumer_txt += f" (código {vc})"
+            elif consumer.get("error"):
+                consumer_txt = str(consumer.get("error"))
             bits = [
-                ("Versión", f"{version}" + (f"  ·  código {vcode}" if vcode else "")),
-                ("Latencia", str(st.get("latency") or "—")),
+                ("Versión creador (código)", f"{creator_version}" + (f"  ·  código {creator_code}" if creator_code else "")),
+                ("Versión consumidor (instalada)", consumer_txt),
+                ("Versión web publicada", f"{web_version}" + (f"  ·  código {web_vcode}" if web_vcode else "")),
+                ("Latencia", str(st.get("latency") or "-")),
                 ("Canal", str(app.get("channel") or "preview")),
-                ("Última sync", str(app.get("lastChecked") or "—")),
+                ("Última sync", str(app.get("lastChecked") or "-")),
             ]
             row = ctk.CTkFrame(meta, fg_color="transparent")
             row.pack(fill="x")
-            for label, value in bits:
+            for i, (label, value) in enumerate(bits):
                 cell = ctk.CTkFrame(row, fg_color="transparent")
-                cell.pack(side="left", padx=(0, 26))
+                cell.grid(row=i // 3, column=i % 3, sticky="w", padx=(0, 26), pady=(0, 8))
                 ctk.CTkLabel(cell, text=label, font=self._font(10, "bold"), text_color=p["sub"], anchor="w").pack(anchor="w")
-                ctk.CTkLabel(cell, text=value, font=self._font(12), text_color=p["text"], anchor="w").pack(anchor="w")
+                ctk.CTkLabel(cell, text=value, font=self._font(12), text_color=p["text"], anchor="w", wraplength=260, justify="left").pack(anchor="w")
 
             notes = str(st.get("notes") or "")
             if notes:
@@ -966,11 +1074,11 @@ if ctk is not None:
             proj = str(app.get("projectDir") or "")
             if proj:
                 ctk.CTkLabel(card, text="Proyecto: " + proj, font=self._font(10), text_color=p["sub"], anchor="w").pack(fill="x", padx=18, pady=(6, 0))
-
             buttons = ctk.CTkFrame(card, fg_color="transparent")
             buttons.pack(fill="x", padx=18, pady=(12, 16))
             self._btn(buttons, "Abrir web", lambda a=app, s=st: self.open_page(a, s), ghost=True).pack(side="left", padx=(0, 6))
             self._btn(buttons, "APK", lambda a=app, s=st: self.download_apk(a, s), ghost=True).pack(side="left", padx=(0, 6))
+            self._btn(buttons, "Instalar USB", lambda a=app, s=st: self.install_usb(a, s), ghost=True).pack(side="left", padx=(0, 6))
             self._btn(buttons, "Asistente opencode", lambda a=app: self.directive_dialog(a)).pack(side="left", padx=(0, 6))
             self._btn(buttons, "Tarea", lambda a=app: self.task_dialog(a, None), ghost=True).pack(side="left", padx=(0, 6))
             self._btn(buttons, "Editar", lambda a=app: self.app_dialog(a), ghost=True).pack(side="left", padx=(0, 6))
@@ -1613,6 +1721,50 @@ if ctk is not None:
                 webbrowser.open(url)
             else:
                 messagebox.showinfo("PanelApps", "Esta app no tiene URL de página.", parent=self)
+
+        def install_usb(self, app, st):
+            url = str(st.get("apk") or app.get("apkUrl") or "")
+            if not url:
+                messagebox.showinfo("PanelApps", "No hay APK publicado para esta app.", parent=self)
+                return
+            pkg = local_app_package(app)
+
+            def work():
+                try:
+                    self.after(0, lambda: self.set_status("Instalando por USB..."))
+                    log(f"ADB install inicio {app.get('name')} {url}")
+                    r = subprocess.run(["adb", "devices"], capture_output=True, text=True, timeout=10)
+                    lines = [l for l in (r.stdout or "").splitlines() if l.strip() and not l.lower().startswith("list of devices")]
+                    authorized = [l for l in lines if "\tdevice" in l or l.endswith(" device")]
+                    unauthorized = [l for l in lines if "unauthorized" in l]
+                    if not authorized:
+                        msg = "Conectá el celular por USB y aceptá la depuración." if not unauthorized else "Aceptá la depuración USB en el celular y reintentá."
+                        self.after(0, lambda m=msg: messagebox.showwarning("PanelApps", m, parent=self))
+                        self.after(0, lambda: self.set_status("USB no autorizado / no conectado"))
+                        return
+                    dl = urllib.request.Request(url, headers={"User-Agent": "PanelApps/2.0"})
+                    tmp = Path(os.environ.get("TEMP") or ".") / f"{app.get('id') or 'app'}-update.apk"
+                    with urllib.request.urlopen(dl, timeout=120) as resp:
+                        data = resp.read()
+                    tmp.write_bytes(data)
+                    cmd = ["adb", "install", "-r", "-d", str(tmp)]
+                    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+                    out = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+                    ok = proc.returncode == 0 and "Success" in out
+                    if ok:
+                        log(f"ADB install OK {pkg}")
+                        self.after(0, lambda: self.set_status("Actualización instalada por USB"))
+                        self.after(0, lambda: messagebox.showinfo("PanelApps", "Actualización instalada en el dispositivo.", parent=self))
+                        self.after(0, self.refresh)
+                    else:
+                        log(f"ADB install error: {out[:500]}")
+                        self.after(0, lambda o=out: messagebox.showerror("PanelApps", f"No se pudo instalar por USB.\n\n{o[:800]}", parent=self))
+                        self.after(0, lambda: self.set_status("Error instalando por USB"))
+                except Exception as e:
+                    self.after(0, lambda err=e: messagebox.showerror("PanelApps", str(err), parent=self))
+                    self.after(0, lambda: self.set_status("Error instalando por USB"))
+
+            threading.Thread(target=work, daemon=True).start()
 
         def download_apk(self, app, st):
             url = str(st.get("apk") or app.get("apkUrl") or "")
