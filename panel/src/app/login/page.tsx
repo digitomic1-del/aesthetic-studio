@@ -1,0 +1,61 @@
+"use client";
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { Activity, Lock, Mail } from "lucide-react";
+
+export default function LoginPage() {
+  const supabase = createClient();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [loading, setLoading] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true); setMsg(null);
+    const fn = mode === "login"
+      ? supabase.auth.signInWithPassword({ email, password })
+      : supabase.auth.signUp({ email, password });
+    const { error } = await fn;
+    setLoading(false);
+    if (error) { setMsg(error.message); return; }
+    if (mode === "signup") setMsg("Cuenta creada. Revisá tu email si la confirmación está activa, o iniciá sesión.");
+    else window.location.href = "/dashboard";
+  }
+
+  return (
+    <main className="min-h-screen flex items-center justify-center p-6 bg-[radial-gradient(ellipse_at_top,#172554_0%,#090d14_55%)]">
+      <div className="w-full max-w-md card p-8">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="h-10 w-10 rounded-xl bg-accent/20 text-accent flex items-center justify-center"><Activity size={20} /></div>
+          <div>
+            <h1 className="text-xl font-semibold">AppCommand Center</h1>
+            <p className="text-sm text-muted">Monitoreo y control multi-app</p>
+          </div>
+        </div>
+        <form onSubmit={submit} className="space-y-4">
+          <div>
+            <label className="label">Email</label>
+            <div className="relative">
+              <Mail size={16} className="absolute left-3 top-3 text-muted" />
+              <input className="input pl-9" type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="admin@tuempresa.com" />
+            </div>
+          </div>
+          <div>
+            <label className="label">Contraseña</label>
+            <div className="relative">
+              <Lock size={16} className="absolute left-3 top-3 text-muted" />
+              <input className="input pl-9" type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={6} placeholder="••••••••" />
+            </div>
+          </div>
+          {msg && <p className="text-sm text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">{msg}</p>}
+          <button className="btn-primary w-full justify-center" disabled={loading}>{loading ? "Procesando..." : mode === "login" ? "Ingresar" : "Crear cuenta"}</button>
+        </form>
+        <button className="mt-4 text-sm text-muted hover:text-text w-full" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
+          {mode === "login" ? "¿No tenés cuenta? Crear administrador" : "¿Ya tenés cuenta? Iniciar sesión"}
+        </button>
+      </div>
+    </main>
+  );
+}
