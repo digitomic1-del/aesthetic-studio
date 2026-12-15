@@ -194,6 +194,9 @@ Deno.serve(async (req) => {
       if (!p) return json({ error: 'Enlace inválido.' }, 404);
       if (!(await allowed(`slug:${slug}`, 40, 3600))) return json({ error: 'Este estudio recibió muchas solicitudes. Probá más tarde.' }, 429);
 
+      const { data: settings } = await db.from('booking_settings').select('deposit_required').eq('owner', p.id).maybeSingle();
+      if (settings?.deposit_required && b.deposit_paid !== true) return json({ error: 'Para solicitar el turno tenés que confirmar el pago de la seña.' }, 400);
+
       const { data: pub } = await db.from('public_services').select('name').eq('owner', p.id);
       const valid = new Set((pub ?? []).map((s) => s.name));
       const services = Array.isArray(b.services) ? [...new Set(b.services.map((s: unknown) => clean(s, 80)))].filter((s) => valid.has(s)).slice(0, 6) : [];
