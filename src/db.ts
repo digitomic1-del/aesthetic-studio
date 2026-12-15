@@ -63,7 +63,7 @@ let dbp: Promise<SQLite.SQLiteDatabase> | null = null;
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbp) {
     dbp = (async () => {
-      const db = await SQLite.openDatabaseAsync('aesthetic-studio.db');
+      const db = await SQLite.openDatabaseAsync('studio.db');
       await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
       await migrate(db);
       return db;

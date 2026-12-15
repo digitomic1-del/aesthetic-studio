@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Aesthetic Studio",
-    "slug": "aesthetic-studio",
+    "slug": "estudio-unas",
     "version": "1.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -10,7 +10,8 @@
       "policy": "appVersion"
     },
     "android": {
-      "package": "com.aestheticstudio.app",
+      "package": "com.estudio.unas",
+      "versionCode": 3,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "android.permission.CAMERA",
@@ -63,22 +64,23 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "410ae1f9-cc8f-4137-a031-1c149b3384f4"
+        "projectId": "5debef76-f979-4907-90d6-2107884586c0"
       }
     },
     "owner": "maximo25",
     "updates": {
+      "url": "https://u.expo.dev/5debef76-f979-4907-90d6-2107884586c0",
       "checkAutomatically": "NEVER"
     },
     "ios": {
-      "bundleIdentifier": "com.aestheticstudio.app",
+      "bundleIdentifier": "com.estudio.unas",
       "supportsTablet": true,
       "infoPlist": {
         "NSSpeechRecognitionUsageDescription": "Permitir que Aesthetic Studio use el reconocimiento de voz para dictar reportes.",
         "NSMicrophoneUsageDescription": "Permitir que Aesthetic Studio use el micrófono para dictar reportes."
       }
     },
-    "scheme": "aestheticstudio",
+    "scheme": "estudiounas",
     "icon": "./assets/icon.png"
   }
 }
