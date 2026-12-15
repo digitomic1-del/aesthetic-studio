@@ -1,9 +1,9 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, TextInput } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { Search, Plus, Phone } from 'lucide-react-native';
 import { C } from '../theme';
 import { money } from '../utils';
-import { Client, JobItem, listClients, listJobs, saveClient } from '../db';
+import { Client, JobItem, deleteClient, listClients, listJobs, saveClient } from '../db';
 import { S, DataCtx, Header, Btn, Field, Sheet } from '../ui';
 import { JobRow, JobDetail } from './Jobs';
 
@@ -37,7 +37,7 @@ function ClientForm({ client, visible, onClose }: { client: Client | null; visib
 }
 
 export default function Clients() {
-  const { tick } = useContext(DataCtx);
+  const { tick, bump } = useContext(DataCtx);
   const [q, setQ] = useState('');
   const [list, setList] = useState<Client[]>([]);
   const [profile, setProfile] = useState<Client | null>(null);
@@ -50,17 +50,31 @@ export default function Clients() {
   }, [q, tick]);
 
   useEffect(() => {
-    if (profile) {
-      listJobs(profile.id).then(setJobs);
-      listClients().then((all) => {
-        const fresh = all.find((c) => c.id === profile.id);
-        if (fresh && (fresh.name !== profile.name || fresh.phone !== profile.phone || fresh.notes !== profile.notes)) setProfile(fresh);
-      });
-    }
+    if (!profile) return;
+    listJobs(profile.id).then(setJobs);
+    listClients().then((all) => {
+      const fresh = all.find((c) => c.id === profile.id);
+      if (fresh && (fresh.name !== profile.name || fresh.phone !== profile.phone || fresh.notes !== profile.notes)) setProfile(fresh);
+    });
   }, [profile, tick]);
 
   const valid = jobs.filter((j) => !j.voided && j.status === 'done');
   const spent = valid.reduce((a, j) => a + j.price, 0);
+
+  const remove = (client: Client) => {
+    Alert.alert('Eliminar clienta', `Se eliminará "${client.name}". Sus trabajos no se borran, pero quedarán sin clienta asignada.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Eliminar',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteClient(client.id);
+          setProfile(null);
+          bump();
+        },
+      },
+    ]);
+  };
 
   return (
     <View style={S.screen}>
@@ -95,6 +109,7 @@ export default function Clients() {
               <Text style={S.label}>Notas técnicas</Text>
               <Text style={{ color: C.text, lineHeight: 21 }}>{profile.notes || 'Sin notas.'}</Text>
               <Btn kind="ghost" title="Editar ficha" onPress={() => setForm({ open: true, client: profile })} style={{ marginTop: 14 }} />
+              <Btn kind="danger" title="Eliminar clienta" onPress={() => remove(profile)} style={{ marginTop: 10 }} />
             </View>
             <View style={[S.row, { gap: 12, marginBottom: 12 }]}>
               <View style={[S.card, { flex: 1, marginBottom: 0 }]}>

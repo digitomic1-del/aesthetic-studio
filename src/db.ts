@@ -149,6 +149,11 @@ export async function saveClient(c: { id?: number; name: string; phone: string; 
   return r.lastInsertRowId;
 }
 
+export async function deleteClient(id: number) {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM clients WHERE id=?', [id]);
+}
+
 /* ---------- Insumos ---------- */
 export async function listSupplies(): Promise<Supply[]> {
   const db = await getDb();
