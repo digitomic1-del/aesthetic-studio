@@ -29,6 +29,8 @@ textarea { min-height:80px; resize:vertical; }
 .btn { width:100%; margin-top:18px; border:0; border-radius:14px; padding:14px; font:inherit; font-weight:600; background:linear-gradient(135deg,var(--accent-dark),var(--accent)); color:#fff; cursor:pointer; box-shadow:0 8px 20px rgba(196,131,150,.25); transition:transform .12s ease,filter .15s ease; }
 .btn:hover:not(:disabled) { transform:translateY(-1px); filter:brightness(1.08); }
 .btn:disabled { opacity:.5; cursor:default; }
+.btn.ghost-btn { margin-top:10px; background:transparent; color:var(--text); border:1px solid var(--border); box-shadow:none; }
+.choice { margin-top:18px; }
 .err { color:var(--danger); margin-top:10px; }
 .ok { text-align:center; padding:40px 10px; }
 a { color:var(--accent); }

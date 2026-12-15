@@ -27,7 +27,7 @@
   var dayKey = function (iso) { var p = fmt({ year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)); var o = {}; p.forEach(function (x) { o[x.type] = x.value; }); return o.year + '-' + o.month + '-' + o.day; };
   var timeStr = function (iso) { return fmt({ hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)); };
 
-  var S = { data: null, ym: null, day: null, slot: null, services: {}, catalog: null, ctype: 'whatsapp', error: '', busy: false, done: false, token: '', manageUrl: '' };
+  var S = { data: null, ym: null, day: null, slot: null, services: {}, catalog: null, ctype: 'whatsapp', error: '', busy: false, done: false, token: '', manageUrl: '', view: 'home' };
   var M = { data: null, newSlot: null, error: '', message: '', busy: false, done: false };
 
   function api(url, options) {
@@ -46,6 +46,7 @@
         setMeta(d);
         var first = d.slots[0] ? dayKey(d.slots[0].at) : dayKey(new Date().toISOString());
         S.ym = first.slice(0, 7);
+        S.view = params.get('view') === 'catalog' ? 'catalog' : (params.get('view') === 'turno' ? 'booking' : 'home');
         render();
       })
       .catch(function (e) { fail(e.message || 'No se pudo cargar.'); });
@@ -221,7 +222,7 @@
     if (!S.data) return;
     if (S.done) {
       var ok = h('div', { class: 'ok' },
-        h('h1', null, '¡Solicitud enviada! 💅'),
+        h('h1', null, 'Solicitud enviada'),
         h('p', { class: 'muted' }, S.data.business.name + ' va a revisar tu pedido y te confirma por ' + (S.ctype === 'email' ? 'mail' : 'WhatsApp') + '.'),
         S.manageUrl ? h('div', { class: 'card' }, h('h2', null, 'Gestioná tu turno'), h('p', { class: 'muted' }, 'Guardá este enlace: desde ahí podés reprogramar o cancelar sin llamar.'), h('a', { class: 'manage-link', href: S.manageUrl }, 'Abrir enlace de gestión')) : null);
       app.replaceChildren(ok);
@@ -229,13 +230,40 @@
     }
     var keep = { n: val('f-name'), c: val('f-contact'), t: val('f-notes') };
     var root = h('div', null,
-      h('h1', null, S.data.business.name), h('div', { class: 'muted' }, S.data.business.place || ''),
-      S.data.policy ? h('div', { class: 'card policy' },
-        h('div', { class: 'row' }, h('span', null, 'Duración'), h('strong', null, S.data.policy.slotMinutes + ' min')),
-        S.data.policy.depositRequired && S.data.policy.depositAmount != null ? h('div', { class: 'row' }, h('span', null, 'Seña'), h('strong', null, money(S.data.policy.depositAmount))) : null,
-        S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null,
-        h('p', { class: 'muted small' }, 'Cancelación hasta ' + S.data.policy.cancellationHours + ' hs antes · recordatorio ' + S.data.policy.reminderHours + ' hs antes')) : null,
-      h('h2', null, '1. Elegí tu turno'), calendar());
+      h('div', { class: 'brand' }, h('span', { class: 'brand-a' }, 'AESTHETIC'), h('span', { class: 'brand-b' }, 'STUDIO')),
+      h('h1', null, S.data.business.name), h('div', { class: 'muted' }, S.data.business.place || ''));
+
+    if (S.view === 'home') {
+      root.appendChild(h('div', { class: 'card' },
+        h('h2', null, '¿Qué querés hacer?'),
+        h('p', { class: 'muted small' }, 'Elegí una opción para continuar.'),
+        h('button', { class: 'btn', onclick: function () { S.view = 'booking'; render(); } }, 'Solicitar turno'),
+        h('button', { class: 'btn ghost-btn', onclick: function () { S.view = 'catalog'; render(); } }, 'Ver catálogo')
+      ));
+      app.replaceChildren(root);
+      return;
+    }
+
+    root.appendChild(h('div', { class: 'chips', style: 'margin:10px 0 6px' },
+      h('button', { class: 'chip' + (S.view === 'booking' ? ' on' : ''), onclick: function () { S.view = 'booking'; render(); } }, 'Solicitar turno'),
+      h('button', { class: 'chip' + (S.view === 'catalog' ? ' on' : ''), onclick: function () { S.view = 'catalog'; render(); } }, 'Ver catálogo')
+    ));
+
+    if (S.view === 'catalog') {
+      root.appendChild(h('h2', null, 'Catálogo'));
+      if (S.data.catalog.length) { root.appendChild(h('p', { class: 'muted small' }, 'Tocá un diseño si te gusta; también podés usarlo para pedir turno.')); root.appendChild(catalog()); }
+      else root.appendChild(h('p', { class: 'muted' }, 'Todavía no hay trabajos publicados en el catálogo.'));
+      root.appendChild(h('button', { class: 'btn', onclick: function () { S.view = 'booking'; render(); } }, 'Solicitar turno'));
+      app.replaceChildren(root);
+      return;
+    }
+
+    if (S.data.policy) root.appendChild(h('div', { class: 'card policy' },
+      h('div', { class: 'row' }, h('span', null, 'Duración'), h('strong', null, S.data.policy.slotMinutes + ' min')),
+      S.data.policy.depositRequired && S.data.policy.depositAmount != null ? h('div', { class: 'row' }, h('span', null, 'Seña'), h('strong', null, money(S.data.policy.depositAmount))) : null,
+      S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null,
+      h('p', { class: 'muted small' }, 'Cancelación hasta ' + S.data.policy.cancellationHours + ' hs antes · recordatorio ' + S.data.policy.reminderHours + ' hs antes')));
+    root.appendChild(h('h2', null, '1. Elegí tu turno')); root.appendChild(calendar());
     if (S.slot) {
       root.appendChild(h('h2', null, '2. ¿Qué servicio querés?')); root.appendChild(services());
       if (S.data.catalog.length) { root.appendChild(h('h2', null, 'Trabajos realizados (opcional)')); root.appendChild(h('p', { class: 'muted small' }, 'Tocá un diseño si te gusta. Podés elegir el servicio sin elegir diseño.')); root.appendChild(catalog()); }
@@ -245,6 +273,7 @@
     var n = document.getElementById('f-name'); if (n) { n.value = keep.n; document.getElementById('f-contact').value = keep.c; document.getElementById('f-notes').value = keep.t; }
     mountTurnstile();
   }
+
   function val(id) { var e = document.getElementById(id); return e ? e.value : ''; }
 
   load();
