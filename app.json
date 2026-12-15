@@ -5,7 +5,7 @@
     "version": "1.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#161311",
+    "backgroundColor": "#181416",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -22,7 +22,7 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#2A211D"
+        "backgroundColor": "#2A2328"
       }
     },
     "plugins": [
@@ -40,7 +40,7 @@
       [
         "expo-notifications",
         {
-          "color": "#C97B63",
+          "color": "#D89AAC",
           "defaultChannel": "aesthetic-studio-turnos",
           "enableRemoteNotifications": false
         }

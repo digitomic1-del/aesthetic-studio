@@ -1,13 +1,13 @@
 export const C = {
-  bg: '#161311',
-  card: '#211C19',
-  border: '#3A322D',
-  text: '#F5F0EC',
-  sub: '#B8ACA5',
-  accent: '#C97B63',
-  accentDark: '#B86A52',
-  accent2: '#4FA89A',
-  danger: '#D96C64',
-  ok: '#5FB89A',
+  bg: '#181416',
+  card: '#221D20',
+  border: '#3D363A',
+  text: '#F3EBE3',
+  sub: '#CFC1B6',
+  accent: '#D89AAC',
+  accentDark: '#C48396',
+  accent2: '#8AAFCB',
+  danger: '#D97A7A',
+  ok: '#86BFA8',
 };
 export const R = 16;

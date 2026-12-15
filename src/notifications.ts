@@ -22,7 +22,7 @@ export async function enableReminders(): Promise<boolean> {
         name: 'Recordatorios de turnos',
         importance: AndroidImportance.HIGH,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#C97B63',
+        lightColor: '#D89AAC',
       });
       const alarm = await Notifications.getExactAlarmPermissionsAsync();
       if (!alarm.granted) await Notifications.requestExactAlarmPermissionsAsync();
