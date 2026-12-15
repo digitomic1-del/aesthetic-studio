@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   'use strict';
   var CFG = window.APP_CONFIG || {};
   var TZ = 'America/Argentina/Buenos_Aires';
@@ -36,9 +36,10 @@
 
   function load() {
     if (token) return loadManage();
+    if (payToken) return loadDepositStatus();
     if (!slug) return;
-    if (!/^[a-z0-9]{10,32}$/.test(slug)) return fail('Este enlace no es válido.');
-    app.replaceChildren(h('p', { class: 'muted center' }, 'Cargando turnos…'));
+    if (!/^[a-z0-9]{10,32}$/.test(slug)) return fail('Este enlace no es vÃ¡lido.');
+    app.replaceChildren(h('p', { class: 'muted center' }, 'Cargando turnosâ€¦'));
     fetch(CFG.FUNCTION_URL + '?e=' + encodeURIComponent(slug))
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Error'); return j; }); })
       .then(function (d) {
@@ -53,18 +54,43 @@
   }
   function setMeta(d) {
     var name = (d && d.business && d.business.name) || 'Turnos';
-    document.title = name + ' · Turnos';
+    document.title = name + ' Â· Turnos';
     var desc = document.querySelector('meta[name="description"]');
-    if (desc) desc.setAttribute('content', 'Reservá tu turno en ' + name + (d && d.business && d.business.place ? ' (' + d.business.place + ')' : '') + '. Elegí día, horario y servicio online.');
+    if (desc) desc.setAttribute('content', 'ReservÃ¡ tu turno en ' + name + (d && d.business && d.business.place ? ' (' + d.business.place + ')' : '') + '. ElegÃ­ dÃ­a, horario y servicio online.');
   }
   function fail(msg) { document.title = 'Turnos'; app.replaceChildren(h('p', { class: 'muted center' }, msg)); }
 
   function loadManage() {
-    if (!/^[0-9a-f-]{36}$/i.test(token)) return fail('Este enlace de gestión no es válido.');
+    if (!/^[0-9a-f-]{36}$/i.test(token)) return fail('Este enlace de gestiÃ³n no es vÃ¡lido.');
     app.replaceChildren(h('p', { class: 'muted center' }, 'Cargando tu turno...'));
     api(CFG.FUNCTION_URL + '?action=manage&token=' + encodeURIComponent(token))
       .then(function (d) { M.data = d; renderManage(); })
       .catch(function (e) { fail(e.message || 'No se pudo cargar el turno.'); });
+  }
+
+  function loadDepositStatus() {
+    if (!/^[0-9a-f-]{36}$/i.test(payToken)) return fail('Este enlace de pago no es vÃ¡lido.');
+    app.replaceChildren(h('p', { class: 'muted center' }, 'Verificando el pago de la seÃ±a...'));
+    api(CFG.FUNCTION_URL + '?action=deposit-status&token=' + encodeURIComponent(payToken))
+      .then(function (d) { S.depositStatus = d; renderDepositStatus(); })
+      .catch(function (e) { fail(e.message || 'No se pudo verificar el pago.'); });
+  }
+
+  function renderDepositStatus() {
+    var d = S.depositStatus || {};
+    var paid = d.status === 'pending' || d.status === 'accepted' || d.depositStatus === 'paid';
+    var pending = d.status === 'pending_payment';
+    var root = h('div', null,
+      h('div', { class: 'brand' }, h('span', { class: 'brand-a' }, 'AESTHETIC'), h('span', { class: 'brand-b' }, 'STUDIO')),
+      h('h1', null, paid ? 'SeÃ±a confirmada' : (pending ? 'Pago pendiente' : 'Pago no confirmado')),
+      h('div', { class: 'card' },
+        h('p', { class: 'muted' }, d.business ? ('Estudio: ' + d.business) : ''),
+        h('p', { class: paid ? 'ok-msg' : 'muted' }, paid ? 'Tu pago de seÃ±a fue verificado automÃ¡ticamente. La solicitud ya quedÃ³ enviada al estudio.' : (pending ? 'TodavÃ­a no vemos el pago aprobado. Si ya pagaste, esperÃ¡ unos segundos y volvÃ© a verificar.' : 'No se pudo confirmar la seÃ±a. Si pagaste, volvÃ© a intentar la verificaciÃ³n.')),
+        pending && d.checkoutUrl ? h('a', { class: 'btn', href: d.checkoutUrl, style: 'display:block;text-align:center;text-decoration:none;margin-top:10px' }, 'Ir a pagar la seÃ±a') : null,
+        pending ? h('button', { class: 'btn ghost-btn', onclick: function(){ loadDepositStatus(); } }, 'Ya paguÃ©, verificar ahora') : null
+      )
+    );
+    app.replaceChildren(root);
   }
 
   function manageBooking(intent) {
@@ -84,20 +110,20 @@
     if (!M.data) return;
     document.title = 'Gestionar turno - ' + M.data.booking.business;
     if (M.done) {
-      app.replaceChildren(h('div', { class: 'ok' }, h('h1', null, 'Listo'), h('p', { class: 'muted' }, M.message || 'Tu turno quedó actualizado.')));
+      app.replaceChildren(h('div', { class: 'ok' }, h('h1', null, 'Listo'), h('p', { class: 'muted' }, M.message || 'Tu turno quedÃ³ actualizado.')));
       return;
     }
     var b = M.data.booking;
     var root = h('div', null,
       h('div', { class: 'brand' }, h('span', { class: 'brand-a' }, 'AESTHETIC'), h('span', { class: 'brand-b' }, 'STUDIO')),
-      h('h1', null, 'Gestioná tu turno'),
+      h('h1', null, 'GestionÃ¡ tu turno'),
       h('div', { class: 'muted' }, b.business),
       h('div', { class: 'card' },
         h('h2', null, 'Turno actual'),
         h('p', null, fmt({ dateStyle: 'full', timeStyle: 'short' }).format(new Date(b.startsAt))),
         h('p', { class: 'muted' }, b.services.join(', ')),
-        b.depositRequired && b.depositAmount != null ? h('p', { class: 'muted' }, 'Seña: ' + money(b.depositAmount) + (b.depositDetails ? ' - ' + b.depositDetails : '')) : null,
-        h('p', { class: 'muted small' }, 'Podés cancelar hasta ' + b.cancellationHours + ' hs antes del turno.')
+        b.depositRequired && b.depositAmount != null ? h('p', { class: 'muted' }, 'SeÃ±a: ' + money(b.depositAmount) + (b.depositDetails ? ' - ' + b.depositDetails : '')) : null,
+        h('p', { class: 'muted small' }, 'PodÃ©s cancelar hasta ' + b.cancellationHours + ' hs antes del turno.')
       ));
     var slots = h('div', { class: 'chips' });
     M.data.slots.forEach(function (s) {
@@ -105,7 +131,7 @@
     });
     root.appendChild(h('div', { class: 'card' },
       h('h2', null, 'Reprogramar'),
-      h('p', { class: 'muted small' }, 'Elegí otro horario disponible y confirmá.'),
+      h('p', { class: 'muted small' }, 'ElegÃ­ otro horario disponible y confirmÃ¡.'),
       slots,
       h('button', { class: 'btn', disabled: M.busy || !M.newSlot, onclick: function () { manageBooking('reschedule'); } }, M.busy ? 'Guardando...' : 'Confirmar nuevo horario')
     ));
@@ -135,7 +161,7 @@
     }
     var shift = function (n) { return function () { var dt = new Date(Date.UTC(y, mo - 1 + n, 1)); S.ym = dt.getUTCFullYear() + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0'); S.day = null; S.slot = null; render(); }; };
     var box = h('div', null,
-      h('div', { class: 'row', }, h('button', { class: 'nav', 'aria-label': 'Mes anterior', onclick: shift(-1) }, '‹'), h('strong', null, title), h('button', { class: 'nav', 'aria-label': 'Mes siguiente', onclick: shift(1) }, '›')),
+      h('div', { class: 'row', }, h('button', { class: 'nav', 'aria-label': 'Mes anterior', onclick: shift(-1) }, 'â€¹'), h('strong', null, title), h('button', { class: 'nav', 'aria-label': 'Mes siguiente', onclick: shift(1) }, 'â€º')),
       h('div', { class: 'muted small' }, ' '), grid);
     if (S.day && by[S.day]) {
       var chips = h('div', { class: 'chips' });
@@ -149,11 +175,11 @@
     var box = h('div', { class: 'chips' });
     S.data.services.forEach(function (s) {
       box.appendChild(h('button', { class: 'chip' + (S.services[s.name] ? ' on' : ''), 'aria-pressed': S.services[s.name] ? 'true' : 'false', onclick: function () {
-        // elegir el servicio NO elige ningún diseño del catálogo (puede no tener el color/diseño que quiere)
+        // elegir el servicio NO elige ningÃºn diseÃ±o del catÃ¡logo (puede no tener el color/diseÃ±o que quiere)
         if (S.services[s.name]) { delete S.services[s.name]; var it = S.data.catalog.filter(function (c) { return c.id === S.catalog; })[0]; if (it && it.service === s.name) S.catalog = null; }
         else S.services[s.name] = true;
         render();
-      } }, s.name + ' · ' + money(s.price)));
+      } }, s.name + ' Â· ' + money(s.price)));
     });
     return box;
   }
@@ -163,39 +189,51 @@
     var grid = h('div', { class: 'grid' });
     items.forEach(function (c) {
       var media = c.type === 'video' ? h('video', { src: c.url, muted: '', playsinline: '', preload: 'metadata', controls: '' }) : h('img', { src: c.url, alt: c.title, loading: 'lazy' });
-      grid.appendChild(h('div', { class: 'item' + (S.catalog === c.id ? ' on' : ''), role: 'button', tabindex: '0', 'aria-pressed': S.catalog === c.id ? 'true' : 'false', 'aria-label': 'Elegir diseño ' + c.title, onclick: function (e) {
+      grid.appendChild(h('div', { class: 'item' + (S.catalog === c.id ? ' on' : ''), role: 'button', tabindex: '0', 'aria-pressed': S.catalog === c.id ? 'true' : 'false', 'aria-label': 'Elegir diseÃ±o ' + c.title, onclick: function (e) {
         if (e.target.tagName === 'VIDEO') return;
         if (S.catalog === c.id) { S.catalog = null; }
-        else { S.catalog = c.id; if (S.data.services.some(function (s) { return s.name === c.service; })) S.services[c.service] = true; } // elegir un diseño sí selecciona su servicio
+        else { S.catalog = c.id; if (S.data.services.some(function (s) { return s.name === c.service; })) S.services[c.service] = true; } // elegir un diseÃ±o sÃ­ selecciona su servicio
         render();
-      }, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } }, media, h('div', { class: 'meta' }, h('strong', null, c.title), h('div', { class: 'muted small' }, c.service + (c.price != null ? ' · ' + money(c.price) : '')))));
+      }, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } }, media, h('div', { class: 'meta' }, h('strong', null, c.title), h('div', { class: 'muted small' }, c.service + (c.price != null ? ' Â· ' + money(c.price) : '')))));
     });
     return grid;
   }
 
   function form() {
     var name = h('input', { id: 'f-name', maxlength: '60', autocomplete: 'name', placeholder: 'Tu nombre' });
-    var contact = h('input', { id: 'f-contact', maxlength: '120', inputmode: S.ctype === 'email' ? 'email' : 'numeric', placeholder: S.ctype === 'email' ? 'tu@correo.com' : 'Código de área + número, sin 0 ni 15 (ej: 3815551234)' });
-    var notes = h('textarea', { id: 'f-notes', maxlength: '300', placeholder: 'Colores, diseño, largo (opcional)' });
+    var contact = h('input', { id: 'f-contact', maxlength: '120', inputmode: S.ctype === 'email' ? 'email' : 'numeric', placeholder: S.ctype === 'email' ? 'tu@correo.com' : 'CÃ³digo de Ã¡rea + nÃºmero, sin 0 ni 15 (ej: 3815551234)' });
+    var notes = h('textarea', { id: 'f-notes', maxlength: '300', placeholder: 'Colores, diseÃ±o, largo (opcional)' });
     var hp = h('input', { id: 'f-web', class: 'hp', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
     var tsBox = h('div', { id: 'ts-box' });
     var needsDeposit = !!(S.data.policy && S.data.policy.depositRequired);
     var btn = h('button', { class: 'btn', disabled: S.busy, onclick: function () { submit(name.value, contact.value, notes.value, hp.value); } }, S.busy ? 'Enviando...' : 'Solicitar turno');
     var wrap = h('div', { class: 'card' },
       h('label', { for: 'f-name' }, 'Nombre'), name,
-      h('label', null, '¿Dónde querés recibir la confirmación?'),
+      h('label', null, 'Â¿DÃ³nde querÃ©s recibir la confirmaciÃ³n?'),
       h('div', { class: 'chips' },
         h('button', { class: 'chip' + (S.ctype === 'whatsapp' ? ' on' : ''), 'aria-pressed': S.ctype === 'whatsapp' ? 'true' : 'false', onclick: function () { S.ctype = 'whatsapp'; render(); } }, 'WhatsApp'),
         h('button', { class: 'chip' + (S.ctype === 'email' ? ' on' : ''), 'aria-pressed': S.ctype === 'email' ? 'true' : 'false', onclick: function () { S.ctype = 'email'; render(); } }, 'Mail')),
       h('label', { for: 'f-contact' }, S.ctype === 'email' ? 'Mail' : 'Celular de WhatsApp'), contact,
       h('label', { for: 'f-notes' }, 'Comentarios'), notes);
     if (needsDeposit) {
-      wrap.appendChild(h('div', { class: 'deposit-box' },
-        h('label', { class: 'check' },
-          h('input', { type: 'checkbox', id: 'f-deposit', checked: S.depositPaid ? '' : null, onchange: function (e) { S.depositPaid = !!e.target.checked; S.error = ''; } }),
-          h('span', null, 'Ya realicé el pago de la seña' + (S.data.policy.depositAmount != null ? ' (' + money(S.data.policy.depositAmount) + ')' : '') + '.')),
-        S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null,
-        h('p', { class: 'muted small' }, 'La solicitud se envía cuando el pago de la seña esté realizado.')));
+      var provider = S.data.policy.depositProvider || 'manual';
+      var auto = provider === 'mercadopago' || provider === 'uala';
+      var provName = provider === 'mercadopago' ? 'Mercado Pago' : provider === 'uala' ? 'Uala' : 'manual';
+      if (auto) {
+        wrap.appendChild(h('div', { class: 'deposit-box' },
+          h('p', { class: 'muted' }, 'Sena: ' + (S.data.policy.depositAmount != null ? money(S.data.policy.depositAmount) : '') + ' (pago seguro con ' + provName + ').'),
+          h('p', { class: 'muted small' }, 'Al solicitar el turno te vamos a llevar a pagar la sena. El turno solo queda solicitado cuando el pago se confirma automaticamente.'),
+          S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null
+        ));
+      } else {
+        wrap.appendChild(h('div', { class: 'deposit-box' },
+          h('p', { class: 'muted small' }, 'Este estudio usa un medio de sena manual (no auto-verificable). Confirma solo si ya pagaste.'),
+          h('label', { class: 'check' },
+            h('input', { type: 'checkbox', id: 'f-deposit', checked: S.depositPaid ? '' : null, onchange: function (e) { S.depositPaid = !!e.target.checked; S.error = ''; } }),
+            h('span', null, 'Ya realice el pago de la sena' + (S.data.policy.depositAmount != null ? ' (' + money(S.data.policy.depositAmount) + ')' : '') + '.')),
+          S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null
+        ));
+      }
     }
     wrap.appendChild(hp);
     wrap.appendChild(tsBox);
@@ -206,16 +244,27 @@
 
   function submit(name, contact, notes, hp) {
     var names = Object.keys(S.services);
-    if (!S.slot) return err('Elegí un día y horario.');
-    if (!names.length) return err('Elegí al menos un servicio.');
-    if (name.trim().length < 2) return err('Escribí tu nombre.');
-    if (S.data.policy && S.data.policy.depositRequired && !S.depositPaid) return err('Confirmá que ya realizaste el pago de la seña para solicitar el turno.');
-    if (CFG.TURNSTILE_SITEKEY && S.data.captcha && !S.token) return err('Completá la verificación.');
+    if (!S.slot) return err('Elegi un dia y horario.');
+    if (!names.length) return err('Elegi al menos un servicio.');
+    if (name.trim().length < 2) return err('Escribi tu nombre.');
+    var pol = S.data.policy || {};
+    var auto = !!(pol.depositRequired && (pol.depositProvider === 'mercadopago' || pol.depositProvider === 'uala'));
+    if (pol.depositRequired && !auto && !S.depositPaid) return err('Confirma que ya realizaste el pago de la sena para solicitar el turno.');
+    if (CFG.TURNSTILE_SITEKEY && S.data.captcha && !S.token) return err('Completa la verificacion.');
     S.busy = true; S.error = ''; render();
     fetch(CFG.FUNCTION_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       e: slug, slot_id: S.slot, name: name, contact_type: S.ctype, contact: contact, services: names, catalog_id: S.catalog, notes: notes, website: hp, token: S.token, deposit_paid: !!S.depositPaid }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Error'); return j; }); })
-      .then(function (j) { S.done = true; S.manageUrl = j.manageUrl || ''; S.busy = false; render(); })
+      .then(function (j) {
+        S.busy = false;
+        if (j.pendingPayment && j.checkoutUrl) {
+          S.pendingPayment = true; S.checkoutUrl = j.checkoutUrl; S.depositToken = j.depositToken || ''; S.manageUrl = j.manageUrl || '';
+          render();
+          window.location.href = j.checkoutUrl;
+          return;
+        }
+        S.done = true; S.manageUrl = j.manageUrl || ''; render();
+      })
       .catch(function (e) { S.busy = false; S.error = e.message || 'No se pudo enviar.'; S.token = ''; render(); });
   }
   function err(m) { S.error = m; render(); }
@@ -233,11 +282,23 @@
 
   function render() {
     if (!S.data) return;
+    if (S.pendingPayment) {
+      var pay = h('div', { class: 'ok' },
+        h('h1', null, 'Falta confirmar la sena'),
+        h('p', { class: 'muted' }, 'Para que el turno quede solicitado tenes que pagar la sena. La confirmacion es automatica.'),
+        h('div', { class: 'card' },
+          h('a', { class: 'btn', href: S.checkoutUrl, style: 'display:block;text-align:center;text-decoration:none' }, 'Pagar sena ahora'),
+          S.depositToken ? h('a', { class: 'manage-link', href: (location.origin + location.pathname + '?pago=1&token=' + encodeURIComponent(S.depositToken)), style: 'display:block;margin-top:12px' }, 'Ya pague, verificar estado') : null
+        )
+      );
+      app.replaceChildren(pay);
+      return;
+    }
     if (S.done) {
       var ok = h('div', { class: 'ok' },
         h('h1', null, 'Solicitud enviada'),
         h('p', { class: 'muted' }, S.data.business.name + ' va a revisar tu pedido y te confirma por ' + (S.ctype === 'email' ? 'mail' : 'WhatsApp') + '.'),
-        S.manageUrl ? h('div', { class: 'card' }, h('h2', null, 'Gestioná tu turno'), h('p', { class: 'muted' }, 'Guardá este enlace: desde ahí podés reprogramar o cancelar sin llamar.'), h('a', { class: 'manage-link', href: S.manageUrl }, 'Abrir enlace de gestión')) : null);
+        S.manageUrl ? h('div', { class: 'card' }, h('h2', null, 'Gestiona tu turno'), h('p', { class: 'muted' }, 'Guarda este enlace: desde ahi podes reprogramar o cancelar sin llamar.'), h('a', { class: 'manage-link', href: S.manageUrl }, 'Abrir enlace de gestion')) : null);
       app.replaceChildren(ok);
       return;
     }
@@ -248,10 +309,10 @@
 
     if (S.view === 'home') {
       root.appendChild(h('div', { class: 'card' },
-        h('h2', null, '¿Qué querés hacer?'),
-        h('p', { class: 'muted small' }, 'Elegí una opción para continuar.'),
+        h('h2', null, 'Â¿QuÃ© querÃ©s hacer?'),
+        h('p', { class: 'muted small' }, 'ElegÃ­ una opciÃ³n para continuar.'),
         h('button', { class: 'btn', onclick: function () { S.view = 'booking'; render(); } }, 'Solicitar turno'),
-        h('button', { class: 'btn ghost-btn', onclick: function () { S.view = 'catalog'; render(); } }, 'Ver catálogo')
+        h('button', { class: 'btn ghost-btn', onclick: function () { S.view = 'catalog'; render(); } }, 'Ver catÃ¡logo')
       ));
       app.replaceChildren(root);
       return;
@@ -259,27 +320,27 @@
 
     root.appendChild(h('div', { class: 'chips', style: 'margin:10px 0 6px' },
       h('button', { class: 'chip' + (S.view === 'booking' ? ' on' : ''), onclick: function () { S.view = 'booking'; render(); } }, 'Solicitar turno'),
-      h('button', { class: 'chip' + (S.view === 'catalog' ? ' on' : ''), onclick: function () { S.view = 'catalog'; render(); } }, 'Ver catálogo')
+      h('button', { class: 'chip' + (S.view === 'catalog' ? ' on' : ''), onclick: function () { S.view = 'catalog'; render(); } }, 'Ver catÃ¡logo')
     ));
 
     if (S.view === 'catalog') {
-      root.appendChild(h('h2', null, 'Catálogo'));
-      if (S.data.catalog.length) { root.appendChild(h('p', { class: 'muted small' }, 'Tocá un diseño si te gusta; también podés usarlo para pedir turno.')); root.appendChild(catalog()); }
-      else root.appendChild(h('p', { class: 'muted' }, 'Todavía no hay trabajos publicados en el catálogo.'));
+      root.appendChild(h('h2', null, 'CatÃ¡logo'));
+      if (S.data.catalog.length) { root.appendChild(h('p', { class: 'muted small' }, 'TocÃ¡ un diseÃ±o si te gusta; tambiÃ©n podÃ©s usarlo para pedir turno.')); root.appendChild(catalog()); }
+      else root.appendChild(h('p', { class: 'muted' }, 'TodavÃ­a no hay trabajos publicados en el catÃ¡logo.'));
       root.appendChild(h('button', { class: 'btn', onclick: function () { S.view = 'booking'; render(); } }, 'Solicitar turno'));
       app.replaceChildren(root);
       return;
     }
 
     if (S.data.policy) root.appendChild(h('div', { class: 'card policy' },
-      h('div', { class: 'row' }, h('span', null, 'Duración'), h('strong', null, S.data.policy.slotMinutes + ' min')),
-      S.data.policy.depositRequired && S.data.policy.depositAmount != null ? h('div', { class: 'row' }, h('span', null, 'Seña'), h('strong', null, money(S.data.policy.depositAmount))) : null,
+      h('div', { class: 'row' }, h('span', null, 'DuraciÃ³n'), h('strong', null, S.data.policy.slotMinutes + ' min')),
+      S.data.policy.depositRequired && S.data.policy.depositAmount != null ? h('div', { class: 'row' }, h('span', null, 'SeÃ±a'), h('strong', null, money(S.data.policy.depositAmount))) : null,
       S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null,
-      h('p', { class: 'muted small' }, 'Cancelación hasta ' + S.data.policy.cancellationHours + ' hs antes · recordatorio ' + S.data.policy.reminderHours + ' hs antes')));
-    root.appendChild(h('h2', null, '1. Elegí tu turno')); root.appendChild(calendar());
+      h('p', { class: 'muted small' }, 'CancelaciÃ³n hasta ' + S.data.policy.cancellationHours + ' hs antes Â· recordatorio ' + S.data.policy.reminderHours + ' hs antes')));
+    root.appendChild(h('h2', null, '1. ElegÃ­ tu turno')); root.appendChild(calendar());
     if (S.slot) {
-      root.appendChild(h('h2', null, '2. ¿Qué servicio querés?')); root.appendChild(services());
-      if (S.data.catalog.length) { root.appendChild(h('h2', null, 'Trabajos realizados (opcional)')); root.appendChild(h('p', { class: 'muted small' }, 'Tocá un diseño si te gusta. Podés elegir el servicio sin elegir diseño.')); root.appendChild(catalog()); }
+      root.appendChild(h('h2', null, '2. Â¿QuÃ© servicio querÃ©s?')); root.appendChild(services());
+      if (S.data.catalog.length) { root.appendChild(h('h2', null, 'Trabajos realizados (opcional)')); root.appendChild(h('p', { class: 'muted small' }, 'TocÃ¡ un diseÃ±o si te gusta. PodÃ©s elegir el servicio sin elegir diseÃ±o.')); root.appendChild(catalog()); }
       root.appendChild(h('h2', null, '3. Tus datos')); root.appendChild(form());
     }
     app.replaceChildren(root);
@@ -291,3 +352,4 @@
 
   load();
 })();
+

@@ -74,10 +74,13 @@ interface BookingSettings {
   slot_minutes: number; deposit_required: boolean; deposit_amount: number | null;
   deposit_details: string | null; cancellation_hours: number; reminder_hours: number;
   notify_whatsapp: boolean; notify_email: boolean;
+  deposit_provider: 'manual' | 'mercadopago' | 'uala';
+  mp_access_token: string | null; uala_username: string | null; uala_client_id: string | null; uala_client_secret_id: string | null;
 }
 const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   slot_minutes: 60, deposit_required: false, deposit_amount: null, deposit_details: null,
   cancellation_hours: 24, reminder_hours: 24, notify_whatsapp: true, notify_email: true,
+  deposit_provider: 'manual', mp_access_token: null, uala_username: null, uala_client_id: null, uala_client_secret_id: null,
 };
 
 function SettingsPanel() {
@@ -104,19 +107,34 @@ function SettingsPanel() {
   const save = async () => {
     if (!profile) return;
     const m = Math.min(480, Math.max(15, Math.round(num(minutes))));
+    const amt = num(amount);
+    if (s.deposit_required && (s.deposit_provider === 'mercadopago' || s.deposit_provider === 'uala') && amt <= 0) {
+      return Alert.alert('Falta el monto', 'Para auto-verificar la sena necesitas cargar un monto mayor a 0.');
+    }
+    if (s.deposit_required && s.deposit_provider === 'mercadopago' && !(s.mp_access_token || '').trim()) {
+      return Alert.alert('Falta conectar Mercado Pago', 'Pega tu Access Token de Mercado Pago para poder verificar pagos automaticamente.');
+    }
+    if (s.deposit_required && s.deposit_provider === 'uala' && (!(s.uala_username || '').trim() || !(s.uala_client_id || '').trim() || !(s.uala_client_secret_id || '').trim())) {
+      return Alert.alert('Faltan datos de Uala', 'Completa usuario, client_id y client_secret_id de Uala Bis para verificar pagos automaticamente.');
+    }
     setBusy(true);
     const { error } = await supabase.from('booking_settings').upsert({
       owner: profile.id, slot_minutes: m, deposit_required: s.deposit_required,
-      deposit_amount: s.deposit_required && amount.trim() ? num(amount) : null,
+      deposit_amount: s.deposit_required && amount.trim() ? amt : null,
       deposit_details: s.deposit_required ? details.trim().slice(0, 300) : null,
+      deposit_provider: s.deposit_required ? s.deposit_provider : 'manual',
+      mp_access_token: s.deposit_provider === 'mercadopago' ? (s.mp_access_token || '').trim() || null : null,
+      uala_username: s.deposit_provider === 'uala' ? (s.uala_username || '').trim() || null : null,
+      uala_client_id: s.deposit_provider === 'uala' ? (s.uala_client_id || '').trim() || null : null,
+      uala_client_secret_id: s.deposit_provider === 'uala' ? (s.uala_client_secret_id || '').trim() || null : null,
       cancellation_hours: s.cancellation_hours, reminder_hours: s.reminder_hours,
       notify_whatsapp: s.notify_whatsapp, notify_email: s.notify_email,
       updated_at: new Date().toISOString(),
     }, { onConflict: 'owner' });
     setBusy(false);
-    if (error) return Alert.alert('No se pudo guardar', 'Aplicá primero el SQL de Aesthetic Studio en Supabase.');
+    if (error) return Alert.alert('No se pudo guardar', 'Revisa la conexion e intenta de nuevo.');
     setMinutes(String(m));
-    Alert.alert('Políticas guardadas', 'La página pública y el enlace de gestión ya muestran las nuevas condiciones.');
+    Alert.alert('Politicas guardadas', 'La pagina publica ya usa estas condiciones.');
   };
   const toggle = (key: keyof BookingSettings, value: boolean) => setS((c) => ({ ...c, [key]: value }));
   return (
@@ -129,13 +147,34 @@ function SettingsPanel() {
           <Text style={S.sub}>Pedir seña</Text>
           <Switch value={s.deposit_required} onValueChange={(v) => toggle('deposit_required', v)} trackColor={{ true: C.accent, false: C.border }} thumbColor="#fff" />
         </View>
-        {s.deposit_required ? (
+                {s.deposit_required ? (
           <>
-            <Field label="Monto de la seña ($)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-            <Field label="Cómo pagarla (alias, link, efectivo...)" value={details} onChangeText={setDetails} multiline />
+            <Field label="Monto de la sena ($)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+            <Text style={[S.label, { marginTop: 6 }]}>Medio de cobro de la sena</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {([
+                ['mercadopago', 'Mercado Pago (auto)'],
+                ['uala', 'Uala (auto)'],
+                ['manual', 'Alias/efectivo (manual)'],
+              ] as const).map(([id, label]) => (
+                <Chip key={id} label={label} active={s.deposit_provider === id} onPress={() => setS((c) => ({ ...c, deposit_provider: id }))} />
+              ))}
+            </View>
+            <Text style={[S.small, { marginBottom: 8 }]}>Auto-verificable: Mercado Pago o Uala (el turno solo se confirma cuando el pago queda aprobado por la plataforma). Alias/efectivo no tiene verificacion automatica.</Text>
+            {s.deposit_provider === 'mercadopago' ? (
+              <Field label="Access Token de Mercado Pago" value={s.mp_access_token ?? ''} onChangeText={(v) => setS((c) => ({ ...c, mp_access_token: v }))} autoCapitalize="none" />
+            ) : null}
+            {s.deposit_provider === 'uala' ? (
+              <>
+                <Field label="Usuario Uala Bis" value={s.uala_username ?? ''} onChangeText={(v) => setS((c) => ({ ...c, uala_username: v }))} autoCapitalize="none" />
+                <Field label="Client ID Uala Bis" value={s.uala_client_id ?? ''} onChangeText={(v) => setS((c) => ({ ...c, uala_client_id: v }))} autoCapitalize="none" />
+                <Field label="Client Secret ID Uala Bis" value={s.uala_client_secret_id ?? ''} onChangeText={(v) => setS((c) => ({ ...c, uala_client_secret_id: v }))} autoCapitalize="none" />
+              </>
+            ) : null}
+            <Field label={(s.deposit_provider === 'mercadopago' || s.deposit_provider === 'uala') ? 'Instrucciones extra (opcional)' : 'Como pagarla (alias/link/instrucciones)'} value={details} onChangeText={setDetails} multiline />
           </>
         ) : null}
-        <Btn title={busy ? 'Guardando...' : 'Guardar políticas'} onPress={save} />
+        <Btn title={busy ? 'Guardando...' : 'Guardar politicas'} onPress={save} />
       </View>
       <View style={S.card}>
         <Text style={S.title}>Cancelación y recordatorios</Text>
