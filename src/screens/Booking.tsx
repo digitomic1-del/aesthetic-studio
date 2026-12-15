@@ -37,10 +37,10 @@ function LinkPanel() {
         {url ? (
           <>
             <View style={{ borderWidth: 1, borderColor: C.accent, borderRadius: 12, padding: 12, marginVertical: 10, backgroundColor: '#FFFFFF' }}>
-              <Text selectable style={{ color: C.text, fontSize: 15, fontWeight: '600', textAlign: 'center' }}>{url}</Text>
+              <Text selectable style={{ color: '#2A2328', fontSize: 15, fontWeight: '600', textAlign: 'center' }}>{url}</Text>
             </View>
-            <View style={{ alignItems: 'center', marginBottom: 6 }}>
-              <QRCode value={url} size={190} color={C.text} backgroundColor="#FFFFFF" />
+            <View style={{ alignItems: 'center', marginBottom: 6, backgroundColor: '#FFFFFF', padding: 10, borderRadius: 12, alignSelf: 'center' }}>
+              <QRCode value={url} size={190} color="#2A2328" backgroundColor="#FFFFFF" />
             </View>
             <Text style={S.small}>Este es el enlace que tus clientas usan para reservar turno. Es único y solo vos lo ves.</Text>
           </>
