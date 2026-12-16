@@ -270,16 +270,18 @@ drop trigger if exists trg_ensure_booking_settings on public.profiles;
 create trigger trg_ensure_booking_settings after insert on public.profiles
   for each row execute function public.ensure_booking_settings();
 
-create or replace function public.public_booking_settings(p_slug text)
+drop function if exists public.public_booking_settings(text);
+create function public.public_booking_settings(p_slug text)
 returns table (slot_minutes integer, deposit_required boolean, deposit_amount numeric,
-               deposit_details text, cancellation_hours integer, reminder_hours integer)
+               deposit_details text, cancellation_hours integer, reminder_hours integer, deposit_provider text)
 language plpgsql security definer set search_path = public as $$
 begin
   return query
   select s.slot_minutes, s.deposit_required,
     case when s.deposit_required then s.deposit_amount else null end,
     case when s.deposit_required then s.deposit_details else null end,
-    s.cancellation_hours, s.reminder_hours
+    s.cancellation_hours, s.reminder_hours,
+    case when s.deposit_required then coalesce(s.deposit_provider, 'manual') else 'manual' end
   from public.booking_settings s join public.profiles p on p.id = s.owner
   where p.slug = p_slug;
 end $$;
