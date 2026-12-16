@@ -1,9 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
+﻿import { getVisibleApps } from "@/lib/app-data";
 
 export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ app?: string }> }) {
   const sp = await searchParams;
-  const supabase = await createClient();
-  const { data: apps } = await supabase.from("apps").select("id,name").order("created_at");
+  const { apps, supabase } = await getVisibleApps();
   const appId = sp.app || apps?.[0]?.id || "";
   const { data: crashes } = appId ? await supabase.from("crash_logs").select("id,app_version,severity,message,stacktrace,screen,created_at,resolved").eq("app_id", appId).order("created_at", { ascending: false }).limit(20) : { data: [] as any[] };
   return (
@@ -12,6 +11,8 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
         <h1 className="text-2xl font-semibold">Asistente IA</h1>
         <p className="text-sm text-muted">Analiza crashes y consulta métricas en lenguaje natural. Configurá <code>AI_API_KEY</code> en el servidor.</p>
       </div>
+      {!appId && <div className="card p-8 text-muted">Registrá una app primero.</div>}
+      {appId && (
       <div className="grid xl:grid-cols-2 gap-6">
         <div className="card p-4 space-y-4">
           <div className="font-medium">Consulta</div>
@@ -26,7 +27,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
             </div>
             <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="include_crashes" defaultChecked /> Incluir crashes recientes como contexto</label>
             <button className="btn-primary" type="submit">Analizar</button>
-            <p className="text-[11px] text-muted">El endpoint <code>/api/ai</code> usa AI_BASE_URL/AI_MODEL/AI_API_KEY (compatible OpenAI). Responde JSON; para una UI de chat completa, conectá este form a un client component.</p>
+            <p className="text-[11px] text-muted">El endpoint <code>/api/ai</code> usa AI_BASE_URL/AI_MODEL/AI_API_KEY (compatible OpenAI). Responde JSON.</p>
           </form>
         </div>
         <div className="card p-4">
@@ -42,7 +43,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
             {(!crashes || crashes.length===0) && <div className="text-sm text-muted">Sin crashes.</div>}
           </div>
         </div>
-      </div>
+      </div>) }
     </div>
   );
 }

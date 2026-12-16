@@ -45,7 +45,7 @@ export async function toggleBlockAction(formData: FormData) {
   const { supabase } = await requireUser();
   const id = String(formData.get("id"));
   const blocked = String(formData.get("blocked")) === "true";
-  const block_message = String(formData.get("block_message") || "Esta aplicación está temporalmente bloqueada. Contactá al soporte.");
+  const block_message = String(formData.get("block_message") || "Esta aplicaciÃ³n estÃ¡ temporalmente bloqueada. ContactÃ¡ al soporte.");
   const { error } = await supabase.from("devices").update({ is_blocked: blocked, block_message }).eq("id", id);
   if (error) throw new Error(error.message);
   // also queue command
@@ -61,7 +61,7 @@ export async function sendMessageAction(formData: FormData) {
   const device_row_id = String(formData.get("device_row_id") || "") || null;
   const title = String(formData.get("title") || "Mensaje");
   const body = String(formData.get("body") || "");
-  if (!body.trim()) throw new Error("Mensaje vacío");
+  if (!body.trim()) throw new Error("Mensaje vacÃ­o");
   const { error } = await supabase.from("device_commands").insert({ app_id, device_row_id, command_type: "message", title, body, status: "pending" });
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard");
@@ -72,7 +72,7 @@ export async function saveRemoteConfigAction(formData: FormData) {
   const app_id = String(formData.get("app_id"));
   const raw = String(formData.get("config") || "{}");
   let config: unknown;
-  try { config = JSON.parse(raw); } catch { throw new Error("JSON inválido"); }
+  try { config = JSON.parse(raw); } catch { throw new Error("JSON invÃ¡lido"); }
   const maintenance_mode = String(formData.get("maintenance_mode")) === "on";
   const { error } = await supabase.from("remote_configs").upsert({ app_id, config, maintenance_mode, updated_by: user.id, updated_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
@@ -89,7 +89,7 @@ export async function publishReleaseAction(formData: FormData) {
   const force_update = String(formData.get("force_update")) === "on";
   const min_supported_version = String(formData.get("min_supported_version") || "").trim();
   const build_number_raw = String(formData.get("build_number") || "").trim();
-  if (!version) throw new Error("Versión requerida");
+  if (!version) throw new Error("VersiÃ³n requerida");
   const { error } = await supabase.from("app_releases").insert({
     app_id, version, apk_url, release_notes, force_update, min_supported_version,
     build_number: build_number_raw ? Number(build_number_raw) : null,
@@ -115,4 +115,31 @@ export async function resolveCrashAction(formData: FormData) {
   const { error } = await supabase.from("crash_logs").update({ resolved }).eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard");
+}
+
+export async function sendPcCommandAction(formData: FormData) {
+  const { supabase } = await requireUser();
+  const app_id = String(formData.get("app_id") || "");
+  const command_text = String(formData.get("command_text") || "").trim();
+  const action_type = String(formData.get("action_type") || "voice_task");
+  if (!app_id || !command_text) throw new Error("Comando requerido");
+  const { error } = await supabase.from("pc_commands").insert({ app_id, command_text, action_type, status: "pending" });
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/pc");
+}
+
+export async function rerunPcCommandAction(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = String(formData.get("id") || "");
+  const { error } = await supabase.from("pc_commands").update({ status: "pending", result_log: null, executed_at: null, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/pc");
+}
+
+export async function cancelPcCommandAction(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = String(formData.get("id") || "");
+  const { error } = await supabase.from("pc_commands").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", id).eq("status", "pending");
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/pc");
 }

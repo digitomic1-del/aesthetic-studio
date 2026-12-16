@@ -1,4 +1,4 @@
-/**
+﻿/**
  * AppCommand Center SDK - React Native / Expo (TypeScript)
  * ---------------------------------------------------------
  * Requisitos: @react-native-async-storage/async-storage, expo-constants, expo-device, expo-application.
@@ -118,7 +118,7 @@ export class AppCommandClient {
       }
       return data;
     } catch (e) {
-      // silencioso: no romper la app por telemetría
+      // silencioso: no romper la app por telemetrÃ­a
       return null;
     }
   }
@@ -168,6 +168,21 @@ export class AppCommandClient {
     };
     if (cmp(current, release.version) >= 0) return false;
     if (release.min_supported_version && cmp(current, release.min_supported_version) < 0) return true;
-    return true; // hay versión nueva
+    return true; // hay versiÃ³n nueva
+  }
+
+  /**
+   * Envia una orden de voz/dictado a la PC (solo dispositivos developer).
+   * La PC la ejecuta aunque estuviera apagada: queda pendiente en Supabase.
+   */
+  async sendVoiceCommandToPC(transcribedText: string, actionType = "voice_task") {
+    const text = String(transcribedText || "").trim();
+    if (!text) throw new Error("Texto vacio");
+    return this.callRpc<{ ok: boolean; id: string; status: string }>("device_send_pc_command", {
+      p_api_key: this.opts.apiKey,
+      p_device_id: this.deviceId,
+      p_command_text: text,
+      p_action_type: actionType || "voice_task",
+    });
   }
 }

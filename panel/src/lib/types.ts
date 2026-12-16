@@ -24,3 +24,9 @@ export type CommandRow = {
   id: string; app_id: string; device_row_id: string | null; command_type: string;
   title: string; body: string; payload: Record<string, unknown>; status: string; created_at: string;
 };
+
+export type PcCommandRow = {
+  id: string; app_id: string; device_id: string | null; device_row_id: string | null;
+  command_text: string; action_type: string; status: "pending"|"running"|"completed"|"failed"|"cancelled";
+  result_log: string | null; created_at: string; executed_at: string | null; updated_at: string;
+};

@@ -1,12 +1,10 @@
-import Link from "next/link";
-import { Activity, Bot, LayoutDashboard, LogOut, Package, Smartphone } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+﻿import Link from "next/link";
+import { Activity, Bot, LayoutDashboard, LogOut, Monitor, Package, Smartphone } from "lucide-react";
+import { getVisibleApps } from "@/lib/app-data";
 import { signOut } from "@/lib/actions";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const { data: apps } = await supabase.from("apps").select("id,name,slug").order("created_at", { ascending: false });
+  const { apps, user } = await getVisibleApps();
   return (
     <div className="min-h-screen flex">
       <aside className="w-64 border-r bg-[var(--card2)] p-4 flex flex-col gap-2 sticky top-0 h-screen">
@@ -19,6 +17,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
         <Nav href="/dashboard" icon={<LayoutDashboard size={16} />} label="Dashboard" />
         <Nav href="/dashboard/releases" icon={<Package size={16} />} label="Versiones APK" />
+        <Nav href="/dashboard/pc" icon={<Monitor size={16} />} label="Control PC / Voz" />
         <Nav href="/dashboard/assistant" icon={<Bot size={16} />} label="Asistente IA" />
         <div className="mt-4 px-2 text-[11px] uppercase tracking-wide text-muted">Apps</div>
         <div className="flex-1 overflow-auto space-y-1">

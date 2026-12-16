@@ -17,6 +17,7 @@ import { RequestsProvider } from './src/requests';
 import { initTelemetry, TelemetryBoundary } from './src/telemetry';
 import { FeedbackButton } from './src/feedback';
 import { isCreatorDevice } from './src/device';
+import { startAppCommand, trackAppCommandScreen } from './src/appCommand';
 
 const TABS = [
   { label: 'Agenda', Icon: CalendarDays },
@@ -37,7 +38,13 @@ export default function App() {
 
   useEffect(() => {
     initTelemetry();
+    startAppCommand();
   }, []);
+
+  useEffect(() => {
+    const names = ['Agenda','Clientas','Insumos','Balance','Turnos'];
+    trackAppCommandScreen(names[tab] || 'Tab');
+  }, [tab]);
 
   useEffect(() => {
     getDb()

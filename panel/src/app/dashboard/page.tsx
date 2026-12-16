@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+﻿import Link from "next/link";
+import { getVisibleApps } from "@/lib/app-data";
 import { createAppAction, saveRemoteConfigAction, sendMessageAction } from "@/lib/actions";
 import { cn, isOnline, timeAgo } from "@/lib/utils";
 import { AlertTriangle, CircleDot, Plus, Radio, Send, Settings2, Smartphone, Users, Wrench } from "lucide-react";
@@ -8,10 +8,9 @@ type Search = { app?: string; tab?: string };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const supabase = await createClient();
-  const { data: apps } = await supabase.from("apps").select("*").order("created_at", { ascending: false });
+  const { apps, user, supabase } = await getVisibleApps();
   const selectedAppId = sp.app || apps?.[0]?.id || null;
-  const selectedApp = apps?.find(a => a.id === selectedAppId) || null;
+  const selectedApp = apps?.find((a: any) => a.id === selectedAppId) || null;
   const tab = sp.tab === "developers" ? "developers" : "users";
 
   let devices: any[] = []; let crashes: any[] = []; let config: any = null; let recentSessions: any[] = [];
@@ -27,8 +26,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const online = devices.filter(d => isOnline(d.last_seen_at));
   const devs = devices.filter(d => d.role === "developer");
-  const users = devices.filter(d => d.role !== "developer");
-  const shown = tab === "developers" ? devs : users;
+  const usersList = devices.filter(d => d.role !== "developer");
+  const shown = tab === "developers" ? devs : usersList;
   const blocked = devices.filter(d => d.is_blocked).length;
   const unresolvedCrashes = crashes.filter(c => !c.resolved).length;
   const avgSession = recentSessions.length ? Math.round(recentSessions.reduce((a, s) => a + (s.duration_seconds || 0), 0) / recentSessions.length) : 0;
@@ -58,6 +57,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Smartphone className="mx-auto mb-3 opacity-50" />
           <p className="font-medium text-text">Registrá tu primera app</p>
           <p className="text-sm mt-1">Al crearla se genera una <code>API_KEY</code> para integrar el SDK.</p>
+          {user?.email && <p className="text-xs mt-3">Sesión: {user.email}</p>}
         </div>
       )}
 
@@ -74,7 +74,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
             <Stat icon={<Smartphone size={16} />} label="Dispositivos" value={devices.length} />
             <Stat icon={<CircleDot size={16} className="text-ok" />} label="En línea" value={online.length} tone="ok" />
-            <Stat icon={<Users size={16} />} label="Usuarios" value={users.length} />
+            <Stat icon={<Users size={16} />} label="Usuarios" value={usersList.length} />
             <Stat icon={<Wrench size={16} />} label="Desarrolladores" value={devs.length} />
             <Stat icon={<AlertTriangle size={16} className="text-warn" />} label="Crashes abiertos" value={unresolvedCrashes} tone={unresolvedCrashes ? "warn" : undefined} />
             <Stat icon={<Radio size={16} />} label="Sesión prom." value={`${avgSession}s`} />
@@ -84,7 +84,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <div className="xl:col-span-2 card p-4">
               <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
                 <div className="flex gap-2">
-                  <Tab href={`/dashboard?app=${selectedAppId}&tab=users`} active={tab === "users"} label={`Usuarios (${users.length})`} />
+                  <Tab href={`/dashboard?app=${selectedAppId}&tab=users`} active={tab === "users"} label={`Usuarios (${usersList.length})`} />
                   <Tab href={`/dashboard?app=${selectedAppId}&tab=developers`} active={tab === "developers"} label={`Desarrolladores (${devs.length})`} />
                 </div>
                 <div className="text-xs text-muted">{blocked} bloqueado(s)</div>

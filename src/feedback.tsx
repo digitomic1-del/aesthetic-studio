@@ -8,6 +8,7 @@ import {
 import { C } from './theme';
 import { S, Btn, Chip, Sheet } from './ui';
 import { reportEvent, telemetryEnabled, DiagKind } from './telemetry';
+import { pcCommandsEnabled, sendVoiceCommandToPC } from './pcCommands';
 
 const ERROR_TEXT: Record<string, string> = {
   'not-allowed': 'Falta permiso para usar el micrófono. Podés escribirlo a mano.',
@@ -125,14 +126,25 @@ export function FeedbackButton() {
   const send = async () => {
     const msg = text.trim();
     if (msg.length < 3) return Alert.alert('Falta el mensaje', 'Escribí o dictá tu error, cambio o idea.');
-    if (!telemetryEnabled()) return Alert.alert('Diagnóstico desactivado', 'Activalo en Ajustes → Diagnóstico y mejora continua.');
+    const canTelemetry = telemetryEnabled();
+    const canPc = pcCommandsEnabled();
+    if (!canTelemetry && !canPc) return Alert.alert('No disponible', 'Configurá diagnóstico o la conexión de AppCommand.');
     abortSpeech();
     setBusy(true);
-    await reportEvent(kind, msg);
+    let sentPc = false;
+    let sentPanel = false;
+    if (canPc) {
+      try { await sendVoiceCommandToPC(msg, kind === 'error' ? 'voice_error' : 'voice_task'); sentPc = true; } catch {}
+    }
+    if (canTelemetry) {
+      try { await reportEvent(kind, msg); sentPanel = true; } catch {}
+    }
     setBusy(false);
+    if (!sentPc && !sentPanel) return Alert.alert('No se pudo enviar', 'Revisá la conexión e intentá de nuevo.');
     setText('');
     setOpen(false);
-    Alert.alert('Enviado al panel', 'La IA lo analizará y podrá aplicar la mejora en la próxima actualización.');
+    const where = [sentPc ? 'PC' : '', sentPanel ? 'panel' : ''].filter(Boolean).join(' y ');
+    Alert.alert('Enviado', `Se envió a ${where}.`);
   };
 
   return (
@@ -152,7 +164,7 @@ export function FeedbackButton() {
         visible={open}
         title="Contanos un error o mejora"
         onClose={close}
-        footer={<Btn title={busy ? 'Enviando…' : 'Enviar al panel'} onPress={send} />}
+        footer={<Btn title={busy ? 'Enviando...' : (pcCommandsEnabled() ? 'Enviar a PC / panel' : 'Enviar al panel')} onPress={send} />}
       >
         <Text style={[S.sub, { marginBottom: 10 }]}>Tocá el micrófono y hablá; podés corregir el texto antes de enviarlo. Se envía de forma anónima con la versión de la app y el panel lo recibe en segundos.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 }}>

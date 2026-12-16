@@ -161,4 +161,28 @@ object AppCommandClient {
         for (i in 0 until n) { val da = a.getOrElse(i) { 0 }; val db = b.getOrElse(i) { 0 }; if (da != db) return db > da }
         return false
     }
+
+    /**
+     * Envia una orden de voz/dictado a la PC (solo dispositivos developer).
+     * La PC la ejecuta aunque estuviera apagada: queda pendiente en Supabase.
+     */
+    fun sendVoiceCommandToPC(transcribedText: String, actionType: String = "voice_task", onResult: ((ok: Boolean, message: String) -> Unit)? = null) {
+        val text = transcribedText.trim()
+        if (text.isEmpty()) { onResult?.invoke(false, "Texto vacio"); return }
+        thread {
+            try {
+                val res = rpc("device_send_pc_command", JSONObject().apply {
+                    put("p_api_key", apiKey)
+                    put("p_device_id", deviceId)
+                    put("p_command_text", text)
+                    put("p_action_type", actionType)
+                })
+                val ok = res.optBoolean("ok", false)
+                onResult?.invoke(ok, if (ok) res.optString("id", "ok") else res.toString())
+            } catch (e: Exception) {
+                Log.w(TAG, "sendVoiceCommandToPC failed", e)
+                onResult?.invoke(false, e.message ?: e.toString())
+            }
+        }
+    }
 }

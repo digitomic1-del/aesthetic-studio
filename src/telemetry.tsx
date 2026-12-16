@@ -129,6 +129,11 @@ export async function reportEvent(kind: DiagKind, message: string, stack?: strin
       await writeQueue(q);
     });
   } catch {}
+  // espejo a AppCommand Center (Supabase) cuando este configurado
+  try {
+    const { logAppCommandCrash } = await import('./appCommand');
+    if (kind === 'error' || kind === 'crash') void logAppCommandCrash(ev.message, ev.stack || '', kind === 'crash' ? 'fatal' : 'error');
+  } catch {}
   scheduleFlush(1500);
 }
 

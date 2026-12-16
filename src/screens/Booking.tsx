@@ -109,7 +109,7 @@ function SettingsPanel() {
     const m = Math.min(480, Math.max(15, Math.round(num(minutes))));
     const amt = num(amount);
     if (s.deposit_required && (s.deposit_provider === 'mercadopago' || s.deposit_provider === 'uala') && amt <= 0) {
-      return Alert.alert('Falta el monto', 'Para auto-verificar la sena necesitas cargar un monto mayor a 0.');
+      return Alert.alert('Falta el monto', 'Para auto-verificar la seña necesitas cargar un monto mayor a 0.');
     }
     if (s.deposit_required && s.deposit_provider === 'mercadopago' && !(s.mp_access_token || '').trim()) {
       return Alert.alert('Falta conectar Mercado Pago', 'Pega tu Access Token de Mercado Pago para poder verificar pagos automaticamente.');
@@ -134,7 +134,7 @@ function SettingsPanel() {
     setBusy(false);
     if (error) return Alert.alert('No se pudo guardar', 'Revisa la conexion e intenta de nuevo.');
     setMinutes(String(m));
-    Alert.alert('Politicas guardadas', 'La pagina publica ya usa estas condiciones.');
+    Alert.alert('Políticas guardadas', 'La pagina publica ya usa estas condiciones.');
   };
   const toggle = (key: keyof BookingSettings, value: boolean) => setS((c) => ({ ...c, [key]: value }));
   return (
@@ -149,7 +149,7 @@ function SettingsPanel() {
         </View>
                 {s.deposit_required ? (
           <>
-            <Field label="Monto de la sena ($)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+            <Field label="Monto de la seña ($)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
             <Text style={[S.label, { marginTop: 6 }]}>Medio de cobro de la sena</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {([
@@ -174,7 +174,7 @@ function SettingsPanel() {
             <Field label={(s.deposit_provider === 'mercadopago' || s.deposit_provider === 'uala') ? 'Instrucciones extra (opcional)' : 'Como pagarla (alias/link/instrucciones)'} value={details} onChangeText={setDetails} multiline />
           </>
         ) : null}
-        <Btn title={busy ? 'Guardando...' : 'Guardar politicas'} onPress={save} />
+        <Btn title={busy ? 'Guardando...' : 'Guardar políticas'} onPress={save} />
       </View>
       <View style={S.card}>
         <Text style={S.title}>Cancelación y recordatorios</Text>
@@ -430,7 +430,7 @@ function CatalogPanel() {
           ))}
         </View>
       ) : null}
-      <Text style={[S.small, { marginBottom: 10 }]}>Solo lo que agregues acá se muestra a tus clientas. Las fotos de la Agenda se suben únicamente cuando las publicás desde esta pantalla.</Text>
+      <Text style={[S.small, { marginBottom: 10 }]}>Solo lo que agregues acá se muestra a tus clientas. Las fotos de la Agenda se suben úúnicamente cuando las publicás desde esta pantalla.</Text>
       {rows.map((r) => (
         <View key={r.id} style={[S.card, S.row, { gap: 12 }]}>
           {r.media_type === 'image' ? <Image source={{ uri: pub(r.media_path) }} style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: C.border }} /> : <View style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: C.border, alignItems: 'center', justifyContent: 'center' }}><Text style={S.small}>Video</Text></View>}

@@ -6,6 +6,7 @@
   var params = new URLSearchParams(location.search);
   var slug = (params.get('e') || '').toLowerCase();
   var token = (params.get('gestion') || '').toLowerCase();
+  var payToken = (params.get('pago') ? (params.get('token') || '') : '').toLowerCase();
 
   // Construye DOM con textContent: el contenido de usuarios nunca se interpreta como HTML
   function h(tag, attrs) {
@@ -221,16 +222,16 @@
       var provName = provider === 'mercadopago' ? 'Mercado Pago' : provider === 'uala' ? 'Uala' : 'manual';
       if (auto) {
         wrap.appendChild(h('div', { class: 'deposit-box' },
-          h('p', { class: 'muted' }, 'Sena: ' + (S.data.policy.depositAmount != null ? money(S.data.policy.depositAmount) : '') + ' (pago seguro con ' + provName + ').'),
-          h('p', { class: 'muted small' }, 'Al solicitar el turno te vamos a llevar a pagar la sena. El turno solo queda solicitado cuando el pago se confirma automaticamente.'),
+          h('p', { class: 'muted' }, 'Seña: ' + (S.data.policy.depositAmount != null ? money(S.data.policy.depositAmount) : '') + ' (pago seguro con ' + provName + ').'),
+          h('p', { class: 'muted small' }, 'Al solicitar el turno te vamos a llevar a pagar la seña. El turno solo queda solicitado cuando el pago se confirma automáticamente.'),
           S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null
         ));
       } else {
         wrap.appendChild(h('div', { class: 'deposit-box' },
-          h('p', { class: 'muted small' }, 'Este estudio usa un medio de sena manual (no auto-verificable). Confirma solo si ya pagaste.'),
+          h('p', { class: 'muted small' }, 'Este estudio usa un medio de seña manual (no auto-verificable). Confirma solo si ya pagaste.'),
           h('label', { class: 'check' },
             h('input', { type: 'checkbox', id: 'f-deposit', checked: S.depositPaid ? '' : null, onchange: function (e) { S.depositPaid = !!e.target.checked; S.error = ''; } }),
-            h('span', null, 'Ya realice el pago de la sena' + (S.data.policy.depositAmount != null ? ' (' + money(S.data.policy.depositAmount) + ')' : '') + '.')),
+            h('span', null, 'Ya realice el pago de la seña' + (S.data.policy.depositAmount != null ? ' (' + money(S.data.policy.depositAmount) + ')' : '') + '.')),
           S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null
         ));
       }
@@ -244,13 +245,13 @@
 
   function submit(name, contact, notes, hp) {
     var names = Object.keys(S.services);
-    if (!S.slot) return err('Elegi un dia y horario.');
-    if (!names.length) return err('Elegi al menos un servicio.');
-    if (name.trim().length < 2) return err('Escribi tu nombre.');
+    if (!S.slot) return err('Elegí un dia y horario.');
+    if (!names.length) return err('Elegí al menos un servicio.');
+    if (name.trim().length < 2) return err('Escribí tu nombre.');
     var pol = S.data.policy || {};
     var auto = !!(pol.depositRequired && (pol.depositProvider === 'mercadopago' || pol.depositProvider === 'uala'));
-    if (pol.depositRequired && !auto && !S.depositPaid) return err('Confirma que ya realizaste el pago de la sena para solicitar el turno.');
-    if (CFG.TURNSTILE_SITEKEY && S.data.captcha && !S.token) return err('Completa la verificacion.');
+    if (pol.depositRequired && !auto && !S.depositPaid) return err('Confirmá que ya realizaste el pago de la seña para solicitar el turno.');
+    if (CFG.TURNSTILE_SITEKEY && S.data.captcha && !S.token) return err('Completá la verificación.');
     S.busy = true; S.error = ''; render();
     fetch(CFG.FUNCTION_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       e: slug, slot_id: S.slot, name: name, contact_type: S.ctype, contact: contact, services: names, catalog_id: S.catalog, notes: notes, website: hp, token: S.token, deposit_paid: !!S.depositPaid }) })
@@ -284,11 +285,11 @@
     if (!S.data) return;
     if (S.pendingPayment) {
       var pay = h('div', { class: 'ok' },
-        h('h1', null, 'Falta confirmar la sena'),
-        h('p', { class: 'muted' }, 'Para que el turno quede solicitado tenes que pagar la sena. La confirmacion es automatica.'),
+        h('h1', null, 'Falta confirmar la seña'),
+        h('p', { class: 'muted' }, 'Para que el turno quede solicitado tenés que pagar la seña. La confirmación es automática.'),
         h('div', { class: 'card' },
-          h('a', { class: 'btn', href: S.checkoutUrl, style: 'display:block;text-align:center;text-decoration:none' }, 'Pagar sena ahora'),
-          S.depositToken ? h('a', { class: 'manage-link', href: (location.origin + location.pathname + '?pago=1&token=' + encodeURIComponent(S.depositToken)), style: 'display:block;margin-top:12px' }, 'Ya pague, verificar estado') : null
+          h('a', { class: 'btn', href: S.checkoutUrl, style: 'display:block;text-align:center;text-decoration:none' }, 'Pagar seña ahora'),
+          S.depositToken ? h('a', { class: 'manage-link', href: (location.origin + location.pathname + '?pago=1&token=' + encodeURIComponent(S.depositToken)), style: 'display:block;margin-top:12px' }, 'Ya pagué, verificar estado') : null
         )
       );
       app.replaceChildren(pay);
@@ -298,7 +299,7 @@
       var ok = h('div', { class: 'ok' },
         h('h1', null, 'Solicitud enviada'),
         h('p', { class: 'muted' }, S.data.business.name + ' va a revisar tu pedido y te confirma por ' + (S.ctype === 'email' ? 'mail' : 'WhatsApp') + '.'),
-        S.manageUrl ? h('div', { class: 'card' }, h('h2', null, 'Gestiona tu turno'), h('p', { class: 'muted' }, 'Guarda este enlace: desde ahi podes reprogramar o cancelar sin llamar.'), h('a', { class: 'manage-link', href: S.manageUrl }, 'Abrir enlace de gestion')) : null);
+        S.manageUrl ? h('div', { class: 'card' }, h('h2', null, 'Gestioná tu turno'), h('p', { class: 'muted' }, 'Guardá este enlace: desde ahí podés reprogramar o cancelar sin llamar.'), h('a', { class: 'manage-link', href: S.manageUrl }, 'Abrir enlace de gestión')) : null);
       app.replaceChildren(ok);
       return;
     }
