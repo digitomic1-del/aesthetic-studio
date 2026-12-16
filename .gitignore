@@ -58,3 +58,10 @@ panel/*.spec
 # python cache
 __pycache__/
 *.pyc
+
+# local audit prompt
+PROMPT_NOCTURNO.txt
+NIGHT_AUDIT_TODO.md
+DIAGNOSTICO_INICIAL.md
+REPORTE_NOCTURNO.md
+
