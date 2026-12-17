@@ -16,15 +16,26 @@ export type AppAccess = {
   min_supported_version?: string;
 };
 
-export async function checkAppAccess(): Promise<AppAccess> {
-  const base = (PANEL_URL || "").replace(/\/$/, "");
-  if (!base || !APPCOMMAND_API_KEY || !cloudConfigured) return { ok: true, mode: "user", access: "no_panel" };
-  const deviceId = getDeviceId();
-  const appVersion = String((Constants.expoConfig as any)?.version || (Constants as any)?.nativeAppVersion || "1.0.0");
+async function freshAccessToken(): Promise<string> {
+  try {
+    const { error } = await supabase.auth.getUser();
+    if (!error) {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token || "";
+      if (token) return token;
+    }
+  } catch {}
+  try {
+    const { data, error } = await supabase.auth.refreshSession();
+    if (!error && data.session?.access_token) return data.session.access_token;
+  } catch {}
   const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token || "";
-  if (!token) return { ok: true, mode: "user", access: "no_session" };
-  const res = await fetch(`${base}/api/app/access`, {
+  return data.session?.access_token || "";
+}
+
+async function postAccess(token: string, deviceId: string, appVersion: string): Promise<Response> {
+  const base = (PANEL_URL || "").replace(/\/$/, "");
+  return fetch(`${base}/api/app/access`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -35,7 +46,37 @@ export async function checkAppAccess(): Promise<AppAccess> {
     },
     body: JSON.stringify({ device_id: deviceId, app_version: appVersion, api_key: APPCOMMAND_API_KEY, app: "aesthetic-studio" }),
   });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) return { ok: false, blocked: true, reason: (json as any)?.reason || (json as any)?.error || "access_error", message: (json as any)?.message || `HTTP ${res.status}`, ...(json as any) };
+}
+
+export async function checkAppAccess(): Promise<AppAccess> {
+  const base = (PANEL_URL || "").replace(/\/$/, "");
+  if (!base || !APPCOMMAND_API_KEY || !cloudConfigured) return { ok: true, mode: "user", access: "no_panel" };
+  const deviceId = getDeviceId();
+  const appVersion = String((Constants.expoConfig as any)?.version || (Constants as any)?.nativeAppVersion || "1.0.0");
+  const token = await freshAccessToken().catch(() => "");
+  if (!token) return { ok: true, mode: "user", access: "no_session" };
+
+  let res = await postAccess(token, deviceId, appVersion);
+  let json = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    const { data, error } = await supabase.auth.refreshSession().catch(() => ({ data: { session: null }, error: true }));
+    const retryToken = !error && data.session?.access_token ? data.session.access_token : "";
+    if (retryToken && retryToken !== token) {
+      res = await postAccess(retryToken, deviceId, appVersion);
+      json = await res.json().catch(() => ({}));
+    }
+    if (!res.ok) return {
+      ok: false, blocked: true, reason: "session_expired", access: (json as any)?.reason || "unauthorized",
+      message: "Tu sesión venció. Iniciá sesión de nuevo.",
+    };
+  }
+
+  if (!res.ok) {
+    const reason = String((json as any)?.reason || (json as any)?.error || `http_${res.status}`);
+    const hardBlock = reason === "kill_switch" || reason === "version_blocked" || res.status === 403 || res.status === 426;
+    const message = String((json as any)?.message || `No se pudo verificar el acceso (HTTP ${res.status}).`);
+    if (!hardBlock) return { ok: true, mode: "user", access: `soft_${reason}`, message };
+    return { ok: false, blocked: true, reason, message };
+  }
   return json as AppAccess;
 }

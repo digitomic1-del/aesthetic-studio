@@ -11,3 +11,4 @@
 - [x] Aesthetic Studio: acceso AppCommand por sesión Supabase real, bloqueo por membresía y badge DEV/USER en Android.
 - [x] AppCommand Center: Versiones APK muestra apps registradas, última versión y botón Descargar APK.
 - [x] Verificación final: typecheck/lint/build, deploy Vercel/Cloudflare/Supabase/OTA y revisión Deployment Protection production.
+- [x] Corregir 401 de acceso en Android: refresh de sesión, reintento, mensaje de sesión vencida, claves JWT correctas en Vercel, OTA correctiva publicada y endpoint validado con token real.

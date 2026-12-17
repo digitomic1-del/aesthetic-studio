@@ -94,7 +94,12 @@ function Centered({ children }: { children: ReactNode }) {
 function BlockedAccess() {
   const { access, refreshAccess, signOut } = useContext(AuthCtx);
   const r = access?.reason || access?.access;
-  const reason = r === 'expired' ? 'Tu membres?a venci?.' : r === 'disabled' ? 'Tu acceso est? inhabilitado.' : r === 'version_blocked' ? 'Necesit?s actualizar la app.' : r === 'kill_switch' ? 'Servicio bloqueado temporalmente por seguridad.' : 'No ten?s acceso activo.';
+  const reason = r === 'session_expired' || r === 'unauthorized' || r === 'missing_session' ? 'Tu sesión venció. Iniciá sesión de nuevo.'
+    : r === 'expired' ? 'Tu membresía venció.'
+    : r === 'disabled' ? 'Tu acceso está inhabilitado.'
+    : r === 'version_blocked' ? 'Necesitás actualizar la app.'
+    : r === 'kill_switch' ? 'Servicio bloqueado temporalmente por seguridad.'
+    : 'No tenés acceso activo.';
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <Text style={S.h2}>Acceso de Aesthetic Studio</Text>
@@ -102,7 +107,7 @@ function BlockedAccess() {
       {access?.message ? <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>{String(access.message)}</Text> : null}
       {access?.subscription_end ? <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>Vence: {new Date(access.subscription_end).toLocaleDateString('es-AR')}</Text> : null}
       <Btn title="Reintentar" onPress={refreshAccess} style={{ marginTop: 18, alignSelf: 'stretch' }} />
-      <Btn kind="ghost" title="Cerrar sesi?n" onPress={signOut} style={{ marginTop: 10, alignSelf: 'stretch' }} />
+      <Btn kind="ghost" title="Cerrar sesión" onPress={signOut} style={{ marginTop: 10, alignSelf: 'stretch' }} />
     </View>
   );
 }

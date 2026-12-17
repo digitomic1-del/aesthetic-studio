@@ -17,13 +17,13 @@ export async function POST(req: Request) {
   const deviceId = String(body?.device_id || req.headers.get("x-device-id") || "");
   const authHeader = req.headers.get("authorization") || "";
   const token = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : String(body?.access_token || "");
-  if (!token) return NextResponse.json({ error: "missing_session", ok: false, blocked: true, reason: "missing_session" }, { status: 401 });
+  if (!token) return NextResponse.json({ error: "missing_session", ok: false, blocked: true, reason: "missing_session", message: "Falta la sesión de la app." }, { status: 401 });
 
   const admin = createAdminClient();
   const { data: auth, error: authError } = await admin.auth.getUser(token);
   if (authError || !auth.user) {
     await logSecurityEvent({ source: "app", route: "/api/app/access", method: "POST", ip, userAgent: req.headers.get("user-agent"), reason: "invalid_session", severity: "warn", metadata: { device_id: deviceId } });
-    return NextResponse.json({ error: "unauthorized", ok: false, blocked: true, reason: "unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "unauthorized", ok: false, blocked: true, reason: "unauthorized", message: "Sesión vencida o inválida." }, { status: 401 });
   }
   const user = auth.user;
   const email = String(user.email || "").toLowerCase();
