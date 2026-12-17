@@ -1,9 +1,14 @@
-﻿import { getVisibleApps } from "@/lib/app-data";
+import { getVisibleApps } from "@/lib/app-data";
 import { cancelPcCommandAction, rerunPcCommandAction, sendPcCommandAction } from "@/lib/actions";
 import PcLive from "./pc-live";
+import { getAccessState, getPreviewMode } from "@/lib/auth-profile";
 
 export default async function PcControlPage({ searchParams }: { searchParams: Promise<{ app?: string }> }) {
   const sp = await searchParams;
+  const access = await getAccessState();
+  const preview = await getPreviewMode();
+  const isDev = access.profile?.role === "developer" && preview !== "user";
+  if (!isDev) return <div className="p-6"><div className="card p-6">Esta sección está disponible solo en Modo Desarrollador.</div></div>;
   const { apps, supabase } = await getVisibleApps();
   const appId = sp.app || apps?.[0]?.id || null;
   const { data: commands } = appId

@@ -3,9 +3,15 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { resolveCrashAction, sendMessageAction, toggleBlockAction, updateDeviceAction } from "@/lib/actions";
 import { fmtDate, isOnline, timeAgo } from "@/lib/utils";
+import { getAccessState, getPreviewMode } from "@/lib/auth-profile";
 import { ArrowLeft, Ban, Bug, CheckCircle2, MessageSquare, Save, Shield, Smartphone } from "lucide-react";
 
 export default async function DeviceDetail({ params }: { params: Promise<{ id: string }> }) {
+  const access = await getAccessState();
+  const preview = await getPreviewMode();
+  const isDev = access.profile?.role === "developer" && preview !== "user";
+  if (!isDev) return <div className="p-6"><div className="card p-6">Esta sección está disponible solo en Modo Desarrollador.</div></div>;
+
   const { id } = await params;
   const supabase = await createClient();
   const { data: device } = await supabase.from("devices").select("*, apps(name)").eq("id", id).single();
@@ -33,8 +39,8 @@ export default async function DeviceDetail({ params }: { params: Promise<{ id: s
       </div>
 
       <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-3">
-        <Info label="Versión app" value={device.app_version || "—"} />
-        <Info label="Android" value={`${device.os_version || "—"} ${device.sdk_int ? `(SDK ${device.sdk_int})` : ""}`} />
+        <Info label="Versión app" value={device.app_version || "-"} />
+        <Info label="Android" value={`${device.os_version || "-"} ${device.sdk_int ? `(SDK ${device.sdk_int})` : ""}`} />
         <Info label="Última conexión" value={timeAgo(device.last_seen_at)} sub={fmtDate(device.last_seen_at)} />
         <Info label="Instalado" value={fmtDate(device.installed_at)} sub={`Primera vez: ${fmtDate(device.first_seen_at)}`} />
       </div>
@@ -126,8 +132,8 @@ export default async function DeviceDetail({ params }: { params: Promise<{ id: s
                     <tr key={s.id} className="border-b border-white/5">
                       <td className="py-2 pr-3 text-muted">{fmtDate(s.started_at)}</td>
                       <td className="py-2 pr-3">{s.duration_seconds || 0}s</td>
-                      <td className="py-2 pr-3 text-muted">{s.screen || "—"}</td>
-                      <td className="py-2 text-muted">{s.app_version || "—"}</td>
+                      <td className="py-2 pr-3 text-muted">{s.screen || "-"}</td>
+                      <td className="py-2 text-muted">{s.app_version || "-"}</td>
                     </tr>
                   ))}
                   {(!sessions || sessions.length === 0) && <tr><td colSpan={4} className="py-6 text-center text-muted">Sin sesiones.</td></tr>}
@@ -157,3 +163,5 @@ export default async function DeviceDetail({ params }: { params: Promise<{ id: s
 function Info({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return <div className="card p-4"><div className="text-xs text-muted mb-1">{label}</div><div className="font-medium">{value}</div>{sub && <div className="text-[11px] text-muted mt-1">{sub}</div>}</div>;
 }
+
+

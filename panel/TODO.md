@@ -1,0 +1,11 @@
+﻿# AppCommand Center - RBAC + Membresías + Mercado Pago
+- [x] SQL aplicado en Supabase: tablas panel_profiles/panel_membership_config/panel_payment_logs + trigger + RLS + backfill
+- [x] RBAC server-side: panel_profiles + guards en middleware y páginas dev-only
+- [x] Trial 7 días automático (trigger/backfill)
+- [x] Paywall/billing con textos requeridos + checkout MP (one_time/recurring)
+- [x] Webhook MP con validación x-signature y activación idempotente
+- [x] UI developer: /dashboard/memberships (config, accesos, historial pagos)
+- [x] UI usuario final: /dashboard/billing (mi membresía/pago/confirmación)
+- [x] Toggle vista previa developer/user
+- [x] Typecheck panel OK
+- [x] Config deploy: MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, NEXT_PUBLIC_APP_URL en entorno del panel

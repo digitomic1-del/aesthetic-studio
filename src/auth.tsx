@@ -11,25 +11,34 @@ import { SITE_URL } from './config';
 import { isLegacyInstall } from './db';
 import { PROVINCES, normalizeArPhone, provinceFromRegion, isEmail, passwordProblem } from './ar';
 import { S, Btn, Field, Chip, Sheet } from './ui';
+import { checkAppAccess, type AppAccess } from './access';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export interface Profile { id: string; business_name: string; phone: string | null; province: string | null; city: string | null; slug: string }
 interface AuthState {
-  loading: boolean; session: Session | null; profile: Profile | null; legacy: boolean;
-  refreshProfile: () => Promise<void>; signOut: () => Promise<void>;
+  loading: boolean; session: Session | null; profile: Profile | null; legacy: boolean; access: AppAccess | null; accessLoading: boolean;
+  refreshProfile: () => Promise<void>; refreshAccess: () => Promise<void>; signOut: () => Promise<void>;
 }
-export const AuthCtx = createContext<AuthState>({ loading: true, session: null, profile: null, legacy: false, refreshProfile: async () => {}, signOut: async () => {} });
+export const AuthCtx = createContext<AuthState>({ loading: true, session: null, profile: null, legacy: false, access: null, accessLoading: false, refreshProfile: async () => {}, refreshAccess: async () => {}, signOut: async () => {} });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [legacy, setLegacy] = useState(false);
+  const [access, setAccess] = useState<AppAccess | null>(null);
+  const [accessLoading, setAccessLoading] = useState(false);
 
   const loadProfile = useCallback(async (uid: string) => {
     const { data } = await supabase.from('profiles').select('id, business_name, phone, province, city, slug').eq('id', uid).maybeSingle();
     setProfile((data as Profile | null) ?? null);
+  }, []);
+  const loadAccess = useCallback(async () => {
+    setAccessLoading(true);
+    try { setAccess(await checkAppAccess()); }
+    catch { setAccess({ ok: true, mode: 'user', access: 'offline' }); }
+    finally { setAccessLoading(false); }
   }, []);
 
   useEffect(() => {
@@ -38,22 +47,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLegacy(await isLegacyInstall());
       if (cloudConfigured) {
         const { data } = await supabase.auth.getSession();
-        if (alive && data.session) { setSession(data.session); await loadProfile(data.session.user.id); }
+        if (alive && data.session) {
+          setSession(data.session);
+          await Promise.all([loadProfile(data.session.user.id), loadAccess()]);
+        }
       }
       if (alive) setLoading(false);
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s);
-      // fuera del callback para evitar bloqueos del cliente de autenticación
-      setTimeout(() => { if (s) loadProfile(s.user.id); else setProfile(null); }, 0);
+      setTimeout(() => {
+        if (s) { void loadProfile(s.user.id); void loadAccess(); }
+        else { setProfile(null); setAccess(null); }
+      }, 0);
     });
     return () => { alive = false; sub.subscription.unsubscribe(); };
-  }, [loadProfile]);
+  }, [loadProfile, loadAccess]);
 
   const value: AuthState = {
-    loading, session, profile, legacy,
+    loading, session, profile, legacy, access, accessLoading,
     refreshProfile: async () => { if (session) await loadProfile(session.user.id); },
-    signOut: async () => { await supabase.auth.signOut(); },
+    refreshAccess: async () => { await loadAccess(); },
+    signOut: async () => { await supabase.auth.signOut(); setAccess(null); },
   };
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
@@ -67,12 +82,30 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (!a.session) return a.legacy ? <>{children}</> : <AuthScreen />;
   if (!a.profile) return <Centered><ActivityIndicator color={C.accent} /><Btn kind="ghost" title="Reintentar" onPress={a.refreshProfile} style={{ marginTop: 16 }} /></Centered>;
   if (profileIncomplete(a.profile) && !a.legacy) return <CompleteProfile />;
+  if (a.accessLoading && !a.access) return <Centered><ActivityIndicator color={C.accent} /><Text style={[S.sub,{marginTop:10}]}>Verificando acceso...</Text></Centered>;
+  if (a.access && a.access.blocked) return <BlockedAccess />;
   return <>{children}</>;
 }
 
-const Centered = ({ children }: { children: ReactNode }) => (
-  <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>{children}</View>
-);
+function Centered({ children }: { children: ReactNode }) {
+  return <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>{children}</View>;
+}
+
+function BlockedAccess() {
+  const { access, refreshAccess, signOut } = useContext(AuthCtx);
+  const r = access?.reason || access?.access;
+  const reason = r === 'expired' ? 'Tu membres?a venci?.' : r === 'disabled' ? 'Tu acceso est? inhabilitado.' : r === 'version_blocked' ? 'Necesit?s actualizar la app.' : r === 'kill_switch' ? 'Servicio bloqueado temporalmente por seguridad.' : 'No ten?s acceso activo.';
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <Text style={S.h2}>Acceso de Aesthetic Studio</Text>
+      <Text style={[S.sub, { textAlign: 'center', marginTop: 10 }]}>{reason}</Text>
+      {access?.message ? <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>{String(access.message)}</Text> : null}
+      {access?.subscription_end ? <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>Vence: {new Date(access.subscription_end).toLocaleDateString('es-AR')}</Text> : null}
+      <Btn title="Reintentar" onPress={refreshAccess} style={{ marginTop: 18, alignSelf: 'stretch' }} />
+      <Btn kind="ghost" title="Cerrar sesi?n" onPress={signOut} style={{ marginTop: 10, alignSelf: 'stretch' }} />
+    </View>
+  );
+}
 
 /* ---------- Datos del negocio (compartido por registro y completar perfil) ---------- */
 interface Draft { business: string; province: string; city: string; area: string; number: string }

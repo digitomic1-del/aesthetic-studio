@@ -7,6 +7,10 @@ const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const SITE_ORIGIN = (Deno.env.get('SITE_ORIGIN') ?? '').replace(/\/$/, '');
 const TURNSTILE_SECRET = Deno.env.get('TURNSTILE_SECRET') ?? '';
 const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? '';
+const MP_CLIENT_ID = Deno.env.get('MP_CLIENT_ID') ?? '';
+const MP_CLIENT_SECRET = Deno.env.get('MP_CLIENT_SECRET') ?? '';
+const MP_REDIRECT_URI = Deno.env.get('MP_REDIRECT_URI') ?? `${SUPABASE_URL}/functions/v1/public-booking?action=mp-callback`;
+const MP_RETURN_URL = Deno.env.get('MP_RETURN_URL') ?? 'estudiounas://mp-connected';
 const CAPTCHA = TURNSTILE_SECRET !== '';
 const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
 const DEPOSIT_TTL_MS = 30 * 60 * 1000;
@@ -26,6 +30,7 @@ async function sha(text: string) {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
+const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 const SLUG = /^[a-z0-9]{10,32}$/;
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -41,6 +46,20 @@ async function turnstileOk(token: string, ip: string) {
   const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
   const j = await r.json().catch(() => ({}));
   return j.success === true;
+}
+
+async function ownerFromBearer(req: Request) {
+  const header = req.headers.get('authorization') ?? '';
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  if (!match) return null;
+  const jwt = clean(match[1], 2048);
+  const { data, error } = await db.auth.getUser(jwt);
+  return error || !data.user ? null : data.user.id;
+}
+
+function htmlPage(title: string, message: string, ok: boolean, redirect: string | null) {
+  const body = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{font-family:system-ui,sans-serif;background:#181416;color:#F4EFF2;margin:0;padding:40px;text-align:center}.card{max-width:520px;margin:auto;background:#241F23;border:1px solid #3A3238;border-radius:16px;padding:28px}h1{color:#EBC9D6;font-size:22px}p{line-height:1.5}a{color:#EBC9D6;display:inline-block;margin-top:10px}</style></head><body><div class="card"><h1>${esc(title)}</h1><p>${esc(message)}</p>${redirect ? `<p><a id="back" href="${esc(redirect)}">Volver a la app</a></p><p style="opacity:.8;font-size:13px">Si no vuelve sola, tocá "Volver a la app". Podés cerrar esta pestaña.</p><script>(function(){var u=${JSON.stringify(redirect)};try{location.replace(u);}catch(e){}setTimeout(function(){try{location.href=u;}catch(e){}},700);})();</script>` : ''}</div></body></html>`;
+  return new Response(body, { status: ok ? 200 : 400, headers: { ...cors, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 }
 
 async function publicData(slug: string, ipHash: string) {
@@ -71,7 +90,7 @@ async function publicData(slug: string, ipHash: string) {
       depositDetails: s.deposit_details,
       cancellationHours: s.cancellation_hours,
       reminderHours: s.reminder_hours,
-      depositProvider: s.deposit_provider || 'manual',
+      depositProvider: s.deposit_provider === 'mercadopago' ? 'mercadopago' : 'manual',
     } : null,
   };
 }
@@ -124,37 +143,43 @@ async function mpVerifyPaid(accessToken: string, reqId: string) {
   return approved ? String(approved.id) : null;
 }
 
-async function ualaToken(username: string, clientId: string, clientSecret: string) {
-  const r = await fetch('https://auth.developers.ar.ua.la/v2/api/auth/token', {
+async function mpTokenForOwner(owner: string) {
+  const { data: s } = await db.from('booking_settings')
+    .select('mp_access_token, mp_refresh_token, mp_token_expires_at, mp_user_id')
+    .eq('owner', owner).maybeSingle();
+  if (!s) return null;
+  let token = (s as Record<string, unknown>).mp_access_token ? String((s as Record<string, unknown>).mp_access_token) : null;
+  const refresh = (s as Record<string, unknown>).mp_refresh_token ? String((s as Record<string, unknown>).mp_refresh_token) : null;
+  const exp = (s as Record<string, unknown>).mp_token_expires_at ? new Date(String((s as Record<string, unknown>).mp_token_expires_at)).getTime() : 0;
+  if (token && (!exp || Date.now() < exp - 5 * 60 * 1000)) return token;
+  if (!refresh || !MP_CLIENT_ID || !MP_CLIENT_SECRET) return token;
+  const r = await fetch('https://api.mercadopago.com/oauth/token', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, client_id: clientId, client_secret_id: clientSecret, grant_type: 'client_credentials' }),
+    body: JSON.stringify({ client_id: MP_CLIENT_ID, client_secret: MP_CLIENT_SECRET, grant_type: 'refresh_token', refresh_token: refresh }),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !(j as Record<string, unknown>)?.access_token) throw new Error((j as Record<string, unknown>)?.message as string || 'No se pudo autenticar con Uala Bis.');
-  return String((j as Record<string, unknown>).access_token);
+  if (!r.ok || !(j as Record<string, unknown>).access_token) return token;
+  token = String((j as Record<string, unknown>).access_token);
+  const update: Record<string, unknown> = {
+    mp_access_token: token,
+    mp_refresh_token: (j as Record<string, unknown>).refresh_token ? String((j as Record<string, unknown>).refresh_token) : refresh,
+    mp_token_expires_at: new Date(Date.now() + Number((j as Record<string, unknown>).expires_in || 15552000) * 1000).toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+  if ((j as Record<string, unknown>).user_id) update.mp_user_id = String((j as Record<string, unknown>).user_id);
+  await db.from('booking_settings').update(update).eq('owner', owner);
+  return token;
 }
 
-async function ualaCreateOrder(creds: { username: string; client_id: string; client_secret_id: string }, reqId: string, amount: number, title: string, backUrl: string, notifyUrl: string) {
-  const token = await ualaToken(creds.username, creds.client_id, creds.client_secret_id);
-  const r = await fetch('https://checkout.developers.ar.ua.la/v2/api/checkout', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-    body: JSON.stringify({ amount: String(Number(amount.toFixed(2))), description: title.slice(0, 120), callback_fail: backUrl, callback_success: backUrl, notification_url: notifyUrl, external_reference: reqId }),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((j as Record<string, unknown>)?.message as string || 'Uala Bis rechazo la orden.');
-  const links = (j as Record<string, unknown>)?.links as Record<string, unknown> | undefined;
-  return { checkoutUrl: links?.checkout_link || (j as Record<string, unknown>)?.checkout_link, externalId: String((j as Record<string, unknown>)?.uuid || reqId) };
-}
-
-async function ualaVerifyPaid(creds: { username: string; client_id: string; client_secret_id: string }, orderUuid: string) {
-  const token = await ualaToken(creds.username, creds.client_id, creds.client_secret_id);
-  const r = await fetch(`https://checkout.developers.ar.ua.la/v2/api/orders/${encodeURIComponent(orderUuid)}`, {
-    headers: { 'Authorization': `Bearer ${token}` },
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) return null;
-  return (j as Record<string, unknown>)?.status === 'APPROVED' ? String((j as Record<string, unknown>)?.uuid || orderUuid) : null;
+async function confirmMpPayment(reqId: string) {
+  const { data: reqRow } = await db.from('appointment_requests')
+    .select('id, owner, status, deposit_provider').eq('id', reqId).maybeSingle();
+  if (!reqRow || (reqRow as Record<string, unknown>).status !== 'pending_payment') return;
+  if ((reqRow as Record<string, unknown>).deposit_provider && (reqRow as Record<string, unknown>).deposit_provider !== 'mercadopago') return;
+  const tok = await mpTokenForOwner(String((reqRow as Record<string, unknown>).owner));
+  if (!tok) return;
+  const paidId = await mpVerifyPaid(tok, reqId);
+  if (paidId) await db.rpc('confirm_deposit_payment', { p_req: reqId, p_payment_id: paidId, p_provider: 'mercadopago' });
 }
 
 async function depositStatus(token: string, ipHash: string) {
@@ -164,17 +189,9 @@ async function depositStatus(token: string, ipHash: string) {
   const row = Array.isArray(data) ? data[0] as Record<string, unknown> : null;
   if (!row) return { error: 'Pago no encontrado.', status: 404 };
   if (row.status === 'pending_payment') {
-    const { data: req } = await db.from('appointment_requests').select('id, owner, deposit_provider, deposit_external_id').eq('deposit_check_token', token).maybeSingle();
-    if (req) {
-      const { data: s } = await db.from('booking_settings').select('mp_access_token, uala_username, uala_client_id, uala_client_secret_id').eq('owner', req.owner).maybeSingle();
-      try {
-        let paidId: string | null = null;
-        if (req.deposit_provider === 'mercadopago' && s?.mp_access_token) paidId = await mpVerifyPaid(s.mp_access_token, req.id);
-        if (req.deposit_provider === 'uala' && s?.uala_username && s?.uala_client_id && s?.uala_client_secret_id && req.deposit_external_id) {
-          paidId = await ualaVerifyPaid({ username: s.uala_username, client_id: s.uala_client_id, client_secret_id: s.uala_client_secret_id }, req.deposit_external_id);
-        }
-        if (paidId) await db.rpc('confirm_deposit_payment', { p_req: req.id, p_payment_id: paidId, p_provider: req.deposit_provider });
-      } catch (_e) { /* best effort */ }
+    const { data: req } = await db.from('appointment_requests').select('id, owner, deposit_provider').eq('deposit_check_token', token).maybeSingle();
+    if (req && (req as Record<string, unknown>).deposit_provider === 'mercadopago') {
+      try { await confirmMpPayment(String((req as Record<string, unknown>).id)); } catch (_e) { void _e; }
     }
     const { data: again } = await db.rpc('get_deposit_status', { p_token: token });
     const r2 = Array.isArray(again) ? again[0] as Record<string, unknown> : row;
@@ -214,21 +231,39 @@ Deno.serve(async (req) => {
       if (action === 'payment-webhook') {
         const reqId = clean(url.searchParams.get('req'), 40);
         const provider = clean(url.searchParams.get('provider'), 20);
-        if (UUID.test(reqId) && (provider === 'mercadopago' || provider === 'uala')) {
-          const { data: reqRow } = await db.from('appointment_requests').select('id, owner, deposit_provider, deposit_external_id, status').eq('id', reqId).maybeSingle();
-          if (reqRow && (reqRow as any).status === 'pending_payment') {
-            const { data: st } = await db.from('booking_settings').select('mp_access_token, uala_username, uala_client_id, uala_client_secret_id').eq('owner', (reqRow as any).owner).maybeSingle();
-            let paidId: string | null = null;
-            try {
-              if (provider === 'mercadopago' && (st as any)?.mp_access_token) paidId = await mpVerifyPaid((st as any).mp_access_token, reqId);
-              if (provider === 'uala' && (st as any)?.uala_username && (st as any)?.uala_client_id && (st as any)?.uala_client_secret_id && (reqRow as any).deposit_external_id) {
-                paidId = await ualaVerifyPaid({ username: (st as any).uala_username, client_id: (st as any).uala_client_id, client_secret_id: (st as any).uala_client_secret_id }, (reqRow as any).deposit_external_id);
-              }
-              if (paidId) await db.rpc('confirm_deposit_payment', { p_req: reqId, p_payment_id: paidId, p_provider: provider });
-            } catch (_e) { /* ignore */ }
-          }
+        if (UUID.test(reqId) && provider === 'mercadopago') {
+          try { await confirmMpPayment(reqId); } catch (_e) { /* ignore */ }
         }
         return json({ ok: true });
+      }
+      if (action === 'mp-callback') {
+        const mpError = clean(url.searchParams.get('error'), 120);
+        if (mpError) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
+        const code = clean(url.searchParams.get('code'), 200);
+        const state = clean(url.searchParams.get('state'), 120);
+        const [owner, nonce] = state.split(':');
+        if (!code || !UUID.test(owner || '') || !UUID.test(nonce || '')) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
+        const { data: st } = await db.from('booking_settings').select('mp_oauth_state, updated_at').eq('owner', owner).maybeSingle();
+        const age = st && (st as Record<string, unknown>).updated_at ? Date.now() - new Date(String((st as Record<string, unknown>).updated_at)).getTime() : Number.MAX_SAFE_INTEGER;
+        if (!st || (st as Record<string, unknown>).mp_oauth_state !== nonce || age > 10 * 60 * 1000) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
+        if (!MP_CLIENT_ID || !MP_CLIENT_SECRET) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
+        const r = await fetch('https://api.mercadopago.com/oauth/token', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ client_id: MP_CLIENT_ID, client_secret: MP_CLIENT_SECRET, grant_type: 'authorization_code', code, redirect_uri: MP_REDIRECT_URI, test_token: 'false' }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !(j as Record<string, unknown>).access_token) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
+        const update: Record<string, unknown> = {
+          mp_access_token: String((j as Record<string, unknown>).access_token),
+          mp_refresh_token: (j as Record<string, unknown>).refresh_token ? String((j as Record<string, unknown>).refresh_token) : null,
+          mp_token_expires_at: new Date(Date.now() + Number((j as Record<string, unknown>).expires_in || 15552000) * 1000).toISOString(),
+          mp_user_id: (j as Record<string, unknown>).user_id ? String((j as Record<string, unknown>).user_id) : 'connected',
+          mp_oauth_state: null,
+          updated_at: new Date().toISOString(),
+        };
+        const { error: upError } = await db.from('booking_settings').update(update).eq('owner', owner);
+        if (upError) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
+        return Response.redirect(`${MP_RETURN_URL}?mp=connected`, 302);
       }
       if (action === 'reminders') {
         const out = await reminders(req.headers.get('x-cron-secret') ?? '');
@@ -247,25 +282,46 @@ Deno.serve(async (req) => {
     }
 
     if (req.method === 'POST') {
-      // Webhooks de pago (MP/Uala): confirman solo consultando la API del proveedor.
       if (action === 'payment-webhook') {
         const reqId = clean(url.searchParams.get('req'), 40);
         const provider = clean(url.searchParams.get('provider'), 20);
-        if (UUID.test(reqId) && (provider === 'mercadopago' || provider === 'uala')) {
-          const { data: reqRow } = await db.from('appointment_requests').select('id, owner, deposit_provider, deposit_external_id, status').eq('id', reqId).maybeSingle();
-          if (reqRow && (reqRow as Record<string, unknown>).status === 'pending_payment') {
-            const { data: st } = await db.from('booking_settings').select('mp_access_token, uala_username, uala_client_id, uala_client_secret_id').eq('owner', (reqRow as Record<string, unknown>).owner as string).maybeSingle();
-            let paidId: string | null = null;
-            try {
-              if (provider === 'mercadopago' && (st as Record<string, unknown>)?.mp_access_token) paidId = await mpVerifyPaid((st as Record<string, unknown>).mp_access_token as string, reqId);
-              if (provider === 'uala' && (st as Record<string, unknown>)?.uala_username && (st as Record<string, unknown>)?.uala_client_id && (st as Record<string, unknown>)?.uala_client_secret_id && (reqRow as Record<string, unknown>).deposit_external_id) {
-                paidId = await ualaVerifyPaid({ username: (st as Record<string, unknown>).uala_username as string, client_id: (st as Record<string, unknown>).uala_client_id as string, client_secret_id: (st as Record<string, unknown>).uala_client_secret_id as string }, (reqRow as Record<string, unknown>).deposit_external_id as string);
-              }
-              if (paidId) await db.rpc('confirm_deposit_payment', { p_req: reqId, p_payment_id: paidId, p_provider: provider });
-            } catch (_e) { /* ignore */ }
-          }
+        if (UUID.test(reqId) && provider === 'mercadopago') {
+          try { await confirmMpPayment(reqId); } catch (_e) { /* ignore */ }
         }
         return json({ ok: true });
+      }
+      if (action === 'mp-connect' || action === 'mp-disconnect') {
+        if (!(await allowed(`mp-auth:${ipHash}`, 20, 600))) return json({ error: 'Demasiadas solicitudes. Probá mas tarde.' }, 429);
+        const owner = await ownerFromBearer(req);
+        if (!owner) return json({ error: 'Iniciá sesion en la app para conectar Mercado Pago.' }, 401);
+        if (action === 'mp-disconnect') {
+          await db.from('booking_settings').update({
+            mp_access_token: null,
+            mp_refresh_token: null,
+            mp_token_expires_at: null,
+            mp_user_id: null,
+            mp_oauth_state: null,
+            deposit_provider: 'manual',
+            updated_at: new Date().toISOString(),
+          }).eq('owner', owner);
+          return json({ ok: true });
+        }
+        if (!MP_CLIENT_ID || !MP_CLIENT_SECRET) return json({ error: 'El estudio todavia no configuro Mercado Pago.' }, 400);
+        const nonce = crypto.randomUUID();
+        const state = `${owner}:${nonce}`;
+        const { error: upError } = await db.from('booking_settings').upsert({
+          owner,
+          mp_oauth_state: nonce,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'owner' });
+        if (upError) return json({ error: 'No se pudo iniciar la conexion.' }, 500);
+        const auth = new URL('https://auth.mercadopago.com/authorization');
+        auth.searchParams.set('response_type', 'code');
+        auth.searchParams.set('client_id', MP_CLIENT_ID);
+        auth.searchParams.set('platform_id', 'mp');
+        auth.searchParams.set('state', state);
+        auth.searchParams.set('redirect_uri', MP_REDIRECT_URI);
+        return json({ url: auth.toString() });
       }
       const body = await req.json().catch(() => null);
       if (!body || typeof body !== 'object') return json({ error: 'Datos invalidos.' }, 400);
@@ -328,15 +384,14 @@ Deno.serve(async (req) => {
       if (!(await allowed(`slug:${slug}`, 40, 3600))) return json({ error: 'Este estudio recibio muchas solicitudes. Proba mas tarde.' }, 429);
 
       const { data: settings } = await db.from('booking_settings')
-        .select('deposit_required, deposit_amount, deposit_provider, mp_access_token, uala_username, uala_client_id, uala_client_secret_id')
+        .select('deposit_required, deposit_amount, deposit_provider, mp_user_id')
         .eq('owner', p.id).maybeSingle();
       const depositRequired = !!settings?.deposit_required;
-      const provider = (settings?.deposit_provider || 'manual') as string;
-      const auto = depositRequired && (provider === 'mercadopago' || provider === 'uala');
+      const provider = settings?.deposit_provider === 'mercadopago' ? 'mercadopago' : 'manual';
+      const auto = depositRequired && provider === 'mercadopago';
       if (depositRequired && !auto && b.deposit_paid !== true) return json({ error: 'Este estudio requiere confirmacion manual de la sena.' }, 400);
       if (auto && (!settings?.deposit_amount || Number(settings.deposit_amount) <= 0)) return json({ error: 'El estudio no tiene configurado el monto de la sena.' }, 400);
-      if (provider === 'mercadopago' && depositRequired && !settings?.mp_access_token) return json({ error: 'El estudio todavia no conecto Mercado Pago. Contactalo.' }, 400);
-      if (provider === 'uala' && depositRequired && (!settings?.uala_username || !settings?.uala_client_id || !settings?.uala_client_secret_id)) return json({ error: 'El estudio todavia no conecto Uala. Contactalo.' }, 400);
+      if (auto && !settings?.mp_user_id) return json({ error: 'El estudio todavia no conecto Mercado Pago. Contactalo.' }, 400);
 
       const { data: pub } = await db.from('public_services').select('name').eq('owner', p.id);
       const valid = new Set((pub ?? []).map((s: Record<string, unknown>) => s.name));
@@ -382,12 +437,12 @@ Deno.serve(async (req) => {
       if (auto) {
         try {
           const backUrl = `${SITE_ORIGIN}/?pago=1&token=${depositCheckToken}`;
-          const notifyUrl = `${SUPABASE_URL}/functions/v1/public-booking?action=payment-webhook&provider=${provider}&req=${reqId}`;
+          const notifyUrl = `${SUPABASE_URL}/functions/v1/public-booking?action=payment-webhook&provider=mercadopago&req=${reqId}`;
           const title = `Sena turno - ${p.business_name}`;
-          const amount = Number(settings!.deposit_amount);
-          const pay = provider === 'mercadopago'
-            ? await mpCreatePreference(settings!.mp_access_token as string, reqId, amount, title, backUrl, notifyUrl)
-            : await ualaCreateOrder({ username: settings!.uala_username as string, client_id: settings!.uala_client_id as string, client_secret_id: settings!.uala_client_secret_id as string }, reqId, amount, title, backUrl, notifyUrl);
+          const amount = Number(settings?.deposit_amount || 0);
+          const tok = await mpTokenForOwner(p.id);
+          if (!tok) throw new Error('El estudio todavia no conecto Mercado Pago.');
+          const pay = await mpCreatePreference(tok, reqId, amount, title, backUrl, notifyUrl);
           row.deposit_checkout_url = pay.checkoutUrl;
           row.deposit_external_id = pay.externalId;
         } catch (e) {

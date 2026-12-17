@@ -5,3 +5,6 @@ export const SITE_URL = 'https://aestheticstudio.pages.dev';
 // AppCommand Center (panel de control). API key publica de la app; el rol developer se asigna solo desde el panel/DB.
 export const APPCOMMAND_API_KEY = 'b9eac9d877da72d63bed51059be454b79c26536e497fe106';
 export const APPCOMMAND_APP_ID = '1756187c-72e6-4472-8030-7711921f2fc3';
+// Seguridad: endpoint panel (preferido para kill-switch/firma) y secreto HMAC opcional.
+export const PANEL_URL = 'https://panel-five-ecru.vercel.app';
+export const APP_SIGNATURE_SECRET = ''; // completar en build privado si se habilita firma obligatoria

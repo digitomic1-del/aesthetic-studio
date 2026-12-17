@@ -18,16 +18,39 @@ export async function updateSession(request: NextRequest) {
     }
   );
   const { data: { user } } = await supabase.auth.getUser();
-  const isAuth = request.nextUrl.pathname.startsWith("/login") || request.nextUrl.pathname.startsWith("/auth");
-  if (!user && !isAuth && !request.nextUrl.pathname.startsWith("/api/telemetry")) {
+  const path = request.nextUrl.pathname;
+  const publicPath = path === "/" || path.startsWith("/login") || path.startsWith("/auth") || path.startsWith("/api/telemetry") || path.startsWith("/api/app/access") || path.startsWith("/api/mp/webhook") || path.startsWith("/terms") || path.startsWith("/privacy") || path.startsWith("/arrepentimiento");
+  if (!user && !publicPath) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
-  if (user && request.nextUrl.pathname === "/login") {
+  if (user && path === "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);
   }
+
+  // AppCommand Center es privado: solo developer/propietario.
+  const ownerArea = path.startsWith("/dashboard") || path.startsWith("/command-center");
+  if (user && ownerArea) {
+    try {
+      const { data: prof } = await supabase.from("panel_profiles").select("role").eq("id", user.id).maybeSingle();
+      if (prof?.role !== "developer") {
+        const url = request.nextUrl.clone();
+        url.pathname = "/login?error=owner_only";
+        return NextResponse.redirect(url);
+      }
+    } catch {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login?error=owner_only";
+      return NextResponse.redirect(url);
+    }
+  }
+
+  response.headers.set("x-pathname", path);
   return response;
 }
+
+
+

@@ -1,9 +1,13 @@
-# TODO - Aesthetic Studio + AppCommand Center
-- [x] App registrada en AppCommand Center (Aesthetic Studio, android) + API key configurada en app
-- [x] Panel: visibilidad apps arreglada (fallback service role + auto-membership) en dashboard/layout/pc/releases/assistant
-- [x] App: integración AppCommand (heartbeat/sesión/pantalla/crash) + track por tab (`src/appCommand.ts`, `App.tsx`, `src/telemetry.tsx`)
-- [x] App: `sendVoiceCommandToPC` usa config/RPC directo (`src/pcCommands.ts`, `src/config.ts`)
-- [x] Dispositivo creador pre-registrado como developer en DB (6984eb5d4ec7b6d3 / S22)
-- [x] Verificación: `npx tsc --noEmit` (app) OK; panel build/typecheck OK
-- [x] OTA publicada (preview/android, runtime 1.3.0): "AppCommand heartbeat + PC commands" (update a50043d6-d2ea-48b6-9f56-8e78015614cd)
-- [ ] Confirmar en dispositivo: abrir app (canal preview) para recibir OTA y enviar heartbeat (quedará online en AppCommand Center)
+﻿- [x] Aesthetic Studio: MP OAuth sin Ualá/token manual (edge/web/app/SQL), desplegado y OTA preview publicada.
+- [x] Aesthetic Studio: Redirect URI MP configurada/esperada = https://kptynmsmelbvonxavmau.supabase.co/functions/v1/public-booking?action=mp-callback.
+- [x] Aesthetic Studio: legales web actualizados (privacidad/términos: seña MP, cancelación/reembolso por contacto, cookies/almacenamiento local) y desplegados en Cloudflare Pages.
+- [x] App Command Center: RBAC developer/user + preview + trial 7 días + paywall/billing + membresías/pagos + webhook MP.
+- [x] App Command Center: SQL `panel/supabase/membership_rbac.sql` aplicado en Supabase.
+- [x] App Command Center: desplegado en Vercel prod https://panel-five-ecru.vercel.app. Env vars + MP_ACCESS_TOKEN + MP_WEBHOOK_SECRET configurados.
+- [x] App Command Center MP: webhook configurado en Mercado Pago -> https://panel-five-ecru.vercel.app/api/mp/webhook (Pagos y Planes y suscripciones).
+- [x] App Command Center: legales /terms /privacy /arrepentimiento + links en login/billing; cancelación renovación automática (POST /api/mp/cancel-subscription + botón en /dashboard/billing) desplegada.
+- [x] Aesthetic Studio: parseo JSON resistente en turnos web y legal footer reparado; desplegado.
+- [x] Aesthetic Studio: callback OAuth MP redirige directo a `estudiounas://` y app recarga estado conectado; Edge desplegada.
+- [x] Aesthetic Studio: acceso AppCommand por sesión Supabase real, bloqueo por membresía y badge DEV/USER en Android.
+- [x] AppCommand Center: Versiones APK muestra apps registradas, última versión y botón Descargar APK.
+- [x] Verificación final: typecheck/lint/build, deploy Vercel/Cloudflare/Supabase/OTA y revisión Deployment Protection production.

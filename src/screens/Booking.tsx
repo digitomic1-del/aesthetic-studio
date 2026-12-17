@@ -1,13 +1,14 @@
 import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Alert, Share, Switch, ActivityIndicator, Image, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as WebBrowser from 'expo-web-browser';
 import { File } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
 import QRCode from 'react-native-qrcode-svg';
 import { Plus } from 'lucide-react-native';
 import { C } from '../theme';
 import { money, num, fmtDT, MONTHS } from '../utils';
-import { SITE_URL } from '../config';
+import { SITE_URL, SUPABASE_URL } from '../config';
 import { supabase } from '../cloud';
 import { listServices, ServiceFull, JobItem, getJobServices, listJobsForCatalog, setJobCatalogItem, skipJobCatalog, clearJobCatalogByItem, photoUri } from '../db';
 import AuthScreen, { AuthCtx, profileIncomplete, CompleteProfile } from '../auth';
@@ -74,14 +75,17 @@ interface BookingSettings {
   slot_minutes: number; deposit_required: boolean; deposit_amount: number | null;
   deposit_details: string | null; cancellation_hours: number; reminder_hours: number;
   notify_whatsapp: boolean; notify_email: boolean;
-  deposit_provider: 'manual' | 'mercadopago' | 'uala';
-  mp_access_token: string | null; uala_username: string | null; uala_client_id: string | null; uala_client_secret_id: string | null;
+  deposit_provider: 'manual' | 'mercadopago';
+  mp_user_id: string | null;
 }
 const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   slot_minutes: 60, deposit_required: false, deposit_amount: null, deposit_details: null,
   cancellation_hours: 24, reminder_hours: 24, notify_whatsapp: true, notify_email: true,
-  deposit_provider: 'manual', mp_access_token: null, uala_username: null, uala_client_id: null, uala_client_secret_id: null,
+  deposit_provider: 'manual', mp_user_id: null,
 };
+
+const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/public-booking`;
+const MP_RETURN_URL = 'estudiounas://mp-connected';
 
 function SettingsPanel() {
   const { profile } = useContext(AuthCtx);
@@ -90,13 +94,13 @@ function SettingsPanel() {
   const [amount, setAmount] = useState('');
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
+  const owner = profile?.id;
   const load = useCallback(() => {
-    if (!profile) return;
-    supabase.from('booking_settings').select('*').eq('owner', profile.id).maybeSingle()
+    if (!owner) return;
+    supabase.from('booking_settings').select('*').eq('owner', owner).maybeSingle()
       .then(({ data, error }) => {
         if (error) {
-          // compat: esquemas viejos sin columnas nuevas
-          supabase.from('booking_settings').select('slot_minutes, deposit_required, deposit_amount, deposit_details, cancellation_hours, reminder_hours, notify_whatsapp, notify_email').eq('owner', profile.id).maybeSingle()
+          supabase.from('booking_settings').select('slot_minutes, deposit_required, deposit_amount, deposit_details, cancellation_hours, reminder_hours, notify_whatsapp, notify_email').eq('owner', owner).maybeSingle()
             .then(({ data: d2 }) => {
               if (!d2) return;
               const row = d2 as Partial<BookingSettings>;
@@ -108,51 +112,95 @@ function SettingsPanel() {
           return;
         }
         if (!data) return;
-        const row = data as Partial<BookingSettings>;
-        const provider = row.deposit_provider === 'mercadopago' || row.deposit_provider === 'uala' || row.deposit_provider === 'manual' ? row.deposit_provider : 'manual';
+        const row = data as Record<string, unknown>;
+        const provider = row.deposit_provider === 'mercadopago' ? 'mercadopago' : 'manual';
         setS({
           ...DEFAULT_BOOKING_SETTINGS,
-          ...row,
+          ...row as Partial<BookingSettings>,
           deposit_provider: provider,
           deposit_amount: row.deposit_amount == null ? null : Number(row.deposit_amount),
+          mp_user_id: typeof row.mp_user_id === 'string' ? row.mp_user_id : null,
         });
-        setMinutes(String(row.slot_minutes ?? DEFAULT_BOOKING_SETTINGS.slot_minutes));
+        setMinutes(String((row.slot_minutes as number) ?? DEFAULT_BOOKING_SETTINGS.slot_minutes));
         setAmount(row.deposit_amount == null ? '' : String(row.deposit_amount));
-        setDetails(row.deposit_details ?? '');
+        setDetails((row.deposit_details as string) ?? '');
       });
-  }, [profile?.id]);
+  }, [owner]);
 
   useEffect(() => { load(); }, [load]);
+  const mpAction = useCallback(async (action: 'mp-connect' | 'mp-disconnect') => {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error('Sesión vencida. Ingresá de nuevo.');
+    const r = await fetch(`${FUNCTION_URL}?action=${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ action }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j as { error?: string }).error || 'No se pudo completar la conexión.');
+    return j as { url?: string };
+  }, []);
+
+  const connectMp = async () => {
+    if (!profile || busy) return;
+    setBusy(true);
+    try {
+      const { url } = await mpAction('mp-connect');
+      if (!url) throw new Error('Mercado Pago no devolvió la URL de autorización.');
+      const res = await WebBrowser.openAuthSessionAsync(url, MP_RETURN_URL);
+      if (res.type === 'success') {
+        await load();
+        Alert.alert('Cuenta conectada', 'Tu cuenta de Mercado Pago quedó vinculada. Ya podés guardar las políticas.');
+      }
+    } catch (e) {
+      Alert.alert('No se pudo conectar', e instanceof Error ? e.message : 'Revisá tu conexión e intentá de nuevo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnectMp = async () => {
+    if (!profile || busy) return;
+    Alert.alert('Desconectar Mercado Pago', 'La seña dejó de cobrarse automáticamente hasta que vuelvas a conectar.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Desconectar', style: 'destructive', onPress: async () => {
+        setBusy(true);
+        try {
+          await mpAction('mp-disconnect');
+          setS((c) => ({ ...c, mp_user_id: null, deposit_provider: 'manual' }));
+          Alert.alert('Cuenta desconectada', 'La seña ahora se cobra de forma manual.');
+        } catch (e) {
+          Alert.alert('No se pudo desconectar', e instanceof Error ? e.message : 'Revisá tu conexión e intentá de nuevo.');
+        } finally {
+          setBusy(false);
+        }
+      } },
+    ]);
+  };
+
   const save = async () => {
     if (!profile) return;
     const m = Math.min(480, Math.max(15, Math.round(num(minutes))));
     const amt = num(amount);
-    if (s.deposit_required && (s.deposit_provider === 'mercadopago' || s.deposit_provider === 'uala') && amt <= 0) {
-      return Alert.alert('Falta el monto', 'Para auto-verificar la seña necesitas cargar un monto mayor a 0.');
+    if (s.deposit_required && s.deposit_provider === 'mercadopago' && amt <= 0) {
+      return Alert.alert('Falta el monto', 'Para cobrar la seña por Mercado Pago necesitás un monto mayor a 0.');
     }
-    if (s.deposit_required && s.deposit_provider === 'mercadopago' && !(s.mp_access_token || '').trim()) {
-      return Alert.alert('Falta conectar Mercado Pago', 'Pega tu Access Token de Mercado Pago para poder verificar pagos automáticamente.');
-    }
-    if (s.deposit_required && s.deposit_provider === 'uala' && (!(s.uala_username || '').trim() || !(s.uala_client_id || '').trim() || !(s.uala_client_secret_id || '').trim())) {
-      return Alert.alert('Faltan datos de Uala', 'Completa usuario, client_id y client_secret_id de Uala Bis para verificar pagos automáticamente.');
+    if (s.deposit_required && s.deposit_provider === 'mercadopago' && !s.mp_user_id) {
+      return Alert.alert('Falta conectar Mercado Pago', 'Tocá "Conectar Mercado Pago" para vincular tu cuenta. No necesitás pegar ningún token.');
     }
     setBusy(true);
-    const payload = {
+    const payload: Record<string, unknown> = {
       owner: profile.id, slot_minutes: m, deposit_required: s.deposit_required,
       deposit_amount: s.deposit_required && amount.trim() ? amt : null,
       deposit_details: s.deposit_required ? details.trim().slice(0, 300) : null,
       deposit_provider: s.deposit_required ? s.deposit_provider : 'manual',
-      mp_access_token: s.deposit_provider === 'mercadopago' ? (s.mp_access_token || '').trim() || null : null,
-      uala_username: s.deposit_provider === 'uala' ? (s.uala_username || '').trim() || null : null,
-      uala_client_id: s.deposit_provider === 'uala' ? (s.uala_client_id || '').trim() || null : null,
-      uala_client_secret_id: s.deposit_provider === 'uala' ? (s.uala_client_secret_id || '').trim() || null : null,
       cancellation_hours: s.cancellation_hours, reminder_hours: s.reminder_hours,
       notify_whatsapp: s.notify_whatsapp, notify_email: s.notify_email,
       updated_at: new Date().toISOString(),
     };
     let { error } = await supabase.from('booking_settings').upsert(payload, { onConflict: 'owner' });
     if (error) {
-      // compat: DB vieja sin columnas de proveedor auto
       const legacy = { owner: profile.id, slot_minutes: m, deposit_required: s.deposit_required, deposit_amount: s.deposit_required && amount.trim() ? amt : null, deposit_details: s.deposit_required ? details.trim().slice(0, 300) : null, cancellation_hours: s.cancellation_hours, reminder_hours: s.reminder_hours, notify_whatsapp: s.notify_whatsapp, notify_email: s.notify_email, updated_at: new Date().toISOString() };
       const r2 = await supabase.from('booking_settings').upsert(legacy, { onConflict: 'owner' });
       error = r2.error;
@@ -179,25 +227,21 @@ function SettingsPanel() {
             <Text style={[S.label, { marginTop: 6 }]}>Medio de cobro de la seña</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {([
-                ['mercadopago', 'Mercado Pago (auto)'],
-                ['uala', 'Uala (auto)'],
+                ['mercadopago', 'Mercado Pago (recomendado)'],
                 ['manual', 'Alias/efectivo (manual)'],
               ] as const).map(([id, label]) => (
                 <Chip key={id} label={label} active={s.deposit_provider === id} onPress={() => setS((c) => ({ ...c, deposit_provider: id }))} />
               ))}
             </View>
-            <Text style={[S.small, { marginBottom: 8 }]}>Auto-verificable: Mercado Pago o Uala (el turno solo se confirma cuando el pago queda aprobado por la plataforma). Alias/efectivo no tiene verificación automatica.</Text>
+            <Text style={[S.small, { marginBottom: 8 }]}>Con Mercado Pago la seña se confirma sola y el turno se reserva al instante. Alias/efectivo no se verifica automáticamente.</Text>
             {s.deposit_provider === 'mercadopago' ? (
-              <Field label="Access Token de Mercado Pago" value={s.mp_access_token ?? ''} onChangeText={(v) => setS((c) => ({ ...c, mp_access_token: v }))} autoCapitalize="none" />
+              <View style={{ marginBottom: 8 }}>
+                <Text style={[S.small, { marginBottom: 8 }]}>{s.mp_user_id ? 'Cuenta Mercado Pago conectada.' : 'Sin cuenta conectada. Conectala para cobrar señas automáticamente.'}</Text>
+                <Btn kind={s.mp_user_id ? 'ghost' : 'primary'} title={s.mp_user_id ? 'Reconectar Mercado Pago' : 'Conectar Mercado Pago'} onPress={connectMp} />
+                {s.mp_user_id ? <Btn kind="ghost" title="Desconectar" onPress={disconnectMp} style={{ marginTop: 8 }} /> : null}
+              </View>
             ) : null}
-            {s.deposit_provider === 'uala' ? (
-              <>
-                <Field label="Usuario Uala Bis" value={s.uala_username ?? ''} onChangeText={(v) => setS((c) => ({ ...c, uala_username: v }))} autoCapitalize="none" />
-                <Field label="Client ID Uala Bis" value={s.uala_client_id ?? ''} onChangeText={(v) => setS((c) => ({ ...c, uala_client_id: v }))} autoCapitalize="none" />
-                <Field label="Client Secret ID Uala Bis" value={s.uala_client_secret_id ?? ''} onChangeText={(v) => setS((c) => ({ ...c, uala_client_secret_id: v }))} autoCapitalize="none" />
-              </>
-            ) : null}
-            <Field label={(s.deposit_provider === 'mercadopago' || s.deposit_provider === 'uala') ? 'Instrucciones extra (opcional)' : 'Cómo pagarla (alias/link/instrucciones)'} value={details} onChangeText={setDetails} multiline />
+            <Field label={s.deposit_provider === 'mercadopago' ? 'Instrucciones extra (opcional)' : 'Cómo pagarla (alias/link/instrucciones)'} value={details} onChangeText={setDetails} multiline />
           </>
         ) : null}
         <Btn title={busy ? 'Guardando...' : 'Guardar políticas'} onPress={save} />

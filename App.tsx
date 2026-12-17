@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StatusBar } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CalendarDays, Users, Package, Wallet, CalendarClock } from 'lucide-react-native';
@@ -12,12 +12,18 @@ import Clients from './src/screens/Clients';
 import Supplies from './src/screens/Supplies';
 import Balance from './src/screens/Balance';
 import Booking from './src/screens/Booking';
-import { AuthProvider, AuthGate } from './src/auth';
+import { AuthProvider, AuthGate, AuthCtx } from './src/auth';
 import { RequestsProvider } from './src/requests';
 import { initTelemetry, TelemetryBoundary } from './src/telemetry';
 import { FeedbackButton } from './src/feedback';
 import { isCreatorDevice } from './src/device';
 import { startAppCommand, trackAppCommandScreen } from './src/appCommand';
+
+function AppModeBadge() {
+  const { access } = useContext(AuthCtx);
+  const dev = access?.mode === 'developer' || access?.role === 'developer';
+  return <Text style={{ color: dev ? C.accent : C.sub, fontSize: 9, fontWeight: '700', letterSpacing: 1 }}>{dev ? 'DEV' : 'USER'}</Text>;
+}
 
 const TABS = [
   { label: 'Agenda', Icon: CalendarDays },
@@ -73,9 +79,10 @@ export default function App() {
         <RequestsProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
           <StatusBar barStyle="light-content" />
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, paddingTop: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingTop: 10 }}>
             <Text style={{ color: C.text, fontSize: 13, fontWeight: '700', letterSpacing: 3 }}>AESTHETIC</Text>
             <Text style={{ color: C.accent, fontSize: 13, fontWeight: '700', letterSpacing: 3 }}>STUDIO</Text>
+            <AppModeBadge />
           </View>
           <UpdateBanner />
           <NativeUpdateBanner />

@@ -1,0 +1,145 @@
+import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getMembershipConfig } from "@/lib/auth-profile";
+
+export const runtime = "nodejs";
+
+function verifySignature(req: NextRequest, resourceId: string) {
+  const secret = process.env.MP_WEBHOOK_SECRET;
+  if (!secret) return true; // allow if not configured (dev), but recommended to set
+  const sig = req.headers.get("x-signature") || "";
+  const reqId = req.headers.get("x-request-id") || "";
+  const parts = Object.fromEntries(sig.split(",").map(p => p.trim().split("=")).filter(a => a.length === 2));
+  const ts = parts.ts;
+  const hash = parts.v1;
+  if (!ts || !hash) return false;
+  // Mercado Pago manifest format for data.id notifications
+  const manifest = `id:${resourceId};request-id:${reqId};ts:${ts};`;
+  const expected = crypto.createHmac("sha256", secret).update(manifest).digest("hex");
+  try { return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(hash)); } catch { return false; }
+}
+
+async function mpGet(path: string) {
+  const token = process.env.MP_ACCESS_TOKEN;
+  const r = await fetch(`https://api.mercadopago.com${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`MP ${r.status}`);
+  return j;
+}
+
+function mapStatus(s: string): "approved" | "pending" | "rejected" | "cancelled" {
+  if (s === "approved" || s === "authorized") return "approved";
+  if (s === "rejected") return "rejected";
+  if (s === "cancelled" || s === "canceled" || s === "charged_back") return "cancelled";
+  return "pending";
+}
+
+async function applyPayment(opts: {
+  userId: string; email: string; paymentType: "one_time" | "recurring"; amount: number; currency: string;
+  status: "approved" | "pending" | "rejected" | "cancelled"; mpId: string; raw: any;
+}) {
+  const admin = createAdminClient();
+  const cfg = await getMembershipConfig();
+  const validUntil = opts.status === "approved" ? new Date(Date.now() + cfg.billing_cycle_days * 86400000).toISOString() : null;
+
+  // idempotent log by mp_transaction_id
+  await admin.from("panel_payment_logs").upsert({
+    user_id: opts.userId,
+    user_email: opts.email,
+    payment_type: opts.paymentType,
+    amount: opts.amount,
+    currency: opts.currency,
+    status: opts.status,
+    mp_transaction_id: String(opts.mpId),
+    payment_date: new Date().toISOString(),
+    valid_until: validUntil,
+    raw: opts.raw || {},
+  }, { onConflict: "mp_transaction_id" });
+
+  if (opts.status === "approved") {
+    // extend from current end if still active
+    const { data: prof } = await admin.from("panel_profiles").select("subscription_end,access_status").eq("id", opts.userId).maybeSingle();
+    const base = prof?.subscription_end && new Date(prof.subscription_end).getTime() > Date.now() ? new Date(prof.subscription_end) : new Date();
+    const end = new Date(base.getTime() + cfg.billing_cycle_days * 86400000).toISOString();
+    const patch: any = {
+      access_status: "active_paid",
+      payment_type: opts.paymentType,
+      subscription_start: new Date().toISOString(),
+      subscription_end: end,
+      updated_at: new Date().toISOString(),
+    };
+    if (opts.paymentType === "one_time") patch.mp_payment_id = String(opts.mpId);
+    else patch.mp_preapproval_id = String(opts.mpId);
+    await admin.from("panel_profiles").update(patch).eq("id", opts.userId);
+  } else if (opts.status === "rejected" || opts.status === "cancelled") {
+    // do not revoke active paid time immediately for one-time; for recurring mark according to status if expired logic applies
+    if (opts.paymentType === "recurring") {
+      await admin.from("panel_profiles").update({ updated_at: new Date().toISOString(), mp_preapproval_id: String(opts.mpId) }).eq("id", opts.userId);
+    }
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const url = new URL(req.url);
+  const body = await req.json().catch(() => ({} as any));
+  const topic = url.searchParams.get("topic") || url.searchParams.get("type") || body?.type || body?.topic || "";
+  const id = String(url.searchParams.get("id") || url.searchParams.get("data.id") || body?.data?.id || body?.id || "");
+  if (!id) return NextResponse.json({ ok: true, ignored: true });
+
+  if (!verifySignature(req, id)) {
+    return NextResponse.json({ error: "invalid signature" }, { status: 401 });
+  }
+
+  try {
+    if (topic === "payment" || topic === "payment.created" || url.searchParams.get("type") === "payment") {
+      const payment = await mpGet(`/v1/payments/${id}`);
+      const userId = String(payment?.external_reference || payment?.metadata?.user_id || "");
+      if (!userId) return NextResponse.json({ ok: true, ignored: "no_user" });
+      const status = mapStatus(String(payment?.status || "pending"));
+      const admin = createAdminClient();
+      const { data: prof } = await admin.from("panel_profiles").select("email").eq("id", userId).maybeSingle();
+      await applyPayment({
+        userId,
+        email: prof?.email || payment?.payer?.email || "",
+        paymentType: "one_time",
+        amount: Number(payment?.transaction_amount || 0),
+        currency: payment?.currency_id || "ARS",
+        status,
+        mpId: String(payment?.id || id),
+        raw: { topic, payment },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (topic === "preapproval" || topic === "subscription_preapproval" || url.searchParams.get("type") === "preapproval") {
+      const pre = await mpGet(`/preapproval/${id}`);
+      const userId = String(pre?.external_reference || "");
+      if (!userId) return NextResponse.json({ ok: true, ignored: "no_user" });
+      const status = mapStatus(String(pre?.status || "pending"));
+      const admin = createAdminClient();
+      const { data: prof } = await admin.from("panel_profiles").select("email").eq("id", userId).maybeSingle();
+      const amount = Number(pre?.auto_recurring?.transaction_amount || 0);
+      // For preapproval, treat authorized/approved as active subscription.
+      await applyPayment({
+        userId,
+        email: prof?.email || pre?.payer_email || "",
+        paymentType: "recurring",
+        amount,
+        currency: pre?.auto_recurring?.currency_id || "ARS",
+        status: status === "approved" ? "approved" : status,
+        mpId: String(pre?.id || id),
+        raw: { topic, preapproval: pre },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    return NextResponse.json({ ok: true, ignored: "topic" });
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message || "webhook_error" }, { status: 500 });
+  }
+}
+
+export async function GET() {
+  return NextResponse.json({ ok: true });
+}

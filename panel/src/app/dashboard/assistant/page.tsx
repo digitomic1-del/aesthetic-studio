@@ -1,6 +1,11 @@
-﻿import { getVisibleApps } from "@/lib/app-data";
+import { getVisibleApps } from "@/lib/app-data";
+import { getAccessState, getPreviewMode } from "@/lib/auth-profile";
 
 export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ app?: string }> }) {
+  const access = await getAccessState();
+  const preview = await getPreviewMode();
+  const isDev = access.profile?.role === "developer" && preview !== "user";
+  if (!isDev) return <div className="p-6"><div className="card p-6">Esta sección está disponible solo en Modo Desarrollador.</div></div>;
   const sp = await searchParams;
   const { apps, supabase } = await getVisibleApps();
   const appId = sp.app || apps?.[0]?.id || "";
@@ -19,7 +24,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
           <form action="/api/ai" method="post" className="space-y-3">
             <div>
               <label className="label">App</label>
-              <select name="app_id" className="input" defaultValue={appId}>{(apps||[]).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+              <select name="app_id" className="input" defaultValue={appId}>{(apps||[]).map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
             </div>
             <div>
               <label className="label">Pregunta / instrucción</label>

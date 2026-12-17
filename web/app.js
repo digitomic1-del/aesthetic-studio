@@ -31,27 +31,41 @@
   var S = { data: null, ym: null, day: null, slot: null, services: {}, catalog: null, ctype: 'whatsapp', error: '', busy: false, done: false, token: '', manageUrl: '', view: 'home', depositPaid: false };
   var M = { data: null, newSlot: null, error: '', message: '', busy: false, done: false };
 
-  function api(url, options) {
-    return fetch(url, options).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Error'); return j; }); });
-  }
+  function readJson(r) {
+    return r.text().then(function (t) {
+      var j = null;
+      try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+      if (!r.ok) {
+        var msg = (j && (j.error || j.message)) || ('Error HTTP ' + r.status);
+        if (!j && t && /<!doctype|<html/i.test(t)) msg = 'El servicio de turnos no respondió correctamente (HTTP ' + r.status + '). Probá de nuevo en unos segundos.';
+        throw new Error(msg);
+      }
+      if (!j) throw new Error('Respuesta inválida del servidor. Probá de nuevo.');
+      return j;
+    });
+  }
+  function api(url, options) {
+    return fetch(url, options).then(readJson);
+  }
 
-  function load() {
-    if (token) return loadManage();
-    if (payToken) return loadDepositStatus();
-    if (!slug) return;
-    if (!/^[a-z0-9]{10,32}$/.test(slug)) return fail('Este enlace no es válido.');
-    app.replaceChildren(h('p', { class: 'muted center' }, 'Cargando turnosâ€¦'));
-    fetch(CFG.FUNCTION_URL + '?e=' + encodeURIComponent(slug))
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Error'); return j; }); })
-      .then(function (d) {
-        S.data = d;
-        setMeta(d);
-        var first = d.slots[0] ? dayKey(d.slots[0].at) : dayKey(new Date().toISOString());
-        S.ym = first.slice(0, 7);
-        S.view = params.get('view') === 'catalog' ? 'catalog' : (params.get('view') === 'turno' ? 'booking' : 'home');
-        render();
-      })
-      .catch(function (e) { fail(e.message || 'No se pudo cargar.'); });
+  function load() {
+    if (token) return loadManage();
+    if (payToken) return loadDepositStatus();
+    if (!slug) return;
+    if (!/^[a-z0-9]{10,32}$/.test(slug)) return fail('Este enlace no es válido.');
+    if (!CFG.FUNCTION_URL) return fail('Falta configurar el servicio de turnos.');
+    app.replaceChildren(h('p', { class: 'muted center' }, 'Cargando turnos...'));
+    fetch(CFG.FUNCTION_URL + '?e=' + encodeURIComponent(slug))
+      .then(readJson)
+      .then(function (d) {
+        S.data = d;
+        setMeta(d);
+        var first = d.slots[0] ? dayKey(d.slots[0].at) : dayKey(new Date().toISOString());
+        S.ym = first.slice(0, 7);
+        S.view = params.get('view') === 'catalog' ? 'catalog' : (params.get('view') === 'turno' ? 'booking' : 'home');
+        render();
+      })
+      .catch(function (e) { fail(e.message || 'No se pudo cargar.'); });
   }
   function setMeta(d) {
     var name = (d && d.business && d.business.name) || 'Turnos';
@@ -218,17 +232,17 @@
       h('label', { for: 'f-notes' }, 'Comentarios'), notes);
     if (needsDeposit) {
       var provider = S.data.policy.depositProvider || 'manual';
-      var auto = provider === 'mercadopago' || provider === 'uala';
-      var provName = provider === 'mercadopago' ? 'Mercado Pago' : provider === 'uala' ? 'Uala' : 'manual';
+      var auto = provider === 'mercadopago';
+
       if (auto) {
         wrap.appendChild(h('div', { class: 'deposit-box' },
-          h('p', { class: 'muted' }, 'Seña: ' + (S.data.policy.depositAmount != null ? money(S.data.policy.depositAmount) : '') + ' (pago seguro con ' + provName + ').'),
+          h('p', { class: 'muted' }, 'Seña: ' + (S.data.policy.depositAmount != null ? money(S.data.policy.depositAmount) : '') + ' (pago seguro con Mercado Pago).'),
           h('p', { class: 'muted small' }, 'Al solicitar el turno te vamos a llevar a pagar la seña. El turno solo queda solicitado cuando el pago se confirma automáticamente.'),
           S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null
         ));
       } else {
         wrap.appendChild(h('div', { class: 'deposit-box' },
-          h('p', { class: 'muted small' }, 'Este estudio usa un medio de seña manual (no auto-verificable). Confirma solo si ya pagaste.'),
+          h('p', { class: 'muted small' }, 'Este estudio cobra la seña de forma manual. Confirmá solo si ya pagaste.'),
           h('label', { class: 'check' },
             h('input', { type: 'checkbox', id: 'f-deposit', checked: S.depositPaid ? '' : null, onchange: function (e) { S.depositPaid = !!e.target.checked; S.error = ''; } }),
             h('span', null, 'Ya realice el pago de la seña' + (S.data.policy.depositAmount != null ? ' (' + money(S.data.policy.depositAmount) + ')' : '') + '.')),
@@ -249,14 +263,14 @@
     if (!names.length) return err('Elegí al menos un servicio.');
     if (name.trim().length < 2) return err('Escribí tu nombre.');
     var pol = S.data.policy || {};
-    var auto = !!(pol.depositRequired && (pol.depositProvider === 'mercadopago' || pol.depositProvider === 'uala'));
+    var auto = !!(pol.depositRequired && pol.depositProvider === 'mercadopago');
     if (pol.depositRequired && !auto && !S.depositPaid) return err('Confirmá que ya realizaste el pago de la seña para solicitar el turno.');
     if (CFG.TURNSTILE_SITEKEY && S.data.captcha && !S.token) return err('Completá la verificación.');
     S.busy = true; S.error = ''; render();
-    fetch(CFG.FUNCTION_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      e: slug, slot_id: S.slot, name: name, contact_type: S.ctype, contact: contact, services: names, catalog_id: S.catalog, notes: notes, website: hp, token: S.token, deposit_paid: !!S.depositPaid }) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Error'); return j; }); })
-      .then(function (j) {
+    fetch(CFG.FUNCTION_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      e: slug, slot_id: S.slot, name: name, contact_type: S.ctype, contact: contact, services: names, catalog_id: S.catalog, notes: notes, website: hp, token: S.token, deposit_paid: !!S.depositPaid }) })
+      .then(readJson)
+      .then(function (j) {
         S.busy = false;
         if (j.pendingPayment && j.checkoutUrl) {
           S.pendingPayment = true; S.checkoutUrl = j.checkoutUrl; S.depositToken = j.depositToken || ''; S.manageUrl = j.manageUrl || '';

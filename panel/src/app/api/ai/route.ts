@@ -1,60 +1,63 @@
-import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireDeveloper } from "@/lib/auth-profile";
+import { getClientIp, logSecurityEvent, rateLimit } from "@/lib/security";
 
-const sb = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-
-export async function POST(req: Request) {
-  const contentType = req.headers.get("content-type") || "";
-  let app_id = "";
-  let prompt = "";
-  let includeCrashes = true;
-  if (contentType.includes("multipart/form-data") || contentType.includes("application/x-www-form-urlencoded")) {
-    const form = await req.formData().catch(() => null);
-    app_id = String(form?.get("app_id") || "");
-    prompt = String(form?.get("prompt") || "").trim();
-    includeCrashes = String(form?.get("include_crashes") || "") === "on";
-  } else {
-    const body = await req.json().catch(() => ({} as any));
-    app_id = String((body as any).app_id || "");
-    prompt = String((body as any).prompt || "").trim();
-    includeCrashes = (body as any).include_crashes !== false;
+// Endpoint server-side para análisis IA. No expone la API key al browser.
+// Configurar en entorno del servidor: AI_API_KEY, AI_BASE_URL (opcional), AI_MODEL (opcional).
+export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = rateLimit(`ai:${ip || "unknown"}`, 20, 60_000);
+  if (!rl.ok) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  try {
+    await requireDeveloper();
+  } catch (e: any) {
+    const msg = String(e?.message || "");
+    await logSecurityEvent({ source: "panel", route: "/api/ai", method: "POST", ip, userAgent: req.headers.get("user-agent"), reason: msg.includes("No autenticado") ? "unauthorized_ai_access" : "forbidden_ai_access", severity: "warn" });
+    return NextResponse.json({ error: msg.includes("No autenticado") ? "unauthorized" : "forbidden" }, { status: msg.includes("No autenticado") ? 401 : 403 });
   }
-  if (!app_id || !prompt) return NextResponse.json({ error: "app_id y prompt requeridos" }, { status: 400 });
-
-  const admin = sb();
-  const [{ data: app }, { data: crashes }, { data: devices }, { data: releases }] = await Promise.all([
-    admin.from("apps").select("name").eq("id", app_id).single(),
-    includeCrashes ? admin.from("crash_logs").select("severity,message,stacktrace,screen,app_version,created_at,resolved").eq("app_id", app_id).order("created_at", { ascending: false }).limit(20) : Promise.resolve({ data: [] as any[] }),
-    admin.from("devices").select("device_id,role,model,brand,app_version,last_seen_at,is_blocked").eq("app_id", app_id).order("last_seen_at", { ascending: false }).limit(100),
-    admin.from("app_releases").select("version,force_update,is_active,published_at").eq("app_id", app_id).order("created_at", { ascending: false }).limit(5),
-  ]);
-
-  const context = {
-    app: app?.name || app_id,
-    devices_total: (devices || []).length,
-    devices_online_last2m: (devices || []).filter((d: any) => d.last_seen_at && Date.now() - new Date(d.last_seen_at).getTime() < 120000).length,
-    devices_inactive_7d: (devices || []).filter((d: any) => !d.last_seen_at || Date.now() - new Date(d.last_seen_at).getTime() > 7*24*3600*1000).map((d: any) => ({ device_id: d.device_id, model: d.model, brand: d.brand, last_seen_at: d.last_seen_at, app_version: d.app_version })),
-    releases: releases || [],
-    crashes: (crashes || []).map((c: any) => ({ ...c, stacktrace: (c.stacktrace || "").slice(0, 2000) })),
-  };
+  const form = await req.formData();
+  const appId = String(form.get("app_id") || "");
+  const prompt = String(form.get("prompt") || "").slice(0, 8000);
+  const includeCrashes = String(form.get("include_crashes") || "") === "on";
+  if (!appId || !prompt) return NextResponse.json({ error: "app_id y prompt requeridos" }, { status: 400 });
 
   const apiKey = process.env.AI_API_KEY;
   const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   const model = process.env.AI_MODEL || "gpt-4o-mini";
-  if (!apiKey) {
-    return NextResponse.json({ ok: false, error: "Falta AI_API_KEY en el servidor.", context_preview: { ...context, crashes: `( ${context.crashes.length} crashes )` } }, { status: 400 });
+  if (!apiKey) return NextResponse.json({ error: "Falta AI_API_KEY en el servidor" }, { status: 400 });
+
+  const admin = createAdminClient();
+  let context = "";
+  if (includeCrashes) {
+    const { data } = await admin
+      .from("crash_logs")
+      .select("severity,message,stacktrace,screen,app_version,created_at,resolved")
+      .eq("app_id", appId)
+      .order("created_at", { ascending: false })
+      .limit(15);
+    context = `\n\nCRASHES RECIENTES (JSON):\n${JSON.stringify(data || [], null, 2)}`;
   }
 
-  const system = "Sos un analista senior de telemetría mobile. Respondé en español, claro y accionable. Cuando haya stacktraces, explicá causa raíz probable y proponé fix concreto. Si faltan datos, decilo.";
-  const user = `Pregunta: ${prompt}\n\nContexto JSON:\n${JSON.stringify(context).slice(0, 60000)}`;
+  const system = "Sos un analista senior de calidad mobile. Respondé en español, concreto y accionable. Si hay stacktraces, identificá causa probable, impacto y fix sugerido. Si faltan datos, decilo.";
+  const body = {
+    model,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: `${prompt}${context}` },
+    ],
+    temperature: 0.2,
+  };
 
   const r = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, temperature: 0.2, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify(body),
   });
-  const json = await r.json().catch(() => ({}));
-  if (!r.ok) return NextResponse.json({ ok: false, error: json?.error?.message || `AI HTTP ${r.status}`, raw: json }, { status: 400 });
-  const answer = json?.choices?.[0]?.message?.content || "";
-  return NextResponse.json({ ok: true, model, answer, context_counts: { devices: context.devices_total, crashes: context.crashes.length } });
+  const raw = await r.text();
+  if (!r.ok) return NextResponse.json({ error: "Error del proveedor IA", detail: raw.slice(0, 2000) }, { status: 502 });
+  let parsed: any = null;
+  try { parsed = JSON.parse(raw); } catch { /* noop */ }
+  const answer = parsed?.choices?.[0]?.message?.content || raw;
+  return NextResponse.json({ ok: true, model, answer });
 }

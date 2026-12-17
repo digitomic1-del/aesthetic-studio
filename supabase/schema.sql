@@ -224,17 +224,29 @@ create table if not exists public.booking_settings (
   deposit_required boolean not null default false,
   deposit_amount numeric(12,2) check (deposit_amount is null or deposit_amount >= 0),
   deposit_details text check (char_length(deposit_details) <= 300),
-  deposit_provider text not null default 'manual' check (deposit_provider in ('manual','mercadopago','uala')),
+  deposit_provider text not null default 'manual' check (deposit_provider in ('manual','mercadopago')),
   mp_access_token text,
-  uala_username text,
-  uala_client_id text,
-  uala_client_secret_id text,
+  mp_refresh_token text,
+  mp_user_id text,
+  mp_token_expires_at timestamptz,
+  mp_oauth_state text,
   cancellation_hours integer not null default 24 check (cancellation_hours between 0 and 720),
   reminder_hours integer not null default 24 check (reminder_hours between 1 and 168),
   notify_whatsapp boolean not null default true,
   notify_email boolean not null default true,
   updated_at timestamptz not null default now()
 );
+alter table public.booking_settings add column if not exists mp_refresh_token text;
+alter table public.booking_settings add column if not exists mp_user_id text;
+alter table public.booking_settings add column if not exists mp_token_expires_at timestamptz;
+alter table public.booking_settings add column if not exists mp_oauth_state text;
+alter table public.booking_settings drop column if exists uala_username;
+alter table public.booking_settings drop column if exists uala_client_id;
+alter table public.booking_settings drop column if exists uala_client_secret_id;
+update public.booking_settings set mp_user_id = 'connected' where mp_access_token is not null and mp_user_id is null;
+update public.booking_settings set deposit_provider = 'manual' where deposit_provider not in ('manual','mercadopago');
+alter table public.booking_settings drop constraint if exists booking_settings_deposit_provider_check;
+alter table public.booking_settings add constraint booking_settings_deposit_provider_check check (deposit_provider in ('manual','mercadopago'));
 alter table public.booking_settings enable row level security;
 drop policy if exists booking_settings_all on public.booking_settings;
 create policy booking_settings_all on public.booking_settings for all to authenticated
@@ -246,7 +258,7 @@ create unique index if not exists idx_req_manage_token on public.appointment_req
 alter table public.appointment_requests add column if not exists reminder_sent_at timestamptz;
 alter table public.appointment_requests add column if not exists reschedule_count integer not null default 0;
 
--- pago de seÃ±a (auto-verificable por API para mercadopago/uala)
+-- pago de seña (auto-verificable por API de Mercado Pago)
 alter table public.appointment_requests add column if not exists deposit_status text not null default 'not_required';
 alter table public.appointment_requests add column if not exists deposit_provider text;
 alter table public.appointment_requests add column if not exists deposit_external_id text;
