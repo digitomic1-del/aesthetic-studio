@@ -13,9 +13,10 @@ export default async function VersionsPage() {
   const { dev } = await guard();
   if (!dev) return <div className="p-6"><div className="card p-6">Esta sección está disponible solo en Modo Desarrollador.</div></div>;
   const admin = createAdminClient();
-  const [{ data: apps }, { data: releases }] = await Promise.all([
+  const [{ data: apps }, { data: releases }, { data: syncRuns }] = await Promise.all([
     admin.from("apps").select("id,name,platform,created_at").order("created_at", { ascending: false }).limit(20),
-    admin.from("app_releases").select("id,app_id,version,is_active,force_update,published_at,created_at").order("created_at", { ascending: false }).limit(20),
+    admin.from("app_releases").select("id,app_id,version,apk_url,file_size,checksum,is_active,force_update,published_at,created_at").order("created_at", { ascending: false }).limit(20),
+    admin.from("integration_sync_runs").select("id,platforms,status,reason,created_at").order("created_at", { ascending: false }).limit(10),
   ]);
   const modules = [
     { name: "Dashboard operativo", dev: true, user: true, note: "Usuarios ven estado básico; dev ve métricas y controles." },
@@ -66,13 +67,34 @@ export default async function VersionsPage() {
         <div className="card p-4">
           <div className="font-medium mb-3">Releases recientes</div>
           <div className="space-y-2 text-sm">
-            {(releases || []).map((r: any) => <div key={r.id} className="flex items-center justify-between border-b border-white/5 py-2"><span>v{r.version} {r.force_update ? <span className="text-amber-300 text-xs">(force)</span> : null}</span><span className="text-muted text-xs">{r.is_active ? "activa" : "inactiva"}</span></div>)}
+            {(releases || []).map((r: any) => (
+              <div key={r.id} className="flex items-center justify-between gap-3 border-b border-white/5 py-2">
+                <span>v{r.version} {r.force_update ? <span className="text-amber-300 text-xs">(force)</span> : null}</span>
+                <span className="flex items-center gap-3 text-xs text-muted">
+                  {r.file_size ? `${(Number(r.file_size) / 1024 / 1024).toFixed(1)} MB` : ""}
+                  <span>{r.is_active ? "activa" : "inactiva"}</span>
+                  {r.apk_url ? <a className="text-accent hover:underline" href={r.apk_url} download>APK</a> : null}
+                </span>
+              </div>
+            ))}
             {(!releases || releases.length === 0) && <div className="text-muted">Sin releases.</div>}
           </div>
         </div>
       </div>
+      <div className="card p-4">
+        <div className="font-medium mb-3">Sincronizaciones de plataformas</div>
+        <div className="space-y-2 text-sm">
+          {(syncRuns || []).map((r: any) => (
+            <div key={r.id} className="flex items-center justify-between gap-3 border-b border-white/5 py-2">
+              <span className="text-xs text-muted">{(r.platforms || []).join(", ") || "todas"} · {r.reason || "manual"}</span>
+              <span className="text-xs">{r.status}</span>
+            </div>
+          ))}
+          {(!syncRuns || syncRuns.length === 0) && <div className="text-muted">Sin sincronizaciones registradas.</div>}
+        </div>
+      </div>
       <div className="card p-4 text-sm text-muted">
-        Atajos: <Link className="text-accent hover:underline" href="/dashboard/memberships">Membresías y Pagos</Link> · <Link className="text-accent hover:underline" href="/dashboard">Dashboard</Link>
+        Atajos: <Link className="text-accent hover:underline" href="/dashboard/integrations">Integraciones</Link> · <Link className="text-accent hover:underline" href="/dashboard/releases">Subir APK</Link> · <Link className="text-accent hover:underline" href="/dashboard/memberships">Membresías y Pagos</Link> · <Link className="text-accent hover:underline" href="/dashboard">Dashboard</Link>
       </div>
     </div>
   );

@@ -58,7 +58,8 @@ async function ownerFromBearer(req: Request) {
 }
 
 function htmlPage(title: string, message: string, ok: boolean, redirect: string | null) {
-  const body = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{font-family:system-ui,sans-serif;background:#181416;color:#F4EFF2;margin:0;padding:40px;text-align:center}.card{max-width:520px;margin:auto;background:#241F23;border:1px solid #3A3238;border-radius:16px;padding:28px}h1{color:#EBC9D6;font-size:22px}p{line-height:1.5}a{color:#EBC9D6;display:inline-block;margin-top:10px}</style></head><body><div class="card"><h1>${esc(title)}</h1><p>${esc(message)}</p>${redirect ? `<p><a id="back" href="${esc(redirect)}">Volver a la app</a></p><p style="opacity:.8;font-size:13px">Si no vuelve sola, tocá "Volver a la app". Podés cerrar esta pestaña.</p><script>(function(){var u=${JSON.stringify(redirect)};try{location.replace(u);}catch(e){}setTimeout(function(){try{location.href=u;}catch(e){}},700);})();</script>` : ''}</div></body></html>`;
+  const safeRedirect = redirect ? JSON.stringify(redirect) : 'null';
+  const body = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${redirect ? `<meta http-equiv="refresh" content="0;url=${esc(redirect)}">` : ''}<title>${esc(title)}</title><style>body{font-family:system-ui,sans-serif;background:#181416;color:#F4EFF2;margin:0;padding:40px;text-align:center}.card{max-width:520px;margin:auto;background:#241F23;border:1px solid #3A3238;border-radius:16px;padding:28px}h1{color:#EBC9D6;font-size:22px}p{line-height:1.5}a{color:#EBC9D6;display:inline-block;margin-top:14px;font-weight:600}</style></head><body><div class="card"><h1>${esc(title)}</h1><p>${esc(message)}</p>${redirect ? `<p><a id="back" href="${esc(redirect)}">Volver a la app</a></p><p style="opacity:.8;font-size:13px">Intentando volver a Aesthetic Studio...</p><script>(function(){var u=${safeRedirect};if(!u)return;try{window.location.replace(u);}catch(e){}try{window.location.href=u;}catch(e){}setTimeout(function(){try{window.open(u,'_self');}catch(e){}},250);setTimeout(function(){try{var a=document.getElementById('back');if(a)a.click();}catch(e){}},900);})();</script>` : ''}</div></body></html>`;
   return new Response(body, { status: ok ? 200 : 400, headers: { ...cors, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 }
 
@@ -91,6 +92,7 @@ async function publicData(slug: string, ipHash: string) {
       cancellationHours: s.cancellation_hours,
       reminderHours: s.reminder_hours,
       depositProvider: s.deposit_provider === 'mercadopago' ? 'mercadopago' : 'manual',
+      rescheduleLimit: Number.isFinite(Number(s.reschedule_limit)) ? Number(s.reschedule_limit) : 1,
     } : null,
   };
 }
@@ -109,6 +111,8 @@ async function manageData(token: string, ipHash: string) {
       status: r.status, business: r.business_name, contactType: r.contact_type,
       depositRequired: r.deposit_required, depositAmount: r.deposit_amount,
       depositDetails: r.deposit_details, cancellationHours: r.cancellation_hours,
+      rescheduleCount: Number(r.reschedule_count ?? 0),
+      rescheduleLimit: Number.isFinite(Number(r.reschedule_limit)) ? Number(r.reschedule_limit) : 1,
     },
     slots: (slots ?? []).map((s: Record<string, unknown>) => ({ id: s.id, at: s.starts_at })),
   };
@@ -238,21 +242,21 @@ Deno.serve(async (req) => {
       }
       if (action === 'mp-callback') {
         const mpError = clean(url.searchParams.get('error'), 120);
-        if (mpError) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
+        if (mpError) return htmlPage('Mercado Pago', 'No se pudo completar la conexi?n. Volv? a la app e intent? de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
         const code = clean(url.searchParams.get('code'), 200);
         const state = clean(url.searchParams.get('state'), 120);
         const [owner, nonce] = state.split(':');
-        if (!code || !UUID.test(owner || '') || !UUID.test(nonce || '')) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
+        if (!code || !UUID.test(owner || '') || !UUID.test(nonce || '')) return htmlPage('Mercado Pago', 'No se pudo validar la conexi?n. Volv? a la app e intent? de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
         const { data: st } = await db.from('booking_settings').select('mp_oauth_state, updated_at').eq('owner', owner).maybeSingle();
         const age = st && (st as Record<string, unknown>).updated_at ? Date.now() - new Date(String((st as Record<string, unknown>).updated_at)).getTime() : Number.MAX_SAFE_INTEGER;
-        if (!st || (st as Record<string, unknown>).mp_oauth_state !== nonce || age > 10 * 60 * 1000) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
-        if (!MP_CLIENT_ID || !MP_CLIENT_SECRET) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
+        if (!st || (st as Record<string, unknown>).mp_oauth_state !== nonce || age > 10 * 60 * 1000) return htmlPage('Mercado Pago', 'La conexi?n expir?. Volv? a la app e intent? de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        if (!MP_CLIENT_ID || !MP_CLIENT_SECRET) return htmlPage('Mercado Pago', 'Mercado Pago no est? configurado en el servidor.', false, `${MP_RETURN_URL}?mp=cancelled`);
         const r = await fetch('https://api.mercadopago.com/oauth/token', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ client_id: MP_CLIENT_ID, client_secret: MP_CLIENT_SECRET, grant_type: 'authorization_code', code, redirect_uri: MP_REDIRECT_URI, test_token: 'false' }),
         });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok || !(j as Record<string, unknown>).access_token) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
+        if (!r.ok || !(j as Record<string, unknown>).access_token) return htmlPage('Mercado Pago', 'No se pudo validar la conexi?n con Mercado Pago. Volv? a la app e intent? de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
         const update: Record<string, unknown> = {
           mp_access_token: String((j as Record<string, unknown>).access_token),
           mp_refresh_token: (j as Record<string, unknown>).refresh_token ? String((j as Record<string, unknown>).refresh_token) : null,
@@ -262,8 +266,8 @@ Deno.serve(async (req) => {
           updated_at: new Date().toISOString(),
         };
         const { error: upError } = await db.from('booking_settings').update(update).eq('owner', owner);
-        if (upError) return Response.redirect(`${MP_RETURN_URL}?mp=cancelled`, 302);
-        return Response.redirect(`${MP_RETURN_URL}?mp=connected`, 302);
+        if (upError) return htmlPage('Mercado Pago', 'Se conect?, pero no se pudo guardar en tu cuenta. Volv? a la app e intent? de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        return htmlPage('Cuenta conectada', 'Tu cuenta de Mercado Pago qued? conectada. Ya pod?s volver a Aesthetic Studio.', true, `${MP_RETURN_URL}?mp=connected`);
       }
       if (action === 'reminders') {
         const out = await reminders(req.headers.get('x-cron-secret') ?? '');

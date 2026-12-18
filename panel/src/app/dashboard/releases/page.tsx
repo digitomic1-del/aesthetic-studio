@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ReleaseUploader from "./ReleaseUploader";
 import { getVisibleApps } from "@/lib/app-data";
 import { publishReleaseAction, toggleReleaseActiveAction } from "@/lib/actions";
 import { fmtDate } from "@/lib/utils";
@@ -39,7 +40,7 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
                   <Link className="btn-ghost text-xs" href={`/dashboard/releases?app=${a.id}`}>{active ? 'Seleccionada' : 'Ver'}</Link>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {r?.apk_url ? <a className="btn-primary text-xs" href={r.apk_url} target="_blank" rel="noreferrer">Descargar APK</a> : <span className="text-xs text-muted">Sin APK cargada</span>}
+                  {r?.apk_url ? <a className="btn-primary text-xs" href={r.apk_url} target="_blank" rel="noreferrer" download>Descargar APK</a> : <span className="text-xs text-muted">Sin APK cargada</span>}
                   {r?.is_active ? <span className="badge border-emerald-500/30 text-emerald-300">activa</span> : null}
                 </div>
               </div>
@@ -53,18 +54,20 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
       {appId && (
         <div className="grid lg:grid-cols-2 gap-6">
           <div className="card p-4">
-            <div className="font-medium mb-3">Publicar nueva versión</div>
+            <div className="font-medium mb-3">Subir APK y publicar versión</div>
+            <ReleaseUploader apps={(apps || []).map((a: any) => ({ id: a.id, name: a.name, platform: a.platform }))} initialAppId={appId} />
+            <div className="font-medium mt-5 mb-2">Publicar por URL externa</div>
             <form action={publishReleaseAction} className="space-y-3">
               <input type="hidden" name="app_id" value={appId} />
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="label">Versión</label><input name="version" className="input" placeholder="1.2.0" required /></div>
                 <div><label className="label">Build number</label><input name="build_number" className="input" placeholder="12" /></div>
               </div>
-              <div><label className="label">URL APK (Storage/S3)</label><input name="apk_url" className="input" placeholder="https://..." /></div>
+              <div><label className="label">URL APK</label><input name="apk_url" className="input" placeholder="https://..." /></div>
               <div><label className="label">Min. versión soportada</label><input name="min_supported_version" className="input" placeholder="1.0.0" /></div>
-              <div><label className="label">Notas</label><textarea name="release_notes" className="input min-h-[100px]" placeholder="- Fix crash..." /></div>
+              <div><label className="label">Notas</label><textarea name="release_notes" className="input min-h-[80px]" placeholder="- Fix crash..." /></div>
               <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="force_update" /> Forzar actualización</label>
-              <button className="btn-primary">Publicar</button>
+              <button className="btn-ghost">Publicar URL</button>
             </form>
           </div>
           <div className="card p-4">
@@ -79,8 +82,9 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
                     </div>
                     <form action={toggleReleaseActiveAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="active" value={r.is_active ? "false" : "true"} /><button className="btn-ghost text-xs">{r.is_active ? "Desactivar" : "Activar"}</button></form>
                   </div>
-                  {r.release_notes && <div className="text-xs text-muted mt-2 whitespace-pre-wrap">{r.release_notes}</div>}
-                  {r.apk_url && <a className="text-xs text-accent mt-2 inline-block hover:underline" href={r.apk_url} target="_blank" rel="noreferrer">Descargar APK</a>}
+                   {r.release_notes && <div className="text-xs text-muted mt-2 whitespace-pre-wrap">{r.release_notes}</div>}
+                   {(r.file_size || r.checksum) && <div className="text-xs text-muted mt-2">{r.file_size ? `${(Number(r.file_size) / 1024 / 1024).toFixed(1)} MB` : ""}{r.checksum ? ` · sha256 ${String(r.checksum).slice(0, 12)}` : ""}</div>}
+                   {r.apk_url && <a className="text-xs text-accent mt-2 inline-block hover:underline" href={r.apk_url} target="_blank" rel="noreferrer" download>Descargar APK</a>}
                 </div>
               ))}
               {(!releases || releases.length === 0) && <div className="text-sm text-muted py-6 text-center">Sin releases.</div>}

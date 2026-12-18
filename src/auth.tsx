@@ -8,30 +8,47 @@ import { MapPin } from 'lucide-react-native';
 import { C } from './theme';
 import { supabase, cloudConfigured } from './cloud';
 import { SITE_URL } from './config';
-import { isLegacyInstall } from './db';
 import { PROVINCES, normalizeArPhone, provinceFromRegion, isEmail, passwordProblem } from './ar';
 import { S, Btn, Field, Chip, Sheet } from './ui';
 import { checkAppAccess, type AppAccess } from './access';
+import { syncCloudBackup } from './cloudBackup';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export interface Profile { id: string; business_name: string; phone: string | null; province: string | null; city: string | null; slug: string }
 interface AuthState {
-  loading: boolean; session: Session | null; profile: Profile | null; legacy: boolean; access: AppAccess | null; accessLoading: boolean;
+  loading: boolean; session: Session | null; profile: Profile | null; access: AppAccess | null; accessLoading: boolean;
   refreshProfile: () => Promise<void>; refreshAccess: () => Promise<void>; signOut: () => Promise<void>;
 }
-export const AuthCtx = createContext<AuthState>({ loading: true, session: null, profile: null, legacy: false, access: null, accessLoading: false, refreshProfile: async () => {}, refreshAccess: async () => {}, signOut: async () => {} });
+export const AuthCtx = createContext<AuthState>({ loading: true, session: null, profile: null, access: null, accessLoading: false, refreshProfile: async () => {}, refreshAccess: async () => {}, signOut: async () => {} });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [legacy, setLegacy] = useState(false);
   const [access, setAccess] = useState<AppAccess | null>(null);
   const [accessLoading, setAccessLoading] = useState(false);
 
-  const loadProfile = useCallback(async (uid: string) => {
-    const { data } = await supabase.from('profiles').select('id, business_name, phone, province, city, slug').eq('id', uid).maybeSingle();
+  const loadProfile = useCallback(async (s: Session) => {
+    const uid = s.user.id;
+    const meta = (s.user.user_metadata || {}) as Record<string, unknown>;
+    const { data: existing } = await supabase.from('profiles').select('id, business_name, phone, province, city, slug').eq('id', uid).maybeSingle();
+    if (existing) {
+      setProfile(existing as Profile);
+      return;
+    }
+    const rawPhone = String(meta.phone || '').replace(/^\+?549/, '');
+    const phone = normalizeArPhone(rawPhone) || null;
+    const rawProvince = String(meta.province || '');
+    const province = PROVINCES.find((p) => p.name === rawProvince.trim())?.name || null;
+    const business = String(meta.business_name || meta.full_name || s.user.email?.split('@')[0] || 'Mi estudio').trim().slice(0, 80) || 'Mi estudio';
+    const { data } = await supabase.from('profiles').upsert({
+      id: uid,
+      business_name: business,
+      phone,
+      province,
+      city: typeof meta.city === 'string' ? meta.city.slice(0, 80) : null,
+    }, { onConflict: 'id' }).select('id, business_name, phone, province, city, slug').maybeSingle();
     setProfile((data as Profile | null) ?? null);
   }, []);
   const loadAccess = useCallback(async () => {
@@ -44,12 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      setLegacy(await isLegacyInstall());
       if (cloudConfigured) {
         const { data } = await supabase.auth.getSession();
         if (alive && data.session) {
           setSession(data.session);
-          await Promise.all([loadProfile(data.session.user.id), loadAccess()]);
+          await Promise.all([loadProfile(data.session), loadAccess()]);
         }
       }
       if (alive) setLoading(false);
@@ -57,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s);
       setTimeout(() => {
-        if (s) { void loadProfile(s.user.id); void loadAccess(); }
+        if (s) { void loadProfile(s); void loadAccess(); }
         else { setProfile(null); setAccess(null); }
       }, 0);
     });
@@ -65,8 +81,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile, loadAccess]);
 
   const value: AuthState = {
-    loading, session, profile, legacy, access, accessLoading,
-    refreshProfile: async () => { if (session) await loadProfile(session.user.id); },
+    loading, session, profile, access, accessLoading,
+    refreshProfile: async () => { if (session) await loadProfile(session); },
     refreshAccess: async () => { await loadAccess(); },
     signOut: async () => { await supabase.auth.signOut(); setAccess(null); },
   };
@@ -75,16 +91,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export const profileIncomplete = (p: Profile | null) => !p || !p.phone || !p.province;
 
-/** Nuevas usuarias deben registrarse; las instalaciones anteriores (legacy) entran libremente. */
+/** Todas las funciones de la app quedan bloqueadas hasta iniciar sesión. */
+function CloudSync({ ownerId, children }: { ownerId: string; children: ReactNode }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try { await syncCloudBackup(ownerId); } catch {}
+      if (alive) setDone(true);
+    })();
+    return () => { alive = false; };
+  }, [ownerId]);
+  if (!done) return <Centered><ActivityIndicator color={C.accent} /><Text style={[S.sub,{marginTop:10}]}>Sincronizando tus datos...</Text></Centered>;
+  return <>{children}</>;
+}
+
 export function AuthGate({ children }: { children: ReactNode }) {
   const a = useContext(AuthCtx);
   if (a.loading) return <Centered><ActivityIndicator color={C.accent} /></Centered>;
-  if (!a.session) return a.legacy ? <>{children}</> : <AuthScreen />;
+  if (!a.session) return <AuthScreen />;
   if (!a.profile) return <Centered><ActivityIndicator color={C.accent} /><Btn kind="ghost" title="Reintentar" onPress={a.refreshProfile} style={{ marginTop: 16 }} /></Centered>;
-  if (profileIncomplete(a.profile) && !a.legacy) return <CompleteProfile />;
+  if (profileIncomplete(a.profile)) return <CompleteProfile />;
   if (a.accessLoading && !a.access) return <Centered><ActivityIndicator color={C.accent} /><Text style={[S.sub,{marginTop:10}]}>Verificando acceso...</Text></Centered>;
-  if (a.access && a.access.blocked) return <BlockedAccess />;
-  return <>{children}</>;
+  const blocked = a.access && (a.access.blocked || a.access.ok === false);
+  return <CloudSync ownerId={a.profile.id}>{blocked ? <BlockedAccess /> : <>{children}</>}</CloudSync>;
 }
 
 function Centered({ children }: { children: ReactNode }) {

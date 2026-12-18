@@ -42,7 +42,15 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "sync:status": "node scripts/sync-platforms.mjs status",
+    "sync:validate": "node scripts/sync-platforms.mjs validate",
+    "sync:all": "node scripts/sync-platforms.mjs sync --reason manual",
+    "sync:github": "node scripts/sync-platforms.mjs sync --platforms github --reason manual",
+    "sync:vercel": "node scripts/sync-platforms.mjs sync --platforms vercel --reason manual",
+    "sync:supabase": "node scripts/sync-platforms.mjs sync --platforms supabase --reason manual",
+    "sync:expo": "node scripts/sync-platforms.mjs sync --platforms expo --reason manual",
+    "sync:cloudflare": "node scripts/sync-platforms.mjs sync --platforms cloudflare --reason manual"
   },
   "private": true
 }

@@ -54,7 +54,7 @@ export async function checkAppAccess(): Promise<AppAccess> {
   const deviceId = getDeviceId();
   const appVersion = String((Constants.expoConfig as any)?.version || (Constants as any)?.nativeAppVersion || "1.0.0");
   const token = await freshAccessToken().catch(() => "");
-  if (!token) return { ok: true, mode: "user", access: "no_session" };
+  if (!token) return { ok: false, blocked: true, reason: "missing_session", access: "missing_session", message: "Iniciá sesión para usar la app." };
 
   let res = await postAccess(token, deviceId, appVersion);
   let json = await res.json().catch(() => ({}));

@@ -16,7 +16,6 @@ import { AuthProvider, AuthGate, AuthCtx } from './src/auth';
 import { RequestsProvider } from './src/requests';
 import { initTelemetry, TelemetryBoundary } from './src/telemetry';
 import { FeedbackButton } from './src/feedback';
-import { isCreatorDevice } from './src/device';
 import { startAppCommand, trackAppCommandScreen } from './src/appCommand';
 
 function AppModeBadge() {
@@ -34,6 +33,20 @@ const TABS = [
 ];
 
 export default function App() {
+  return (
+    <TelemetryBoundary>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <AuthGate>
+            <AuthenticatedApp />
+          </AuthGate>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </TelemetryBoundary>
+  );
+}
+
+function AuthenticatedApp() {
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState(0);
   const [tick, setTick] = useState(0);
@@ -48,7 +61,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const names = ['Agenda','Clientas','Insumos','Balance','Turnos'];
+    const names = ['Agenda', 'Clientas', 'Insumos', 'Balance', 'Turnos'];
     trackAppCommandScreen(names[tab] || 'Tab');
   }, [tab]);
 
@@ -71,12 +84,8 @@ export default function App() {
   }
 
   return (
-    <TelemetryBoundary>
-    <SafeAreaProvider>
-      <DataCtx.Provider value={ctx}>
-       <AuthProvider>
-        <AuthGate>
-        <RequestsProvider>
+    <DataCtx.Provider value={ctx}>
+      <RequestsProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
           <StatusBar barStyle="light-content" />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingTop: 10 }}>
@@ -103,11 +112,7 @@ export default function App() {
             ))}
           </View>
         </SafeAreaView>
-        </RequestsProvider>
-        </AuthGate>
-       </AuthProvider>
-      </DataCtx.Provider>
-    </SafeAreaProvider>
-    </TelemetryBoundary>
+      </RequestsProvider>
+    </DataCtx.Provider>
   );
 }

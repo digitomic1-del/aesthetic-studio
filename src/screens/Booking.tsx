@@ -77,11 +77,12 @@ interface BookingSettings {
   notify_whatsapp: boolean; notify_email: boolean;
   deposit_provider: 'manual' | 'mercadopago';
   mp_user_id: string | null;
+  reschedule_limit: number;
 }
 const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   slot_minutes: 60, deposit_required: false, deposit_amount: null, deposit_details: null,
   cancellation_hours: 24, reminder_hours: 24, notify_whatsapp: true, notify_email: true,
-  deposit_provider: 'manual', mp_user_id: null,
+  deposit_provider: 'manual', mp_user_id: null, reschedule_limit: 1,
 };
 
 const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/public-booking`;
@@ -104,10 +105,10 @@ function SettingsPanel() {
             .then(({ data: d2 }) => {
               if (!d2) return;
               const row = d2 as Partial<BookingSettings>;
-              setS({ ...DEFAULT_BOOKING_SETTINGS, ...row, deposit_amount: row.deposit_amount == null ? null : Number(row.deposit_amount) });
+              setS({ ...DEFAULT_BOOKING_SETTINGS, ...(row as any), deposit_amount: row.deposit_amount == null ? null : Number(row.deposit_amount), reschedule_limit: (row as any).reschedule_limit == null ? 1 : Number((row as any).reschedule_limit) });
               setMinutes(String(row.slot_minutes ?? DEFAULT_BOOKING_SETTINGS.slot_minutes));
               setAmount(row.deposit_amount == null ? '' : String(row.deposit_amount));
-              setDetails(row.deposit_details ?? '');
+              setDetails((row.deposit_details as string) ?? '');
             });
           return;
         }
@@ -120,6 +121,7 @@ function SettingsPanel() {
           deposit_provider: provider,
           deposit_amount: row.deposit_amount == null ? null : Number(row.deposit_amount),
           mp_user_id: typeof row.mp_user_id === 'string' ? row.mp_user_id : null,
+          reschedule_limit: row.reschedule_limit == null ? 1 : Number(row.reschedule_limit),
         });
         setMinutes(String((row.slot_minutes as number) ?? DEFAULT_BOOKING_SETTINGS.slot_minutes));
         setAmount(row.deposit_amount == null ? '' : String(row.deposit_amount));
@@ -196,12 +198,13 @@ function SettingsPanel() {
       deposit_details: s.deposit_required ? details.trim().slice(0, 300) : null,
       deposit_provider: s.deposit_required ? s.deposit_provider : 'manual',
       cancellation_hours: s.cancellation_hours, reminder_hours: s.reminder_hours,
+      reschedule_limit: Math.min(10, Math.max(0, Math.round(Number(s.reschedule_limit) || 0))),
       notify_whatsapp: s.notify_whatsapp, notify_email: s.notify_email,
       updated_at: new Date().toISOString(),
     };
     let { error } = await supabase.from('booking_settings').upsert(payload, { onConflict: 'owner' });
     if (error) {
-      const legacy = { owner: profile.id, slot_minutes: m, deposit_required: s.deposit_required, deposit_amount: s.deposit_required && amount.trim() ? amt : null, deposit_details: s.deposit_required ? details.trim().slice(0, 300) : null, cancellation_hours: s.cancellation_hours, reminder_hours: s.reminder_hours, notify_whatsapp: s.notify_whatsapp, notify_email: s.notify_email, updated_at: new Date().toISOString() };
+      const legacy = { owner: profile.id, slot_minutes: m, deposit_required: s.deposit_required, deposit_amount: s.deposit_required && amount.trim() ? amt : null, deposit_details: s.deposit_required ? details.trim().slice(0, 300) : null, cancellation_hours: s.cancellation_hours, reminder_hours: s.reminder_hours, reschedule_limit: Math.min(10, Math.max(0, Math.round(Number(s.reschedule_limit) || 0))), notify_whatsapp: s.notify_whatsapp, notify_email: s.notify_email, updated_at: new Date().toISOString() };
       const r2 = await supabase.from('booking_settings').upsert(legacy, { onConflict: 'owner' });
       error = r2.error;
     }
@@ -247,21 +250,31 @@ function SettingsPanel() {
         <Btn title={busy ? 'Guardando...' : 'Guardar políticas'} onPress={save} />
       </View>
       <View style={S.card}>
-        <Text style={S.title}>Cancelación y recordatorios</Text>
+        <Text style={S.title}>Cancelación</Text>
+        <Text style={[S.small, { marginTop: 6 }]}>Anticipación mínima para que la clienta pueda cancelar desde su enlace.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 8 }}>
-          {[0, 6, 12, 24, 48].map((h) => <Chip key={h} label={`${h} h`} active={s.cancellation_hours === h} onPress={() => setS((c) => ({ ...c, cancellation_hours: h }))} />)}
+          {[0, 6, 12, 24, 48].map((h) => <Chip key={h} label={h === 0 ? 'Sin límite' : `${h} h antes`} active={s.cancellation_hours === h} onPress={() => setS((c) => ({ ...c, cancellation_hours: h }))} />)}
         </View>
-        <Text style={S.small}>Anticipación mínima para cancelar desde el enlace de gestión.</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
+
+        <Text style={[S.title, { marginTop: 10 }]}>Reprogramación</Text>
+        <Text style={[S.small, { marginTop: 6 }]}>Cantidad máxima de veces que la clienta puede reprogramar el mismo turno.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 8 }}>
+          {[0, 1, 2, 3, 5].map((n) => <Chip key={n} label={n === 0 ? 'No permitir' : n === 1 ? '1 vez' : `${n} veces`} active={s.reschedule_limit === n} onPress={() => setS((c) => ({ ...c, reschedule_limit: n }))} />)}
+        </View>
+
+        <Text style={[S.title, { marginTop: 10 }]}>Recordatorio</Text>
+        <Text style={[S.small, { marginTop: 6 }]}>Anticipación del recordatorio que ve la clienta en la confirmación.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 8 }}>
           {[2, 6, 12, 24, 48].map((h) => <Chip key={h} label={`${h} h antes`} active={s.reminder_hours === h} onPress={() => setS((c) => ({ ...c, reminder_hours: h }))} />)}
         </View>
-        <Text style={S.small}>Recordatorio que ven las clientas en la confirmación.</Text>
-        <View style={[S.row, { justifyContent: 'space-between', marginTop: 12 }]}>
-          <Text style={S.sub}>Avisar por WhatsApp</Text>
+
+        <Text style={[S.title, { marginTop: 10 }]}>Avisos al confirmar</Text>
+        <View style={[S.row, { justifyContent: 'space-between', marginTop: 10 }]}>
+          <Text style={S.sub}>Mostrar opción WhatsApp</Text>
           <Switch value={s.notify_whatsapp} onValueChange={(v) => toggle('notify_whatsapp', v)} trackColor={{ true: C.accent, false: C.border }} thumbColor="#fff" />
         </View>
         <View style={[S.row, { justifyContent: 'space-between', marginTop: 8 }]}>
-          <Text style={S.sub}>Avisar por mail</Text>
+          <Text style={S.sub}>Mostrar opción mail</Text>
           <Switch value={s.notify_email} onValueChange={(v) => toggle('notify_email', v)} trackColor={{ true: C.accent, false: C.border }} thumbColor="#fff" />
         </View>
       </View>

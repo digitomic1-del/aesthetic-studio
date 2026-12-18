@@ -7,7 +7,7 @@ import { supabase } from './cloud';
 import { AuthCtx } from './auth';
 import { SITE_URL } from './config';
 import { S, DataCtx, Btn, Sheet } from './ui';
-import { listClients, listJobs, listServices, saveClient, createJob, findScheduleConflict } from './db';
+import { listClients, listJobs, listServices, saveClient, createJob, updateJob, getJobServiceIds, findScheduleConflict } from './db';
 import { enableReminders, scheduleJobReminders } from './notifications';
 
 export interface Req {
@@ -27,7 +27,7 @@ function confirmationMessage(r: Req, business: string) {
   const d = new Date(r.slot_starts_at);
   const manage = r.manage_token ? `${SITE_URL}/?gestion=${r.manage_token}` : '';
   return [
-    `¡Hola ${r.client_name}! 💅`,
+    `?Hola ${r.client_name}!`,
     `Tu turno en ${business} quedó confirmado.`,
     '',
     `📅 ${DAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()}`,
@@ -50,7 +50,7 @@ async function registerLocal(r: Req) {
     const matched = r.services.map((n) => svcs.find((s) => s.name.toLowerCase() === n.toLowerCase())).filter((s): s is NonNullable<typeof s> => !!s);
     const details = [r.catalog_title ? `Diseño elegido: ${r.catalog_title}` : '', r.notes ? `Pedido: ${r.notes}` : '', matched.length < r.services.length ? `Servicios solicitados: ${r.services.join(', ')}` : '']
       .filter(Boolean).join('\n');
-    await createJob({ clientId, serviceIds: matched.map((s) => s.id), date: new Date(r.slot_starts_at), photo: null, details, price: matched.reduce((a, s) => a + s.price, 0), scheduled: true });
+    await createJob({ clientId, serviceIds: matched.map((s) => s.id), date: new Date(r.slot_starts_at), photo: null, details, price: matched.reduce((a, s) => a + s.price, 0), scheduled: true, requestId: r.id });
   } catch {}
 }
 
@@ -81,19 +81,54 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
   const shown = session ? pending : [];
 
-  const refresh = useCallback((): Promise<void> => {
-    if (!session) return Promise.resolve();
-    return Promise.resolve(
-      supabase.from('appointment_requests').select('*').eq('status', 'pending').order('created_at')
-        .then(({ data }) => { setPending((data as Req[] | null) ?? []); }),
-    );
-  }, [session]);
+  const refresh = useCallback(async (): Promise<void> => {
+    if (!session) return;
+    const { data } = await supabase.from('appointment_requests').select('*').eq('status', 'pending').order('created_at');
+    setPending((data as Req[] | null) ?? []);
+
+    const { data: moved } = await supabase
+      .from('appointment_requests')
+      .select('id, slot_starts_at, client_name, services, status, last_rescheduled_at, reschedule_notified_at')
+      .eq('status', 'accepted')
+      .not('last_rescheduled_at', 'is', null)
+      .is('reschedule_notified_at', null)
+      .order('last_rescheduled_at', { ascending: false })
+      .limit(20);
+    const changed = ((moved as any[]) || []).filter((r) => r?.id && r?.slot_starts_at);
+    if (!changed.length) return;
+    try {
+      const jobs = await listJobs();
+      for (const r of changed) {
+        const job = jobs.find((j: any) => j.request_id === r.id && j.status === 'scheduled' && !j.voided);
+        if (job) {
+          const serviceIds = await getJobServiceIds(job.id);
+          await updateJob({
+            id: job.id,
+            clientId: job.client_id || 0,
+            serviceIds,
+            date: new Date(r.slot_starts_at),
+            photo: job.photo,
+            details: job.details || '',
+            price: job.price,
+            scheduled: true,
+            requestId: r.id,
+          });
+        }
+        await supabase.from('appointment_requests').update({ reschedule_notified_at: new Date().toISOString() }).eq('id', r.id);
+      }
+      if (await enableReminders()) await scheduleJobReminders(await listJobs());
+      bump();
+      const names = changed.map((r: any) => `${r.client_name || 'Clienta'}: ${when(r.slot_starts_at)}`).join('\n');
+      Alert.alert('Turno reprogramado', `Se actualizó el turno en la agenda:\n${names}`);
+    } catch {}
+  }, [session, bump]);
 
   useEffect(() => {
-    refresh();
+    const run = () => { void refresh(); };
+    run();
     if (!session) return;
-    const t = setInterval(refresh, 30000);
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refresh(); });
+    const t = setInterval(run, 30000);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') run(); });
     return () => { clearInterval(t); sub.remove(); };
   }, [session, refresh]);
 

@@ -7,6 +7,7 @@ import { S, DataCtx, Btn, Sheet, Chip } from '../ui';
 import { AuthCtx } from '../auth';
 import { resetAll, exportData, importData, getReminderHours, saveReminderHours, listJobs } from '../db';
 import { enableReminders, scheduleJobReminders } from '../notifications';
+import { syncCloudBackup } from '../cloudBackup';
 import { checkForUpdate, applyUpdate, checkNativeUpdate, CheckResult } from '../updates';
 import { getTelemetrySignal, loadTelemetryPref, setTelemetryEnabled, reportEvent } from '../telemetry';
 import { getDeviceId, isCreatorHardware } from '../device';
@@ -93,10 +94,17 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         {auth.session ? (
           <>
             <Text style={[S.sub, { marginVertical: 8 }]}>{auth.profile ? auth.profile.business_name : ''}{'\n'}{auth.session.user.email}{'\n'}{auth.profile?.phone ? formatArPhone(auth.profile.phone) : 'Sin celular cargado'}</Text>
-            <Btn kind="ghost" title="Cerrar sesión" onPress={async () => { await auth.signOut(); onClose(); }} />
+            <Btn kind="ghost" title="Sincronizar datos ahora" onPress={async () => {
+              if (!auth.profile?.id) return;
+              const r = await syncCloudBackup(auth.profile.id).catch((e: unknown) => ({ reason: e instanceof Error ? e.message : 'error' } as any));
+              if ((r as any).pulled) { bump(); Alert.alert('Datos restaurados', 'Se descargaron tus datos desde la nube.'); }
+              else if ((r as any).pushed) Alert.alert('Datos guardados', 'Se guard? una copia de tus datos en la nube.');
+              else Alert.alert('Sincronizaci?n', (r as any).reason ? 'No se pudo sincronizar: ' + (r as any).reason : 'No hab?a cambios para sincronizar.');
+            }} />
+            <Btn kind="ghost" title="Cerrar sesi?n" onPress={async () => { await auth.signOut(); onClose(); }} style={{ marginTop: 10 }} />
           </>
         ) : (
-          <Text style={[S.sub, { marginTop: 8 }]}>Modo sin cuenta. Para recibir turnos online, entrá a la pestaña Turnos y creá tu cuenta.</Text>
+          <Text style={[S.sub, { marginTop: 8 }]}>Iniciá sesión para habilitar todas las funciones de la app.</Text>
         )}
       </View>
       <View style={S.card}>

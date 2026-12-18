@@ -19,7 +19,7 @@ export async function updateSession(request: NextRequest) {
   );
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  const publicPath = path === "/" || path.startsWith("/login") || path.startsWith("/auth") || path.startsWith("/api/telemetry") || path.startsWith("/api/app/access") || path.startsWith("/api/mp/webhook") || path.startsWith("/terms") || path.startsWith("/privacy") || path.startsWith("/arrepentimiento");
+  const publicPath = path === "/" || path.startsWith("/login") || path.startsWith("/auth") || path.startsWith("/api/telemetry") || path.startsWith("/api/app/access") || path.startsWith("/api/app-releases/upload") || path.startsWith("/api/integrations/sync") || path.startsWith("/api/integrations/callback") || path.startsWith("/api/mp/webhook") || path.startsWith("/terms") || path.startsWith("/privacy") || path.startsWith("/arrepentimiento");
   if (!user && !publicPath) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";

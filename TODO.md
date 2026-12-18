@@ -12,3 +12,9 @@
 - [x] AppCommand Center: Versiones APK muestra apps registradas, última versión y botón Descargar APK.
 - [x] Verificación final: typecheck/lint/build, deploy Vercel/Cloudflare/Supabase/OTA y revisión Deployment Protection production.
 - [x] Corregir 401 de acceso en Android: refresh de sesión, reintento, mensaje de sesión vencida, claves JWT correctas en Vercel, OTA correctiva publicada y endpoint validado con token real.
+- [x] Login obligatorio al iniciar Aesthetic Studio: sin sesión no se habilita ninguna función de la app.
+- [x] AppCommand Center: APKs centralizados (upload/listado/descarga) + sync APIs/UI/workflow local/configurados; Cloudflare sync queda pendiente de token.
+- [ ] Hacer reales las funciones de AppCommand Center (membresías, versiones, seguridad, dispositivos, integraciones) con datos y acciones, no pestañas vacías.
+- [ ] Verificación final: typecheck/lint/build, pruebas de endpoints, deploys y TODO.md en [x].
+
+- [x] Verificaci?n: root tsc + expo lint, panel typecheck, Supabase SQL/edge, web Cloudflare deploy. Pendiente externo: token Cloudflare y commit/push del workflow para dispatch remoto.

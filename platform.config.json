@@ -1,0 +1,44 @@
+{
+  "repository": "digitomic1-del/aesthetic-studio",
+  "branch": "audit/night-improvements",
+  "apps": {
+    "mobile": "aesthetic-studio",
+    "panel": "appcommand-center"
+  },
+  "platforms": {
+    "github": {
+      "enabled": true,
+      "repo": "digitomic1-del/aesthetic-studio",
+      "branch": "audit/night-improvements"
+    },
+    "vercel": {
+      "enabled": true,
+      "project": "prj_aq5lFEDBpVaJNeIk50YeyyuKXqsM",
+      "team": "team_QcMJ0QT3GJZiP5l3TyaR4AdD",
+      "productionUrl": "https://panel-five-ecru.vercel.app",
+      "workdir": "panel"
+    },
+    "supabase": {
+      "enabled": true,
+      "projectRef": "kptynmsmelbvonxavmau",
+      "sqlFiles": [
+        "panel/supabase/membership_rbac.sql",
+        "panel/supabase/security_hardening.sql",
+        "panel/supabase/apk_sync.sql"
+      ]
+    },
+    "expo": {
+      "enabled": true,
+      "owner": "maximo26",
+      "app": "aesthetic-studio",
+      "branch": "preview",
+      "runtimeVersion": "1.3.0"
+    },
+    "cloudflare": {
+      "enabled": true,
+      "project": "aestheticstudio",
+      "productionUrl": "https://aestheticstudio.pages.dev",
+      "workdir": "web"
+    }
+  }
+}

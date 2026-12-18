@@ -8,7 +8,7 @@ export interface ServiceFull { id: number; name: string; price: number; cost: nu
 export interface JobItem {
   id: number; client_id: number | null; client_name: string | null; date: string;
   photo: string | null; details: string; price: number; cost: number; voided: number; services: string;
-  status: string; voided_at: string | null; catalog_item_id: string | null; catalog_skipped: number;
+  status: string; voided_at: string | null; catalog_item_id: string | null; catalog_skipped: number; request_id: string | null;
 }
 export interface Settings { target: number; mode: 'priority' | 'percent'; pct: number }
 
@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS clients(id INTEGER PRIMARY KEY AUTOINCREMENT, name TE
   `
   ALTER TABLE jobs ADD COLUMN catalog_item_id TEXT;
   ALTER TABLE jobs ADD COLUMN catalog_skipped INTEGER NOT NULL DEFAULT 0;
+  `,
+  // 4: vínculo con solicitud online para detectar reprogramaciones.
+  `
+  ALTER TABLE jobs ADD COLUMN request_id TEXT;
   `,
 ];
 
@@ -299,7 +303,7 @@ async function applyUsage(db: SQLite.SQLiteDatabase, jobId: number, serviceIds: 
 }
 
 export async function updateJob(p: {
-  id: number; clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean;
+  id: number; clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean; requestId?: string | null;
 }): Promise<void> {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
@@ -363,7 +367,7 @@ export async function findScheduleConflict(date: Date, excludeId?: number) {
 }
 
 export async function createJob(p: {
-  clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean;
+  clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean; requestId?: string | null;
 }): Promise<number> {
   const db = await getDb();
   const photoName = p.photo ? persistPhoto(p.photo) : null;
@@ -446,7 +450,7 @@ export async function exportData(): Promise<string> {
     db.getAllAsync('SELECT * FROM settings'),
   ]);
   return JSON.stringify({
-    app: 'aesthetic-studio', version: 1, exportedAt: new Date().toISOString(),
+    app: 'aesthetic-studio', version: 2, exportedAt: new Date().toISOString(),
     clients, supplies, services, recipe, jobs, job_services: jobServices, job_usage: jobUsage, settings,
   }, null, 2);
 }
@@ -471,7 +475,7 @@ export async function importData(text: string): Promise<{ clients: number; jobs:
     for (const r of data.supplies ?? []) await db.runAsync('INSERT INTO supplies(id,name,cost,uses_total,stock) VALUES (?,?,?,?,?)', [r.id, r.name, r.cost, r.uses_total, r.stock]);
     for (const r of data.services ?? []) await db.runAsync('INSERT INTO services(id,name,price) VALUES (?,?,?)', [r.id, r.name, r.price]);
     for (const r of data.recipe ?? []) await db.runAsync('INSERT INTO recipe(service_id,supply_id,uses) VALUES (?,?,?)', [r.service_id, r.supply_id, r.uses]);
-    for (const r of data.jobs) await db.runAsync('INSERT INTO jobs(id,client_id,date,photo,details,price,cost,voided,status,voided_at) VALUES (?,?,?,?,?,?,?,?,?,?)', [r.id, r.client_id ?? null, r.date, r.photo ?? null, r.details ?? '', r.price, r.cost, r.voided ?? 0, r.status ?? 'done', r.voided_at ?? null]);
+    for (const r of data.jobs) await db.runAsync('INSERT INTO jobs(id,client_id,date,photo,details,price,cost,voided,status,voided_at,catalog_item_id,catalog_skipped,request_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [r.id, r.client_id ?? null, r.date, r.photo ?? null, r.details ?? '', r.price, r.cost, r.voided ?? 0, r.status ?? 'done', r.voided_at ?? null, r.catalog_item_id ?? null, r.catalog_skipped ?? 0, r.request_id ?? null]);
     for (const r of data.job_services ?? []) await db.runAsync('INSERT INTO job_services(job_id,service_id,name,price) VALUES (?,?,?,?)', [r.job_id, r.service_id ?? null, r.name, r.price]);
     for (const r of data.job_usage ?? []) await db.runAsync('INSERT INTO job_usage(job_id,supply_id,uses) VALUES (?,?,?)', [r.job_id, r.supply_id, r.uses]);
     for (const r of data.settings ?? []) {
