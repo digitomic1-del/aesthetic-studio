@@ -18,7 +18,7 @@
 - [x] Verificación final: typecheck/lint/build, pruebas de endpoints, deploys y TODO.md en [x].
 - [x] Diagnosticar EAS Update "No compatible builds found": fingerprints `packageJson:scripts`/`.gitignore` son falsos positivos y `expoConfig` cambió colores nativos (Case C).
 - [x] Configurar `fingerprint.config.js` para excluir `PackageJsonScriptsAll` y `GitIgnore`, validar fingerprint y hacer commit/push.
-- [ ] Generar build nativo Android compatible con la configuración final y publicar OTA en la rama/canal correspondiente sin "No compatible builds found".
-- [ ] Verificación final: tsc, lint, `eas update:view`, `git status` limpio y TODO.md en [x].
+- [x] Generar builds nativos Android compatibles (preview `f71740b0-9b1f-49d6-bfee-247a2821892c`, production `f30c43d7-ca0c-4bb7-b87f-265db2c4759e`) y publicar OTA preview/production sin "No compatible builds found".
+- [x] Verificación final: tsc, lint, `eas update:view` (preview/production), fingerprints iguales, `git status` limpio y TODO.md en [x]. iOS sigue sin build nativo en EAS.
 
 - [x] Verificación: root tsc + expo lint, panel typecheck, Supabase SQL/edge, web Cloudflare deploy. Pendiente externo: token Cloudflare y commit/push del workflow para dispatch remoto.
