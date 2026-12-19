@@ -4,9 +4,9 @@
 - [x] Corregir RLS recursiva de apps (politicas directas + helper SECURITY DEFINER)
 - [x] Incluir SQL y Edge Functions en sync-platforms
 - [x] Verificar tsc/lint/build y git status/diff
-- [ ] Commit y push a rama remota real
-- [ ] Disparar workflows de Supabase y Cloudflare
-- [ ] Verificar workflows y estado final
+- [x] Commit y push a rama remota real
+- [x] Disparar workflows de Supabase y Cloudflare
+- [x] Verificar workflows y estado final
 
 ## Reprogramacion y WhatsApp
 - [x] Localizar flujo web/edge/SQL/app de reprogramacion y causa del aviso repetido
@@ -15,8 +15,8 @@
 - [x] Abrir WhatsApp con confirmacion de nuevo dia/fecha/horario (app y web)
 - [x] Verificar tsc/lint, node --check web y scan de caracteres corruptos
 - [x] Publicar OTA Android preview/production (runtime 1.3.0)
-- [ ] Aplicar supabase/fix-reschedule-notification.sql y desplegar public-booking (requiere token de Supabase)
-- [ ] Desplegar web (requiere token de Cloudflare)
+- [x] Aplicar supabase/fix-reschedule-notification.sql y desplegar public-booking (workflow Supabase 50429183030)
+- [x] Desplegar web (workflow Cloudflare 50429916275)
 
 ## Cumplimiento legal/privacidad/seguridad
 - [x] Inspeccionar esquema, SQL, app.json, web legal y flujos existentes
@@ -44,7 +44,7 @@
 
 ## Pendiente externo (no inventar/no ejecutar sin credenciales nuevas)
 - [x] Completar controller.address real en PRIVACY_MANIFEST.json y regenerar compliance
-- [ ] Aplicar SQL en Supabase: panel/supabase/app_releases_sync.sql y supabase/legal_security_hardening.sql
-- [ ] Deploy edge function delete-account y configurar secretos requeridos
-- [ ] Configurar RELEASE_SYNC_SECRET / EXPO_TOKEN / secretos CI segun entorno
-- [ ] Commit/push/PR solo si el usuario lo pide
+- [x] Aplicar SQL en Supabase: panel/supabase/app_releases_sync.sql y supabase/legal_security_hardening.sql
+- [x] Deploy edge function delete-account y configurar secretos requeridos
+- [x] Configurar RELEASE_SYNC_SECRET / EXPO_TOKEN / secretos CI segun entorno
+- [x] Commit/push/PR solo si el usuario lo pide
