@@ -117,12 +117,15 @@ async function syncPlatforms(platforms, reason) {
       continue;
     }
     if (name === "supabase") {
-      for (const sqlFile of p.sqlFiles) {
+      for (const sqlFile of p.sqlFiles || []) {
         if (!existsSync(path.join(root, sqlFile))) {
           results.push({ platform: name, ok: false, output: `missing ${sqlFile}` });
           continue;
         }
-        results.push({ platform: name, file: sqlFile, ...(await run("npx", ["--yes", "supabase@latest", "db", "query", "--remote", "--file", sqlFile, "--yes"])) });
+        results.push({ platform: name, file: sqlFile, ...(await run("npx", ["--yes", "supabase@latest", "db", "query", `--remote=${p.projectRef}`, "--file", sqlFile, "--yes"])) });
+      }
+      for (const fn of p.edgeFunctions || []) {
+        results.push({ platform: name, function: fn, ...(await run("npx", ["--yes", "supabase@latest", "functions", "deploy", fn, `--remote=${p.projectRef}`, "--use-api", "--yes"])) });
       }
       continue;
     }

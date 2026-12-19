@@ -1,11 +1,12 @@
-﻿# AppCommand Center - RBAC + Membresías + Mercado Pago
-- [x] SQL aplicado en Supabase: tablas panel_profiles/panel_membership_config/panel_payment_logs + trigger + RLS + backfill
-- [x] RBAC server-side: panel_profiles + guards en middleware y páginas dev-only
-- [x] Trial 7 días automático (trigger/backfill)
-- [x] Paywall/billing con textos requeridos + checkout MP (one_time/recurring)
-- [x] Webhook MP con validación x-signature y activación idempotente
-- [x] UI developer: /dashboard/memberships (config, accesos, historial pagos)
-- [x] UI usuario final: /dashboard/billing (mi membresía/pago/confirmación)
-- [x] Toggle vista previa developer/user
-- [x] Typecheck panel OK
-- [x] Config deploy: MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, NEXT_PUBLIC_APP_URL en entorno del panel
+# TODO
+
+- [x] Revisar estructura panel y puntos afectados
+- [x] Agregar endpoint webhook release-sync con auth por secreto + idempotencia
+- [x] Agregar SQL migration app_releases_sync.sql (RLS/realtime/idempotencia)
+- [x] Rehacer releases UI con cards realtime + QR + uploader fallback
+- [x] Corregir bug short-file en upload APK (validacion magic bytes + tamano)
+- [x] Corregir overlay/perf en pc-live y reducir re-render/cascadas
+- [x] Endurecer fallback service-role en app-data
+- [x] Ajustar next.config (headers seguridad / source maps off)
+- [x] Documentar en PERFORMANCE_OPTIMIZATION.md
+- [x] Ejecutar typecheck/build y corregir errores

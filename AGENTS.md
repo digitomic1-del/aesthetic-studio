@@ -52,3 +52,5 @@ Docs: https://docs.expo.dev/eas/index.md
 - Tras cada tanda de cambios: `npx tsc --noEmit`, `npx expo lint`, probar los flujos tocados y recién después publicar OTA.
 - Toda app con cuentas o datos personales debe tener Política de Privacidad y Términos en `web/`, enlazados en el registro y en Ajustes; incluir diagnóstico anónimo, seguridad/RLS y un canal de baja de datos.
 - El dictado por voz usa `expo-speech-recognition`, que es nativo: requiere build nuevo. La OTA del runtime 1.3.0 solo actualiza el JS sobre esa APK; mantener el fallback de escritura si falla el permiso o el servicio.
+- Al finalizar cualquier modificación de código o configuración en el proyecto, ejecuta `powershell -ExecutionPolicy Bypass -File scripts/sync-tuc.ps1` para mantener actualizado el respaldo en el pendrive TUC.
+- Si una subtarea falla 2 veces o requiere un enfoque distinto, anótala como `[!]` en `TAREAS_PENDIENTES_PARA_IA.md`, termina el resto de tareas posibles y finaliza la ronda actual (máximo 2 intentos por subtarea).

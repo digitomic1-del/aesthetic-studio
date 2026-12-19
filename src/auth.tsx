@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import * as Location from 'expo-location';
@@ -18,9 +19,16 @@ WebBrowser.maybeCompleteAuthSession();
 export interface Profile { id: string; business_name: string; phone: string | null; province: string | null; city: string | null; slug: string }
 interface AuthState {
   loading: boolean; session: Session | null; profile: Profile | null; access: AppAccess | null; accessLoading: boolean;
+  isRealDeveloper: boolean; isSimulatingEndUser: boolean; isEffectiveDev: boolean; setSimulatingEndUser: (value: boolean) => Promise<void>;
   refreshProfile: () => Promise<void>; refreshAccess: () => Promise<void>; signOut: () => Promise<void>;
 }
-export const AuthCtx = createContext<AuthState>({ loading: true, session: null, profile: null, access: null, accessLoading: false, refreshProfile: async () => {}, refreshAccess: async () => {}, signOut: async () => {} });
+export const AuthCtx = createContext<AuthState>({
+  loading: true, session: null, profile: null, access: null, accessLoading: false,
+  isRealDeveloper: false, isSimulatingEndUser: false, isEffectiveDev: false, setSimulatingEndUser: async () => {},
+  refreshProfile: async () => {}, refreshAccess: async () => {}, signOut: async () => {},
+});
+
+const SIM_END_USER_KEY = 'aesthetic-dev-sim-end-user';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
@@ -28,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [access, setAccess] = useState<AppAccess | null>(null);
   const [accessLoading, setAccessLoading] = useState(false);
+  const [isSimulatingEndUser, setIsSimulatingEndUser] = useState(false);
 
   const loadProfile = useCallback(async (s: Session) => {
     const uid = s.user.id;
@@ -61,6 +70,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     (async () => {
+      try {
+        const saved = await AsyncStorage.getItem(SIM_END_USER_KEY);
+        if (alive) setIsSimulatingEndUser(saved === '1');
+      } catch {
+        if (alive) setIsSimulatingEndUser(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
       if (cloudConfigured) {
         const { data } = await supabase.auth.getSession();
         if (alive && data.session) {
@@ -80,11 +102,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; sub.subscription.unsubscribe(); };
   }, [loadProfile, loadAccess]);
 
+  const isRealDeveloper = access?.mode === 'developer' || access?.role === 'developer';
+  const isEffectiveDev = isRealDeveloper && !isSimulatingEndUser;
+  const setSimulatingEndUser = useCallback(async (value: boolean) => {
+    const next = Boolean(value);
+    setIsSimulatingEndUser(next);
+    try {
+      await AsyncStorage.setItem(SIM_END_USER_KEY, next ? '1' : '0');
+    } catch {}
+  }, []);
+
   const value: AuthState = {
     loading, session, profile, access, accessLoading,
+    isRealDeveloper, isSimulatingEndUser, isEffectiveDev, setSimulatingEndUser,
     refreshProfile: async () => { if (session) await loadProfile(session); },
     refreshAccess: async () => { await loadAccess(); },
-    signOut: async () => { await supabase.auth.signOut(); setAccess(null); },
+    signOut: async () => {
+      await supabase.auth.signOut();
+      setAccess(null);
+      setIsSimulatingEndUser(false);
+      try { await AsyncStorage.removeItem(SIM_END_USER_KEY); } catch {}
+    },
   };
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

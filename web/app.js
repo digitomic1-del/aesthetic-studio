@@ -56,11 +56,22 @@
 
   var timeStr = function (iso) { return fmt({ hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)); };
 
+  var waUrl = function (phone, text) {
+    var n = String(phone || '').replace(/\D/g, '');
+    return n ? 'https://wa.me/' + n + '?text=' + encodeURIComponent(text) : '';
+  };
+
+  var rescheduleText = function (b, iso) {
+    var day = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+    return '¡Hola ' + (b.client || '') + '! Confirmamos la reprogramación de tu turno en ' + (b.business || 'el estudio') +
+      '.\n\nNuevo día y horario: ' + day + ' - ' + timeStr(iso) + ' hs.\n\nSi necesitás cambiarlo, avisanos. Te esperamos.';
+  };
+
 
 
   var S = { data: null, ym: null, day: null, slot: null, services: {}, catalog: null, ctype: 'whatsapp', error: '', busy: false, done: false, token: '', manageUrl: '', view: 'home', depositPaid: false };
 
-  var M = { data: null, newSlot: null, error: '', message: '', busy: false, done: false };
+  var M = { data: null, newSlot: null, error: '', message: '', busy: false, done: false, waUrl: '' };
 
 
 
@@ -188,7 +199,7 @@
 
     if (intent === 'reschedule' && !M.newSlot) return;
 
-    M.busy = true; M.error = ''; renderManage();
+    M.busy = true; M.error = ''; M.waUrl = ''; renderManage();
 
     api(CFG.FUNCTION_URL, {
 
@@ -200,9 +211,15 @@
 
       M.busy = false; M.message = j.message || ''; M.done = intent === 'cancel' || intent === 'reschedule';
 
-      if (intent === 'reschedule' && M.data && M.data.booking) M.data.booking.startsAt = j.startsAt || M.data.booking.startsAt;
+      if (intent === 'reschedule' && M.data && M.data.booking) {
+        var startsAt = j.startsAt || M.data.booking.startsAt;
+        M.data.booking.startsAt = startsAt;
+        if (M.data.booking.contactType === 'whatsapp') M.waUrl = waUrl(M.data.booking.contactValue, rescheduleText(M.data.booking, startsAt));
+      }
 
       renderManage();
+
+      if (M.waUrl) window.open(M.waUrl, '_blank', 'noopener');
 
     }).catch(function (e) { M.busy = false; M.error = e.message || 'No se pudo completar.'; renderManage(); });
 
@@ -218,7 +235,11 @@
 
     if (M.done) {
 
-      app.replaceChildren(h('div', { class: 'ok' }, h('h1', null, 'Listo'), h('p', { class: 'muted' }, M.message || 'Tu turno quedó actualizado.')));
+      var done = [h('h1', null, 'Listo'), h('p', { class: 'muted' }, M.message || 'Tu turno quedó actualizado.')];
+
+      if (M.waUrl) done.push(h('a', { class: 'btn', href: M.waUrl, target: '_blank', rel: 'noopener' }, 'Confirmar por WhatsApp'));
+
+      app.replaceChildren(h('div', { class: 'ok' }, done));
 
       return;
 
@@ -261,7 +282,7 @@
       h('p', { class: 'muted small' }, 'Elegí un día y después un horario disponible.'),
       h('p', { class: 'muted small' }, 'Reprogramaciones usadas: ' + (b.rescheduleCount || 0) + '/' + (b.rescheduleLimit == null ? 1 : b.rescheduleLimit) + '.'),
       (b.rescheduleLimit != null && (b.rescheduleCount || 0) >= b.rescheduleLimit)
-        ? h('div', { class: 'err' }, 'Ya alcanzaste el l?mite de reprogramaciones para este turno.')
+        ? h('div', { class: 'err' }, 'Ya alcanzaste el límite de reprogramaciones para este turno.')
         : (function () {
             var by = {}; M.data.slots.forEach(function (s) { (by[dayKey(s.at)] = by[dayKey(s.at)] || []).push(s); });
             var days = Object.keys(by).sort();

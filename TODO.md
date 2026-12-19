@@ -1,24 +1,50 @@
-﻿- [x] Aesthetic Studio: MP OAuth sin Ualá/token manual (edge/web/app/SQL), desplegado y OTA preview publicada.
-- [x] Aesthetic Studio: Redirect URI MP configurada/esperada = https://kptynmsmelbvonxavmau.supabase.co/functions/v1/public-booking?action=mp-callback.
-- [x] Aesthetic Studio: legales web actualizados (privacidad/términos: seña MP, cancelación/reembolso por contacto, cookies/almacenamiento local) y desplegados en Cloudflare Pages.
-- [x] App Command Center: RBAC developer/user + preview + trial 7 días + paywall/billing + membresías/pagos + webhook MP.
-- [x] App Command Center: SQL `panel/supabase/membership_rbac.sql` aplicado en Supabase.
-- [x] App Command Center: desplegado en Vercel prod https://panel-five-ecru.vercel.app. Env vars + MP_ACCESS_TOKEN + MP_WEBHOOK_SECRET configurados.
-- [x] App Command Center MP: webhook configurado en Mercado Pago -> https://panel-five-ecru.vercel.app/api/mp/webhook (Pagos y Planes y suscripciones).
-- [x] App Command Center: legales /terms /privacy /arrepentimiento + links en login/billing; cancelación renovación automática (POST /api/mp/cancel-subscription + botón en /dashboard/billing) desplegada.
-- [x] Aesthetic Studio: parseo JSON resistente en turnos web y legal footer reparado; desplegado.
-- [x] Aesthetic Studio: callback OAuth MP redirige directo a `estudiounas://` y app recarga estado conectado; Edge desplegada.
-- [x] Aesthetic Studio: acceso AppCommand por sesión Supabase real, bloqueo por membresía y badge DEV/USER en Android.
-- [x] AppCommand Center: Versiones APK muestra apps registradas, última versión y botón Descargar APK.
-- [x] Verificación final: typecheck/lint/build, deploy Vercel/Cloudflare/Supabase/OTA y revisión Deployment Protection production.
-- [x] Corregir 401 de acceso en Android: refresh de sesión, reintento, mensaje de sesión vencida, claves JWT correctas en Vercel, OTA correctiva publicada y endpoint validado con token real.
-- [x] Login obligatorio al iniciar Aesthetic Studio: sin sesión no se habilita ninguna función de la app.
-- [x] AppCommand Center: APKs centralizados (upload/listado/descarga) + sync APIs/UI/workflow local/configurados; Cloudflare sync queda pendiente de token.
-- [x] Hacer reales las funciones de AppCommand Center (membresías, versiones, seguridad, dispositivos, integraciones) con datos y acciones, no pestañas vacías.
-- [x] Verificación final: typecheck/lint/build, pruebas de endpoints, deploys y TODO.md en [x].
-- [x] Diagnosticar EAS Update "No compatible builds found": fingerprints `packageJson:scripts`/`.gitignore` son falsos positivos y `expoConfig` cambió colores nativos (Case C).
-- [x] Configurar `fingerprint.config.js` para excluir `PackageJsonScriptsAll` y `GitIgnore`, validar fingerprint y hacer commit/push.
-- [x] Generar builds nativos Android compatibles (preview `f71740b0-9b1f-49d6-bfee-247a2821892c`, production `f30c43d7-ca0c-4bb7-b87f-265db2c4759e`) y publicar OTA preview/production sin "No compatible builds found".
-- [x] Verificación final: tsc, lint, `eas update:view` (preview/production), fingerprints iguales, `git status` limpio y TODO.md en [x]. iOS sigue sin build nativo en EAS.
+# TODO
 
-- [x] Verificación: root tsc + expo lint, panel typecheck, Supabase SQL/edge, web Cloudflare deploy. Pendiente externo: token Cloudflare y commit/push del workflow para dispatch remoto.
+## RLS apps / despliegues
+- [x] Corregir RLS recursiva de apps (politicas directas + helper SECURITY DEFINER)
+- [x] Incluir SQL y Edge Functions en sync-platforms
+- [x] Verificar tsc/lint/build y git status/diff
+- [ ] Commit y push a rama remota real
+- [ ] Disparar workflows de Supabase y Cloudflare
+- [ ] Verificar workflows y estado final
+
+## Reprogramacion y WhatsApp
+- [x] Localizar flujo web/edge/SQL/app de reprogramacion y causa del aviso repetido
+- [x] Persistir request_id en createJob/updateJob y actualizar turno local sin falso conflicto
+- [x] Marcar reprogramacion como procesada en Supabase y evitar avisos repetidos
+- [x] Abrir WhatsApp con confirmacion de nuevo dia/fecha/horario (app y web)
+- [x] Verificar tsc/lint, node --check web y scan de caracteres corruptos
+- [x] Publicar OTA Android preview/production (runtime 1.3.0)
+- [ ] Aplicar supabase/fix-reschedule-notification.sql y desplegar public-booking (requiere token de Supabase)
+- [ ] Desplegar web (requiere token de Cloudflare)
+
+## Cumplimiento legal/privacidad/seguridad
+- [x] Inspeccionar esquema, SQL, app.json, web legal y flujos existentes
+- [x] Crear PRIVACY_MANIFEST.json (fuente de verdad) y copia web sincronizada
+- [x] Actualizar web/privacidad.html y web/terminos.html (Ley 25.326, datos reales, version/fecha dinamica)
+- [x] Crear scripts/audit-privacy-security.js + scripts npm compliance:sync/check
+- [x] Crear .github/workflows/compliance-check.yml
+- [x] Crear supabase/legal_security_hardening.sql (revocar tokens MP a clientes + RLS/funcion borrado)
+- [x] Crear supabase/functions/delete-account/index.ts
+- [x] Crear LEGAL_SECURITY_AUDIT.md + LEGAL_SECURITY_AUDIT.json
+- [x] Ejecutar auditoria y corregir violaciones
+
+## Release / panel / performance
+- [x] Corregir typecheck/lint/build panel (release-sync, releases realtime, pc-live, BOM/mojibake)
+- [x] Endurecer panel/src/lib/app-data.ts (sin service-role fallback)
+- [x] Crear PERFORMANCE_OPTIMIZATION.md
+- [x] Crear workflow .github/workflows/auto-release.yml
+
+## Verificacion
+- [x] Root: npx tsc --noEmit
+- [x] Root: npm run lint
+- [x] Panel: npm run typecheck
+- [x] Panel: npm run build
+- [x] Compliance: node scripts/audit-privacy-security.js --check
+
+## Pendiente externo (no inventar/no ejecutar sin credenciales nuevas)
+- [x] Completar controller.address real en PRIVACY_MANIFEST.json y regenerar compliance
+- [ ] Aplicar SQL en Supabase: panel/supabase/app_releases_sync.sql y supabase/legal_security_hardening.sql
+- [ ] Deploy edge function delete-account y configurar secretos requeridos
+- [ ] Configurar RELEASE_SYNC_SECRET / EXPO_TOKEN / secretos CI segun entorno
+- [ ] Commit/push/PR solo si el usuario lo pide

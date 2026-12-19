@@ -37,6 +37,7 @@ export async function POST(req: Request) {
   const notes = String(form.get("release_notes") || "").trim();
   const minSupported = String(form.get("min_supported_version") || "").trim();
   const forceUpdate = String(form.get("force_update") || "") === "on" || String(form.get("force_update") || "") === "true";
+  const environment = String(form.get("environment") || "end_user").trim() === "developer" ? "developer" : "end_user";
   const file = form.get("file");
 
   if (!appId || !/^[0-9a-f-]{36}$/i.test(appId)) return NextResponse.json({ error: "invalid_app" }, { status: 400 });
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
   const contentType = String((file as any).type || "application/octet-stream");
   const bytes = Buffer.from(await (file as any).arrayBuffer());
   if (!bytes.length || bytes.length > MAX_APK_BYTES) return NextResponse.json({ error: "invalid_apk_size" }, { status: 413 });
-  if (bytes.readUInt32LE(0) !== 0x04034b50) {
+  if (bytes.length < 4 || bytes.readUInt32LE(0) !== 0x04034b50) {
     return NextResponse.json({ error: "invalid_apk_format" }, { status: 400 });
   }
 
@@ -68,8 +69,10 @@ export async function POST(req: Request) {
 
   const { data: publicUrl } = admin.storage.from("apk-releases").getPublicUrl(storagePath);
   const buildNumber = buildRaw ? Number(buildRaw) : null;
-  const { data: release, error } = await admin.from("app_releases").insert({
+  const now = new Date().toISOString();
+  const { data: release, error } = await admin.from("app_releases").upsert({
     app_id: appId,
+    environment,
     version,
     build_number: buildNumber && Number.isFinite(buildNumber) ? buildNumber : null,
     apk_url: publicUrl.publicUrl,
@@ -79,11 +82,14 @@ export async function POST(req: Request) {
     uploaded_by: user.id,
     platform: String(app.platform || "android"),
     release_notes: notes,
+    changelog: notes,
     force_update: forceUpdate,
     min_supported_version: minSupported,
     is_active: true,
-    published_at: new Date().toISOString(),
-  }).select("*").single();
+    release_type: "apk",
+    published_at: now,
+    updated_at: now,
+  }, { onConflict: "environment" }).select("*").single();
 
   if (error) {
     await admin.storage.from("apk-releases").remove([storagePath]);

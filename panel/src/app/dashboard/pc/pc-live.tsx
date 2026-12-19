@@ -22,7 +22,7 @@ export default function PcLive({ appId, initialCommands, rerunAction, cancelActi
   const [presenceMeta, setPresenceMeta] = useState<any>(null);
   const [openLog, setOpenLog] = useState<string | null>(null);
   const [lastInit, setLastInit] = useState("");
-  const initKey = initialCommands.map(c=>c.id+':'+c.status).join('|');
+  const initKey = initialCommands.map((c) => c.id + ':' + c.status + ':' + (c.executed_at || '')).join('|');
   if (initKey !== lastInit) { setLastInit(initKey); setCommands(initialCommands); }
 
   useEffect(() => {

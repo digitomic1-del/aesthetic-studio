@@ -30,8 +30,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Permitir usar la cámara para fotografiar los trabajos.",
-          "photosPermission": "Permitir elegir fotos de la galería para los trabajos."
+          "cameraPermission": "Permitir usar la camara para fotografiar los trabajos.",
+          "photosPermission": "Permitir elegir fotos de la galeria para los trabajos."
         }
       ],
       "@react-native-community/datetimepicker",
@@ -54,7 +54,7 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Permitir que Aesthetic Studio use el micrófono para dictar reportes.",
+          "microphonePermission": "Permitir que Aesthetic Studio use el microfono para dictar reportes.",
           "speechRecognitionPermission": "Permitir que Aesthetic Studio use el reconocimiento de voz para dictar reportes.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox"
@@ -77,7 +77,7 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSSpeechRecognitionUsageDescription": "Permitir que Aesthetic Studio use el reconocimiento de voz para dictar reportes.",
-        "NSMicrophoneUsageDescription": "Permitir que Aesthetic Studio use el micrófono para dictar reportes."
+        "NSMicrophoneUsageDescription": "Permitir que Aesthetic Studio use el microfono para dictar reportes."
       }
     },
     "scheme": "estudiounas",

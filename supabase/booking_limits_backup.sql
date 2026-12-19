@@ -4,6 +4,10 @@ alter table public.booking_settings add column if not exists reschedule_limit in
 alter table public.booking_settings drop constraint if exists booking_settings_reschedule_limit_check;
 alter table public.booking_settings add constraint booking_settings_reschedule_limit_check check (reschedule_limit between 0 and 10);
 
+alter table public.appointment_requests add column if not exists last_rescheduled_at timestamptz;
+alter table public.appointment_requests add column if not exists reschedule_notified_at timestamptz;
+create index if not exists idx_req_reschedule_notify on public.appointment_requests(status, last_rescheduled_at) where reschedule_notified_at is null;
+
 create table if not exists public.user_backups (
   owner uuid primary key references public.profiles(id) on delete cascade,
   payload jsonb not null default '{}'::jsonb,
@@ -77,12 +81,29 @@ begin
   update public.appointment_requests
     set slot_id = target.id, slot_starts_at = target.starts_at,
         reschedule_count = coalesce(reschedule_count,0) + 1,
+        last_rescheduled_at = now(),
+        reschedule_notified_at = null,
+        reminder_sent_at = null,
         status = case when status = 'accepted' then 'accepted' else 'pending' end
     where id = v.id;
   return query select true, 'Turno reprogramado.', target.starts_at;
 end $$;
 revoke all on function public.reschedule_booking_by_token(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.reschedule_booking_by_token(uuid, uuid) to service_role;
+
+create or replace function public.mark_reschedule_notified(p_req uuid)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.appointment_requests
+     set reschedule_notified_at = now()
+   where id = p_req
+     and (owner = auth.uid() or auth.role() = 'service_role')
+     and reschedule_notified_at is null;
+  return found;
+end $$;
+revoke all on function public.mark_reschedule_notified(uuid) from public, anon;
+grant execute on function public.mark_reschedule_notified(uuid) to authenticated, service_role;
 
 drop function if exists public.public_booking_settings(text);
 create function public.public_booking_settings(p_slug text)

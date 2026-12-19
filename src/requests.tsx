@@ -5,14 +5,18 @@ import { C, R } from './theme';
 import { fmtTime, MONTHS } from './utils';
 import { supabase } from './cloud';
 import { AuthCtx } from './auth';
-import { SITE_URL } from './config';
+import { SITE_URL, SUPABASE_URL } from './config';
 import { S, DataCtx, Btn, Sheet } from './ui';
-import { listClients, listJobs, listServices, saveClient, createJob, updateJob, getJobServiceIds, findScheduleConflict } from './db';
+import { Client, JobItem, listClients, listJobs, listServices, saveClient, createJob, updateJob, getJobServiceIds, findScheduleConflict } from './db';
 import { enableReminders, scheduleJobReminders } from './notifications';
 
 export interface Req {
   id: string; slot_id: string | null; slot_starts_at: string; client_name: string; contact_type: 'whatsapp' | 'email';
   contact_value: string; services: string[]; catalog_title: string | null; notes: string | null; status: string; created_at: string; manage_token?: string | null;
+}
+interface RescheduleRow extends Req {
+  last_rescheduled_at: string;
+  reschedule_notified_at: string | null;
 }
 interface ReqState { pending: Req[]; openList: () => void; refresh: () => Promise<void> }
 export const ReqCtx = createContext<ReqState>({ pending: [], openList: () => {}, refresh: async () => {} });
@@ -23,11 +27,57 @@ const when = (iso: string) => {
   return `${DAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()} · ${fmtTime(iso)} hs`;
 };
 
+const digits = (v: string) => String(v || '').replace(/\D/g, '');
+
+function findJobForRequest(r: RescheduleRow, jobs: JobItem[], clients: Client[]): JobItem | undefined {
+  const direct = jobs.find((j) => j.request_id === r.id && !j.voided);
+  if (direct) return direct;
+  const name = String(r.client_name || '').trim().toLocaleLowerCase();
+  const phone = digits(r.contact_value);
+  const phoneIds = new Set(clients.filter((c) => phone.length >= 6 && digits(c.phone).slice(-10) === phone.slice(-10)).map((c) => c.id));
+  return jobs.find((j) =>
+    (name && String(j.client_name || '').trim().toLocaleLowerCase() === name) ||
+    (j.client_id != null && phoneIds.has(j.client_id))
+  );
+}
+
+function openWhatsApp(phone: string, text: string) {
+  const number = digits(phone);
+  if (!number) return;
+  Linking.openURL(`https://wa.me/${number}?text=${encodeURIComponent(text)}`).catch(() => undefined);
+}
+
+function rescheduleMessage(r: RescheduleRow, business: string) {
+  return [
+    `¡Hola ${r.client_name}!`,
+    `Confirmamos la reprogramación de tu turno en ${business}.`,
+    '',
+    `Nuevo día y horario: ${when(r.slot_starts_at)}.`,
+    '',
+    'Si necesitás cambiarlo, avisanos. Te esperamos.',
+  ].join('\n');
+}
+
+async function markRescheduleNotified(r: RescheduleRow) {
+  if (r.manage_token) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/public-booking`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reschedule-notified', token: r.manage_token }),
+      });
+      if (res.ok) return;
+    } catch {}
+  }
+  const { error } = await supabase.rpc('mark_reschedule_notified', { p_req: r.id });
+  if (error) await supabase.from('appointment_requests').update({ reschedule_notified_at: new Date().toISOString() }).eq('id', r.id);
+}
+
 function confirmationMessage(r: Req, business: string) {
   const d = new Date(r.slot_starts_at);
   const manage = r.manage_token ? `${SITE_URL}/?gestion=${r.manage_token}` : '';
   return [
-    `?Hola ${r.client_name}!`,
+    `¡Hola ${r.client_name}!`,
     `Tu turno en ${business} quedó confirmado.`,
     '',
     `📅 ${DAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()}`,
@@ -80,6 +130,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const [confirm, setConfirm] = useState<Req | null>(null);
 
   const shown = session ? pending : [];
+  const business = profile ? profile.business_name : 'el estudio';
 
   const refresh = useCallback(async (): Promise<void> => {
     if (!session) return;
@@ -88,40 +139,55 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
     const { data: moved } = await supabase
       .from('appointment_requests')
-      .select('id, slot_starts_at, client_name, services, status, last_rescheduled_at, reschedule_notified_at')
+      .select('*')
       .eq('status', 'accepted')
       .not('last_rescheduled_at', 'is', null)
       .is('reschedule_notified_at', null)
       .order('last_rescheduled_at', { ascending: false })
       .limit(20);
-    const changed = ((moved as any[]) || []).filter((r) => r?.id && r?.slot_starts_at);
+    const changed = ((moved as RescheduleRow[] | null) ?? []).filter((r) => r?.id && r?.slot_starts_at);
     if (!changed.length) return;
     try {
-      const jobs = await listJobs();
       for (const r of changed) {
-        const job = jobs.find((j: any) => j.request_id === r.id && j.status === 'scheduled' && !j.voided);
+        const jobs = await listJobs();
+        const clients = await listClients('');
+        let job = findJobForRequest(r, jobs, clients);
+        if (!job) {
+          await registerLocal(r);
+          job = findJobForRequest(r, await listJobs(), await listClients(''));
+        }
         if (job) {
+          const clientId = job.client_id || await saveClient({ name: r.client_name || 'Cliente online', phone: digits(r.contact_value), notes: '' });
           const serviceIds = await getJobServiceIds(job.id);
+          const details = [job.details?.trim(), `Reprogramado online: ${when(r.slot_starts_at)}`].filter(Boolean).join(' | ');
           await updateJob({
             id: job.id,
-            clientId: job.client_id || 0,
+            clientId,
             serviceIds,
             date: new Date(r.slot_starts_at),
             photo: job.photo,
-            details: job.details || '',
+            details,
             price: job.price,
             scheduled: true,
             requestId: r.id,
+            ignoreConflict: true,
           });
         }
-        await supabase.from('appointment_requests').update({ reschedule_notified_at: new Date().toISOString() }).eq('id', r.id);
+        await markRescheduleNotified(r);
       }
       if (await enableReminders()) await scheduleJobReminders(await listJobs());
       bump();
-      const names = changed.map((r: any) => `${r.client_name || 'Clienta'}: ${when(r.slot_starts_at)}`).join('\n');
-      Alert.alert('Turno reprogramado', `Se actualizó el turno en la agenda:\n${names}`);
+      const names = changed.map((r) => `${r.client_name || 'Clienta'}: ${when(r.slot_starts_at)}`).join('\n');
+      const wa = changed.find((r) => r.contact_type === 'whatsapp' && digits(r.contact_value));
+      const buttons = wa
+        ? [
+            { text: 'Listo' },
+            { text: 'Abrir WhatsApp', onPress: () => openWhatsApp(wa.contact_value, rescheduleMessage(wa, business)) },
+          ]
+        : [{ text: 'Listo' }];
+      Alert.alert('Turno reprogramado', `Se actualizó el turno en la agenda:\n${names}`, buttons);
     } catch {}
-  }, [session, bump]);
+  }, [session, bump, business]);
 
   useEffect(() => {
     const run = () => { void refresh(); };
@@ -159,7 +225,6 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     ]);
 
   const single = !listOpen && !confirm && shown.length === 1 && !dismissed.includes(shown[0].id) ? shown[0] : null;
-  const business = profile ? profile.business_name : 'el estudio';
   const msg = confirm ? confirmationMessage(confirm, business) : '';
 
   return (
@@ -187,7 +252,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
             <Text style={[S.sub, { marginBottom: 12 }]}>El turno ya está en tu Agenda. Enviá la confirmación a {confirm.client_name}:</Text>
             <View style={S.card}><Text selectable style={{ color: C.text, lineHeight: 21 }}>{msg}</Text></View>
             {confirm.contact_type === 'whatsapp' ? (
-              <Btn title="Enviar por WhatsApp" onPress={() => Linking.openURL(`https://wa.me/${confirm.contact_value}?text=${encodeURIComponent(msg)}`)} />
+              <Btn title="Enviar por WhatsApp" onPress={() => openWhatsApp(confirm.contact_value, msg)} />
             ) : (
               <Btn title="Enviar por mail" onPress={() => Linking.openURL(`mailto:${confirm.contact_value}?subject=${encodeURIComponent('Tu turno está confirmado')}&body=${encodeURIComponent(msg)}`)} />
             )}

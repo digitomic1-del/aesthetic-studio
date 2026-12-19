@@ -8,6 +8,7 @@ type AppOption = { id: string; name: string; platform: string };
 export default function ReleaseUploader({ apps, initialAppId }: { apps: AppOption[]; initialAppId: string }) {
   const router = useRouter();
   const [appId, setAppId] = useState(initialAppId);
+  const [environment, setEnvironment] = useState<"end_user" | "developer">("end_user");
   const [version, setVersion] = useState("");
   const [buildNumber, setBuildNumber] = useState("");
   const [notes, setNotes] = useState("");
@@ -28,6 +29,7 @@ export default function ReleaseUploader({ apps, initialAppId }: { apps: AppOptio
     try {
       const data = new FormData();
       data.set("app_id", appId);
+      data.set("environment", environment);
       data.set("version", version.trim());
       data.set("build_number", buildNumber.trim());
       data.set("release_notes", notes.trim());
@@ -59,15 +61,24 @@ export default function ReleaseUploader({ apps, initialAppId }: { apps: AppOptio
         </select>
       </div>
       <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="label">Entorno</label>
+          <select className="input" value={environment} onChange={(e) => setEnvironment(e.target.value as "end_user" | "developer")}>
+            <option value="end_user">Usuario final</option>
+            <option value="developer">Desarrollador</option>
+          </select>
+        </div>
         <div><label className="label">Versión</label><input className="input" value={version} onChange={(e) => setVersion(e.target.value)} placeholder="1.3.0" required /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
         <div><label className="label">Build number</label><input className="input" inputMode="numeric" value={buildNumber} onChange={(e) => setBuildNumber(e.target.value)} placeholder="42" /></div>
+        <div><label className="label">Min. versión soportada</label><input className="input" value={minSupported} onChange={(e) => setMinSupported(e.target.value)} placeholder="1.2.0" /></div>
       </div>
       <div>
         <label className="label">Archivo APK</label>
         <input className="input" type="file" accept=".apk,application/vnd.android.package-archive" onChange={(e) => setFile(e.target.files?.[0] || null)} required />
         {file && <div className="text-xs text-muted mt-1">{(file.size / 1024 / 1024).toFixed(1)} MB · {file.name}</div>}
       </div>
-      <div><label className="label">Min. versión soportada</label><input className="input" value={minSupported} onChange={(e) => setMinSupported(e.target.value)} placeholder="1.2.0" /></div>
       <div><label className="label">Notas</label><textarea className="input min-h-[90px]" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="- Fix access session refresh" /></div>
       <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={forceUpdate} onChange={(e) => setForceUpdate(e.target.checked)} /> Forzar actualización</label>
       <button className="btn-primary" disabled={busy}>{busy ? "Subiendo..." : "Subir APK y publicar"}</button>

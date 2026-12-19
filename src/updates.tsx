@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import * as Updates from 'expo-updates';
 import { C, R } from './theme';
 import { SITE_URL } from './config';
@@ -42,10 +42,21 @@ export async function autoApplyUpdate(): Promise<boolean> {
   }
 }
 
-/** Hook que intenta aplicar una OTA al montar el componente raíz. */
+/** Hook que intenta aplicar una OTA al montar y al volver a primer plano. */
 export function useAutoUpdate() {
+  const checkingRef = useRef(false);
   useEffect(() => {
-    autoApplyUpdate();
+    let mounted = true;
+    const run = async () => {
+      if (!mounted || checkingRef.current) return;
+      checkingRef.current = true;
+      try { await autoApplyUpdate(); } finally { checkingRef.current = false; }
+    };
+    void run();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void run();
+    });
+    return () => { mounted = false; sub.remove(); };
   }, []);
 }
 

@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StatusBar } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarDays, Users, Package, Wallet, CalendarClock } from 'lucide-react-native';
 import { getDb, ensureSeed, listJobs } from './src/db';
 import { scheduleJobReminders } from './src/notifications';
@@ -19,9 +19,23 @@ import { FeedbackButton } from './src/feedback';
 import { startAppCommand, trackAppCommandScreen } from './src/appCommand';
 
 function AppModeBadge() {
-  const { access } = useContext(AuthCtx);
-  const dev = access?.mode === 'developer' || access?.role === 'developer';
-  return <Text style={{ color: dev ? C.accent : C.sub, fontSize: 9, fontWeight: '700', letterSpacing: 1 }}>{dev ? 'DEV' : 'USER'}</Text>;
+  const { isEffectiveDev } = useContext(AuthCtx);
+  return <Text style={{ color: isEffectiveDev ? C.accent : C.sub, fontSize: 9, fontWeight: '700', letterSpacing: 1 }}>{isEffectiveDev ? 'DEV' : 'USER'}</Text>;
+}
+
+function SimulationPill() {
+  const { isRealDeveloper, isSimulatingEndUser, setSimulatingEndUser } = useContext(AuthCtx);
+  const insets = useSafeAreaInsets();
+  if (!isRealDeveloper || !isSimulatingEndUser) return null;
+  return (
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={() => { void setSimulatingEndUser(false); }}
+      style={{ position: 'absolute', left: 14, bottom: insets.bottom + 86, backgroundColor: C.card, borderWidth: 1, borderColor: C.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, elevation: 5, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } }}
+    >
+      <Text style={{ color: C.text, fontSize: 12, fontWeight: '700' }}>Modo Cliente • Volver a Dev</Text>
+    </TouchableOpacity>
+  );
 }
 
 const TABS = [
@@ -101,6 +115,7 @@ function AuthenticatedApp() {
             {tab === 2 && <Supplies />}
             {tab === 3 && <Balance />}
             {tab === 4 && <Booking />}
+            <SimulationPill />
             <FeedbackButton />
           </View>
           <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card, paddingVertical: 8 }}>

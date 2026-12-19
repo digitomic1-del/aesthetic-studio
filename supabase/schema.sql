@@ -2,7 +2,7 @@
 -- Aesthetic Studio - esquema de la nube (Supabase / PostgreSQL)
 -- Pegar completo en: Supabase > SQL Editor > New query > Run
 -- Los datos sensibles (finanzas, stock, clientas) NO se suben: quedan en el celular.
--- En la nube solo hay: cuentas, turnos publicados, catÃ¡logo pÃºblico y solicitudes.
+-- En la nube solo hay: cuentas, turnos publicados, catálogo público y solicitudes.
 -- =====================================================================
 
 create extension if not exists pgcrypto with schema extensions;
@@ -13,15 +13,15 @@ create table if not exists public.profiles (
   business_name text not null check (char_length(business_name) between 2 and 80),
   phone         text check (phone is null or phone ~ '^549[0-9]{10}$'),
   province      text check (province is null or province in (
-    'Buenos Aires','Ciudad AutÃ³noma de Buenos Aires','Catamarca','Chaco','Chubut','CÃ³rdoba','Corrientes',
-    'Entre RÃ­os','Formosa','Jujuy','La Pampa','La Rioja','Mendoza','Misiones','NeuquÃ©n','RÃ­o Negro','Salta',
-    'San Juan','San Luis','Santa Cruz','Santa Fe','Santiago del Estero','Tierra del Fuego','TucumÃ¡n')),
+    'Buenos Aires','Ciudad Autónoma de Buenos Aires','Catamarca','Chaco','Chubut','Córdoba','Corrientes',
+    'Entre Ríos','Formosa','Jujuy','La Pampa','La Rioja','Mendoza','Misiones','Neuquén','Río Negro','Salta',
+    'San Juan','San Luis','Santa Cruz','Santa Fe','Santiago del Estero','Tierra del Fuego','Tucumán')),
   city          text check (city is null or char_length(city) <= 80),
   slug          text not null unique default substr(replace(gen_random_uuid()::text, '-', ''), 1, 16),
   created_at    timestamptz not null default now()
 );
 
--- Crea el perfil automÃ¡ticamente al registrarse (valida y descarta datos invÃ¡lidos)
+-- Crea el perfil automáticamente al registrarse (valida y descarta datos inválidos)
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
@@ -34,7 +34,7 @@ begin
   if ph is null or ph !~ '^549[0-9]{10}$' then ph := null; end if;
   insert into public.profiles(id, business_name, phone, province, city)
   values (new.id, nm, ph,
-    case when pv in ('Buenos Aires','Ciudad AutÃ³noma de Buenos Aires','Catamarca','Chaco','Chubut','CÃ³rdoba','Corrientes','Entre RÃ­os','Formosa','Jujuy','La Pampa','La Rioja','Mendoza','Misiones','NeuquÃ©n','RÃ­o Negro','Salta','San Juan','San Luis','Santa Cruz','Santa Fe','Santiago del Estero','Tierra del Fuego','TucumÃ¡n') then pv else null end,
+    case when pv in ('Buenos Aires','Ciudad Autónoma de Buenos Aires','Catamarca','Chaco','Chubut','Córdoba','Corrientes','Entre Ríos','Formosa','Jujuy','La Pampa','La Rioja','Mendoza','Misiones','Neuquén','Río Negro','Salta','San Juan','San Luis','Santa Cruz','Santa Fe','Santiago del Estero','Tierra del Fuego','Tucumán') then pv else null end,
     left(nullif(trim(m->>'city'), ''), 80));
   return new;
 end $$;
@@ -50,7 +50,7 @@ create table if not exists public.slots (
   request_expires_at timestamptz,
   unique (owner, starts_at)
 );
--- migraciÃ³n para bases ya creadas: libera el slot si la solicitud no se responde a tiempo
+-- migración para bases ya creadas: libera el slot si la solicitud no se responde a tiempo
 alter table public.slots add column if not exists request_expires_at timestamptz;
 create index if not exists idx_slots_requested_expiry on public.slots(status, request_expires_at);
 
@@ -64,7 +64,7 @@ create table if not exists public.public_services (
   unique (owner, local_id)
 );
 
--- ---------- CatÃ¡logo (fotos/videos que la administradora elige mostrar) ----------
+-- ---------- Catálogo (fotos/videos que la administradora elige mostrar) ----------
 create table if not exists public.catalog_items (
   id           uuid primary key default gen_random_uuid(),
   owner        uuid not null references public.profiles(id) on delete cascade,
@@ -79,7 +79,7 @@ create table if not exists public.catalog_items (
 );
 create unique index if not exists idx_catalog_owner_source on public.catalog_items(owner, source_job_id) where source_job_id is not null;
 
--- ---------- Solicitudes de turno (datos personales de clientas: solo las ve su dueÃ±a) ----------
+-- ---------- Solicitudes de turno (datos personales de clientas: solo las ve su dueña) ----------
 create table if not exists public.appointment_requests (
   id              uuid primary key default gen_random_uuid(),
   owner           uuid not null references public.profiles(id) on delete cascade,
@@ -119,7 +119,7 @@ language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
   execute format('select count(*) from %I.%I where owner = $1', tg_table_schema, tg_table_name) into n using new.owner;
-  if n >= tg_argv[0]::integer then raise exception 'LÃ­mite alcanzado para %', tg_table_name; end if;
+  if n >= tg_argv[0]::integer then raise exception 'Límite alcanzado para %', tg_table_name; end if;
   return new;
 end $$;
 drop trigger if exists lim_slots on public.slots;
@@ -140,7 +140,7 @@ end $$;
 revoke all on function public.rotate_slug() from public, anon;
 grant execute on function public.rotate_slug() to authenticated;
 
--- ---------- LÃ­mite de intentos (anti-abuso de la pÃ¡gina pÃºblica) ----------
+-- ---------- Límite de intentos (anti-abuso de la página pública) ----------
 create table if not exists public.rate_limits (
   key text not null, window_start timestamptz not null, hits integer not null default 0,
   primary key (key, window_start)
@@ -184,9 +184,9 @@ drop policy if exists req_update on public.appointment_requests;
 create policy req_update on public.appointment_requests for update to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
 drop policy if exists req_delete on public.appointment_requests;
 create policy req_delete on public.appointment_requests for delete to authenticated using (owner = auth.uid());
--- (no hay polÃ­tica de INSERT: las solicitudes solo las crea la funciÃ³n del servidor, tras validar)
+-- (no hay política de INSERT: las solicitudes solo las crea la función del servidor, tras validar)
 
--- Permisos mÃ­nimos: el pÃºblico (anon) no toca ninguna tabla; los campos sensibles no son editables
+-- Permisos mínimos: el público (anon) no toca ninguna tabla; los campos sensibles no son editables
 revoke all on public.profiles, public.slots, public.public_services, public.catalog_items, public.appointment_requests, public.rate_limits from anon;
 revoke insert, delete on public.profiles from authenticated;
 revoke update on public.profiles from authenticated;
@@ -196,7 +196,7 @@ grant delete on public.appointment_requests to authenticated;
 revoke update on public.appointment_requests from authenticated;
 grant update (status) on public.appointment_requests to authenticated;
 
--- ---------- Almacenamiento de fotos/videos del catÃ¡logo ----------
+-- ---------- Almacenamiento de fotos/videos del catálogo ----------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('catalog', 'catalog', true, 26214400, array['image/jpeg','image/png','image/webp','video/mp4'])
 on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
@@ -213,9 +213,9 @@ create policy catalog_delete_own on storage.objects for delete to authenticated
 
 
 -- =====================================================================
--- Aesthetic Studio - flujo completo de reservas, recordatorios y gestiÃ³n
--- por token (sin exponer datos personales ni IDs tÃ©cnicos al pÃºblico).
--- Pegar despuÃ©s del esquema base.
+-- Aesthetic Studio - flujo completo de reservas, recordatorios y gestión
+-- por token (sin exponer datos personales ni IDs técnicos al público).
+-- Pegar después del esquema base.
 -- =====================================================================
 
 create table if not exists public.booking_settings (
@@ -257,6 +257,9 @@ alter table public.appointment_requests add column if not exists manage_token uu
 create unique index if not exists idx_req_manage_token on public.appointment_requests(manage_token) where manage_token is not null;
 alter table public.appointment_requests add column if not exists reminder_sent_at timestamptz;
 alter table public.appointment_requests add column if not exists reschedule_count integer not null default 0;
+alter table public.appointment_requests add column if not exists last_rescheduled_at timestamptz;
+alter table public.appointment_requests add column if not exists reschedule_notified_at timestamptz;
+create index if not exists idx_req_reschedule_notify on public.appointment_requests(status, last_rescheduled_at) where reschedule_notified_at is null;
 
 -- pago de seña (auto-verificable por API de Mercado Pago)
 alter table public.appointment_requests add column if not exists deposit_status text not null default 'not_required';
@@ -367,15 +370,15 @@ begin
   select r.* into v from public.appointment_requests r
     where r.manage_token = p_token and r.status in ('pending','accepted');
   if not found then
-    return query select false, 'Enlace invÃ¡lido.', null::timestamptz; return;
+    return query select false, 'Enlace inválido.', null::timestamptz; return;
   end if;
   if v.slot_starts_at <= now() then
-    return query select false, 'El turno ya pasÃ³.', null::timestamptz; return;
+    return query select false, 'El turno ya pasó.', null::timestamptz; return;
   end if;
   select s.* into target from public.slots s
     where s.id = p_slot and s.owner = v.owner and s.status = 'open' and s.starts_at > now();
   if not found then
-    return query select false, 'Ese horario ya no estÃ¡ disponible.', null::timestamptz; return;
+    return query select false, 'Ese horario ya no está disponible.', null::timestamptz; return;
   end if;
   if v.slot_id is not null then
     update public.slots set status = 'open', request_expires_at = null where id = v.slot_id and owner = v.owner;
@@ -386,12 +389,29 @@ begin
   update public.appointment_requests
     set slot_id = target.id, slot_starts_at = target.starts_at,
         reschedule_count = coalesce(reschedule_count,0) + 1,
+        last_rescheduled_at = now(),
+        reschedule_notified_at = null,
+        reminder_sent_at = null,
         status = case when status = 'accepted' then 'accepted' else 'pending' end
     where id = v.id;
   return query select true, 'Turno reprogramado.', target.starts_at;
 end $$;
 revoke all on function public.reschedule_booking_by_token(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.reschedule_booking_by_token(uuid, uuid) to service_role;
+
+create or replace function public.mark_reschedule_notified(p_req uuid)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.appointment_requests
+     set reschedule_notified_at = now()
+   where id = p_req
+     and (owner = auth.uid() or auth.role() = 'service_role')
+     and reschedule_notified_at is null;
+  return found;
+end $$;
+revoke all on function public.mark_reschedule_notified(uuid) from public, anon;
+grant execute on function public.mark_reschedule_notified(uuid) to authenticated, service_role;
 
 create or replace function public.pending_booking_reminders(p_limit integer default 50)
 returns table (id uuid, owner uuid, client_name text, contact_type text, contact_value text,

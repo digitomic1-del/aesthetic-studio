@@ -108,7 +108,7 @@ async function manageData(token: string, ipHash: string) {
   return {
     booking: {
       client: r.client_name, startsAt: r.slot_starts_at, services: r.services,
-      status: r.status, business: r.business_name, contactType: r.contact_type,
+      status: r.status, business: r.business_name, contactType: r.contact_type, contactValue: r.contact_value,
       depositRequired: r.deposit_required, depositAmount: r.deposit_amount,
       depositDetails: r.deposit_details, cancellationHours: r.cancellation_hours,
       rescheduleCount: Number(r.reschedule_count ?? 0),
@@ -338,6 +338,21 @@ Deno.serve(async (req) => {
         const id = clean(b.id, 40);
         if (!UUID.test(id)) return json({ error: 'Datos invalidos.' }, 400);
         await db.rpc('mark_booking_reminder', { p_id: id });
+        return json({ ok: true });
+      }
+
+      if (postAction === 'reschedule-notified') {
+        if (!(await allowed(`manage-post:${ipHash}`, 20, 600))) return json({ error: 'Demasiadas solicitudes. Proba mas tarde.' }, 429);
+        const token = clean(b.token, 40);
+        if (!UUID.test(token)) return json({ error: 'Enlace invalido.' }, 400);
+        const { data: req } = await db.from('appointment_requests')
+          .select('id').eq('manage_token', token).eq('status', 'accepted').maybeSingle();
+        if (!req) return json({ error: 'No se encontro el turno.' }, 404);
+        const { error: upError } = await db.from('appointment_requests')
+          .update({ reschedule_notified_at: new Date().toISOString() })
+          .eq('id', (req as Record<string, unknown>).id)
+          .is('reschedule_notified_at', null);
+        if (upError) return json({ error: 'No se pudo marcar el aviso.' }, 500);
         return json({ ok: true });
       }
 

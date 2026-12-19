@@ -303,11 +303,11 @@ async function applyUsage(db: SQLite.SQLiteDatabase, jobId: number, serviceIds: 
 }
 
 export async function updateJob(p: {
-  id: number; clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean; requestId?: string | null;
+  id: number; clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean; requestId?: string | null; ignoreConflict?: boolean;
 }): Promise<void> {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
-    const cur = await db.getFirstAsync<{ status: string; voided: number; photo: string | null }>('SELECT status, voided, photo FROM jobs WHERE id = ?', [p.id]);
+    const cur = await db.getFirstAsync<{ status: string; voided: number; photo: string | null; request_id: string | null }>('SELECT status, voided, photo, request_id FROM jobs WHERE id = ?', [p.id]);
     if (!cur || cur.voided) return;
     let photoName = cur.photo;
     if (p.photo === null) {
@@ -323,7 +323,7 @@ export async function updateJob(p: {
       }
     }
     const scheduled = !!p.scheduled;
-    if (scheduled) {
+    if (scheduled && !p.ignoreConflict) {
       const conflict = await findScheduleConflict(p.date, p.id);
       if (conflict) throw new Error('Ya hay otro turno agendado en ese horario.');
     }
@@ -345,9 +345,10 @@ export async function updateJob(p: {
     if (!scheduled) {
       cost = await applyUsage(db, p.id, p.serviceIds);
     }
+    const requestId = p.requestId === undefined ? cur.request_id : p.requestId;
     await db.runAsync(
-      'UPDATE jobs SET client_id=?, date=?, photo=?, details=?, price=?, cost=?, status=? WHERE id=?',
-      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, cost, nextStatus, p.id]
+      'UPDATE jobs SET client_id=?, date=?, photo=?, details=?, price=?, cost=?, status=?, request_id=? WHERE id=?',
+      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, cost, nextStatus, requestId, p.id]
     );
   });
 }
@@ -379,8 +380,8 @@ export async function createJob(p: {
   let jobId = 0;
   await db.withTransactionAsync(async () => {
     const ins = await db.runAsync(
-      'INSERT INTO jobs(client_id, date, photo, details, price, cost, status) VALUES (?,?,?,?,?,0,?)',
-      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, scheduled ? 'scheduled' : 'done']
+      'INSERT INTO jobs(client_id, date, photo, details, price, cost, status, request_id) VALUES (?,?,?,?,?,0,?,?)',
+      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, scheduled ? 'scheduled' : 'done', p.requestId ?? null]
     );
     jobId = ins.lastInsertRowId;
     for (const sid of p.serviceIds) {

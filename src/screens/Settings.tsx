@@ -101,12 +101,22 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
               else if ((r as any).pushed) Alert.alert('Datos guardados', 'Se guard? una copia de tus datos en la nube.');
               else Alert.alert('Sincronizaci?n', (r as any).reason ? 'No se pudo sincronizar: ' + (r as any).reason : 'No hab?a cambios para sincronizar.');
             }} />
-            <Btn kind="ghost" title="Cerrar sesi?n" onPress={async () => { await auth.signOut(); onClose(); }} style={{ marginTop: 10 }} />
+            <Btn kind="ghost" title="Cerrar sesion" onPress={async () => { await auth.signOut(); onClose(); }} style={{ marginTop: 10 }} />
           </>
         ) : (
-          <Text style={[S.sub, { marginTop: 8 }]}>Iniciá sesión para habilitar todas las funciones de la app.</Text>
+          <Text style={[S.sub, { marginTop: 8 }]}>Iniciǭ sesin para habilitar todas las funciones de la app.</Text>
         )}
       </View>
+      {auth.isRealDeveloper ? (
+        <View style={S.card}>
+          <Text style={S.title}>Vista de desarrollador</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 8 }}>
+            <Text style={[S.sub, { flex: 1, marginRight: 12 }]}>Oculta herramientas dev y muestra la app como la ve una clienta.</Text>
+            <Switch value={auth.isSimulatingEndUser} onValueChange={(v) => { void auth.setSimulatingEndUser(v); }} />
+          </View>
+          <Text style={S.small}>Ver app como usuario final</Text>
+        </View>
+      ) : null}
       <View style={S.card}>
         <Text style={S.title}>Recordatorios de turnos</Text>
         <Text style={[S.sub, { marginVertical: 8 }]}>Avisos locales antes de cada turno pendiente. Requiere permiso del celular; si lo activás, también se reprograman los turnos ya agendados.</Text>
@@ -150,8 +160,8 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
           <Text style={[S.small, { fontWeight: '600', marginBottom: 4 }]}>Señal (verificación)</Text>
           <Text style={S.small} selectable>Canal: {signal?.topic ?? 'aesthetic-studio-diag-9d6e2c7b4a1f'}</Text>
           <Text style={S.small} selectable>Destino: {signal?.url ?? 'https://ntfy.sh/aesthetic-studio-diag-9d6e2c7b4a1f'}</Text>
-          <Text style={S.small}>Último intento: {signal?.at ? new Date(signal.at).toLocaleString() : 'sin envíos todavía'}</Text>
-          <Text style={S.small}>Estado: {signal ? (signal.ok === null ? 'enviando...' : signal.ok ? 'enviado OK' : 'falló (sin red)') : 'sin envíos todavía'}</Text>
+          <Text style={S.small}>Último intento: {signal?.at ? new Date(signal.at).toLocaleString() : 'sin envíos todavia'}</Text>
+          <Text style={S.small}>Estado: {signal ? (signal.ok === null ? 'enviando...' : signal.ok ? 'enviado OK' : 'falló (sin red)') : 'sin envíos todavia'}</Text>
           {signal ? <Text style={S.small} numberOfLines={2}>Mensaje: [{signal.kind}] {signal.message}</Text> : null}
           {signal?.payload ? <Text style={[S.small, { marginTop: 4 }]} selectable numberOfLines={4}>Payload: {signal.payload}</Text> : null}
         </View>

@@ -24,7 +24,15 @@
       "sqlFiles": [
         "panel/supabase/membership_rbac.sql",
         "panel/supabase/security_hardening.sql",
-        "panel/supabase/apk_sync.sql"
+        "panel/supabase/apk_sync.sql",
+        "panel/supabase/fix-apps-rls.sql",
+        "panel/supabase/app_releases_sync.sql",
+        "supabase/legal_security_hardening.sql",
+        "supabase/fix-reschedule-notification.sql"
+      ],
+      "edgeFunctions": [
+        "public-booking",
+        "delete-account"
       ]
     },
     "expo": {
