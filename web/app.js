@@ -704,7 +704,7 @@
 
       S.data.policy.depositDetails ? h('p', { class: 'muted small' }, S.data.policy.depositDetails) : null,
 
-              h('p', { class: 'muted small' }, 'Cancelaci?n hasta ' + S.data.policy.cancellationHours + ' hs antes  ? recordatorio ' + S.data.policy.reminderHours + ' hs antes ? reprogramaciones permitidas: ' + (S.data.policy.rescheduleLimit == null ? 1 : S.data.policy.rescheduleLimit) + '.')));
+              h('p', { class: 'muted small' }, 'Cancelación hasta ' + S.data.policy.cancellationHours + ' hs antes · recordatorio ' + S.data.policy.reminderHours + ' hs antes · reprogramaciones permitidas: ' + (S.data.policy.rescheduleLimit == null ? 1 : S.data.policy.rescheduleLimit) + '.')));
 
     root.appendChild(h('h2', null, '1. Elegí tu turno')); root.appendChild(calendar());
 
