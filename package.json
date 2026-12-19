@@ -50,7 +50,9 @@
     "sync:vercel": "node scripts/sync-platforms.mjs sync --platforms vercel --reason manual",
     "sync:supabase": "node scripts/sync-platforms.mjs sync --platforms supabase --reason manual",
     "sync:expo": "node scripts/sync-platforms.mjs sync --platforms expo --reason manual",
-    "sync:cloudflare": "node scripts/sync-platforms.mjs sync --platforms cloudflare --reason manual"
+    "sync:cloudflare": "node scripts/sync-platforms.mjs sync --platforms cloudflare --reason manual",
+    "compliance:sync": "node scripts/audit-privacy-security.mjs --sync",
+    "compliance:check": "node scripts/audit-privacy-security.mjs --check"
   },
   "private": true
 }

@@ -1,0 +1,38 @@
+{
+  "version": "1.0.0",
+  "effectiveDate": "2026-05-15",
+  "lastReviewed": "2026-05-15",
+  "controller": {
+    "name": "Aesthetic Studio / Digi Touch",
+    "email": "digitomic1@gmail.com",
+    "address": "C. San Juan 45, Ranchiillos, Tucumán, Argentina"
+  },
+  "dataMap": [
+    "Cuenta/negocio: nombre del estudio, telefono, provincia, ciudad e identificador de enlace publico.",
+    "Reservas: nombre de la clienta, medio de contacto (WhatsApp o email), valor de contacto, servicios solicitados, notas, turno seleccionado y estado.",
+    "Pagos/senas: estado, proveedor (Mercado Pago o manual), identificadores de pago/referencia y montos asociados. No se almacenan numeros de tarjeta ni credenciales bancarias.",
+    "Catalogo y agenda: servicios, precios publicados, turnos/slots y medios del catalogo que la administradora decide publicar.",
+    "Respaldo en nube (opcional): copia de seguridad de datos de cuenta cuando la usuaria lo habilita.",
+    "Datos tecnicos minimos: registros tecnicos y mecanismos antiabuso/rate limit para seguridad del servicio.",
+    "Identificador tecnico de dispositivo/sesion: datos necesarios para autenticacion, sincronizacion, notificaciones locales y funcionamiento seguro."
+  ],
+  "thirdParties": [
+    "Supabase (autenticacion, base de datos, almacenamiento y funciones).",
+    "Mercado Pago (pagos/senas cuando se habilita).",
+    "Expo/EAS (distribucion y actualizaciones tecnicas de la app).",
+    "Cloudflare (hosting web).",
+    "Vercel (panel operativo/AppCommand cuando aplica)."
+  ],
+  "nativePermissions": [
+    "Camara/galeria: fotos de trabajos.",
+    "Microfono/reconocimiento de voz: dictado cuando la usuaria lo usa.",
+    "Ubicacion aproximada/precisa: detectar provincia al registrarse.",
+    "Notificaciones/alarmas exactas: recordatorios locales de turnos."
+  ],
+  "retention": "Se conservan datos mientras la cuenta este activa o sean necesarios para gestionar turnos y obligaciones legales. Ante solicitud de supresion se eliminan o anonimizan, salvo obligacion legal.",
+  "rightsContactEmail": "digitomic1@gmail.com",
+  "aaip": {
+    "name": "Agencia de Acceso a la Informacion Publica (AAIP)",
+    "url": "https://www.argentina.gob.ar/aaip"
+  }
+}
