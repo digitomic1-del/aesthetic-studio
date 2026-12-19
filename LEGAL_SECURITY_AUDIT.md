@@ -16,6 +16,7 @@
 - **Mitigado (SQL listo, aplicar en Supabase)**: `supabase/legal_security_hardening.sql` revoca acceso anon/authenticated a `mercadopago_connections` y agrega funcion `delete_studio_account_data`.
 - **Mitigado (Edge listo, desplegar)**: `supabase/functions/delete-account` permite borrado de cuenta autenticada con confirmacion.
 - **Resuelto**: domicilio legal completado en `PRIVACY_MANIFEST.json` (`controller.address`).
+- **Resuelto**: RLS recursiva de `apps` corregida con politicas directas `owner_id = auth.uid()` y helpers `SECURITY DEFINER` (`is_app_owner`, `is_app_member`); detalle y SQL en `panel/README.md` y `panel/supabase/fix-apps-rls.sql`.
 - **Riesgo residual**: permisos Android (camara/microfono/ubicacion/alarma exacta) son sensibles; justificados en manifiesto y politicas; revisar antes de publicar en stores.
 
 ## Cumplimiento Ley 25.326 (AR)

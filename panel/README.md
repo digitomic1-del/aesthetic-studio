@@ -14,6 +14,61 @@ Reemplaza el antiguo `panel/app.py` (Tkinter/ntfy) por un sistema centralizado c
 Tablas: `apps`, `app_members`, `devices`, `sessions`, `usage_events`, `crash_logs`, `remote_configs`, `app_releases`, `device_commands`.
 RLS: el panel (usuarios autenticados miembros de la app) lee/gestiona; los dispositivos escriben solo vía RPCs `SECURITY DEFINER` validadas por `api_key` (no pueden leer datos de otros ni auto-promoverse a developer).
 
+### Solución: `infinite recursion detected in policy for relation "apps"`
+
+El error aparece en PostgreSQL/Supabase cuando una política RLS de `apps` consulta la propia tabla `apps` (o una tabla vinculada cuyas políticas vuelven a consultar `apps`). En `panel/src/lib/actions.ts:36`, `supabase.from("apps").insert({ ... }).select("id").single()` evalúa la política `INSERT` (`WITH CHECK`) y la política `SELECT` (`USING`); si alguna hace una subconsulta recursiva, PostgreSQL corta la operación.
+
+La corrección aplicada en `panel/supabase/fix-apps-rls.sql` usa políticas directas en `apps` y funciones `SECURITY DEFINER` para las tablas hijas:
+
+```sql
+alter table public.apps enable row level security;
+alter table public.app_members enable row level security;
+
+create or replace function public.is_app_owner(p_app_id uuid)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.apps a
+    where a.id = p_app_id and a.owner_id = auth.uid()
+  );
+$$;
+
+create or replace function public.is_app_member(p_app_id uuid)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_app_owner(p_app_id) or exists (
+    select 1 from public.app_members m
+    where m.app_id = p_app_id and m.user_id = auth.uid()
+  );
+$$;
+
+drop policy if exists apps_select on public.apps;
+create policy apps_select on public.apps for select to authenticated
+  using (owner_id = auth.uid());
+
+drop policy if exists apps_insert on public.apps;
+create policy apps_insert on public.apps for insert to authenticated
+  with check (owner_id = auth.uid());
+
+drop policy if exists apps_update on public.apps;
+create policy apps_update on public.apps for update to authenticated
+  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+
+drop policy if exists apps_delete on public.apps;
+create policy apps_delete on public.apps for delete to authenticated
+  using (owner_id = auth.uid());
+
+drop policy if exists app_members_select on public.app_members;
+create policy app_members_select on public.app_members for select to authenticated
+  using (user_id = auth.uid() or public.is_app_owner(app_id));
+
+drop policy if exists app_members_write on public.app_members;
+create policy app_members_write on public.app_members for all to authenticated
+  using (public.is_app_owner(app_id)) with check (public.is_app_owner(app_id));
+```
+
+Las políticas de `apps` no incluyen subconsultas; las validaciones de roles viven en `is_app_owner` / `is_app_member` y se reutilizan desde `app_members`, `remote_configs` y demás tablas hijas. Si usaste otros nombres de políticas, ajustá los `DROP POLICY IF EXISTS` antes de crear las nuevas.
+
 ## Fase 2 — Panel web (Next.js)
 ```bash
 cd panel
