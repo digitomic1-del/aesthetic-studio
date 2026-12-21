@@ -1,4 +1,4 @@
-﻿-- =====================================================================
+-- =====================================================================
 -- Aesthetic Studio - esquema de la nube (Supabase / PostgreSQL)
 -- Pegar completo en: Supabase > SQL Editor > New query > Run
 -- Los datos sensibles (finanzas, stock, clientas) NO se suben: quedan en el celular.

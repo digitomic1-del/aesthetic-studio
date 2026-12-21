@@ -1,4 +1,4 @@
-﻿-- Seguridad / anti-abuso / kill-switch (App Command Center + Aesthetic Studio API)
+-- Seguridad / anti-abuso / kill-switch (App Command Center + Aesthetic Studio API)
 create table if not exists public.panel_security_audit_logs (
   id bigint generated always as identity primary key,
   created_at timestamptz not null default now(),

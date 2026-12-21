@@ -1,4 +1,4 @@
-﻿-- AppCommand Center - RBAC + Membresías + Mercado Pago
+-- AppCommand Center - RBAC + Membresías + Mercado Pago
 -- Ejecutar en SQL Editor de Supabase.
 -- IMPORTANTE: no toca public.profiles (perfil de negocio de Aesthetic Studio).
 

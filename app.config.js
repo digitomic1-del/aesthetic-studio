@@ -1,4 +1,4 @@
-﻿const base = require('./app.base.json');
+const base = require('./app.base.json');
 
 function withRemoveRecordAudio(config) {
   const { withAndroidManifest } = require('@expo/config-plugins');

@@ -1,4 +1,4 @@
-﻿import Constants from 'expo-constants';
+import Constants from 'expo-constants';
 
 const extra = ((Constants.expoConfig as any)?.extra || {}) as Record<string, unknown>;
 const configEnv = extra.appEnv ? String(extra.appEnv) : extra.isProd === true ? 'production' : '';

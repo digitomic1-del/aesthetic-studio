@@ -1,4 +1,4 @@
-﻿import { Linking } from "react-native";
+import { Linking } from "react-native";
 import { PANEL_URL } from "./config";
 import { supabase, cloudConfigured } from "./cloud";
 import type { AppAccess } from "./access";

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * AppCommand Center SDK - React Native / Expo (TypeScript)
  * ---------------------------------------------------------
  * Requisitos: @react-native-async-storage/async-storage, expo-constants, expo-device, expo-application.
@@ -118,7 +118,7 @@ export class AppCommandClient {
       }
       return data;
     } catch (e) {
-      // silencioso: no romper la app por telemetrÃ­a
+      // silencioso: no romper la app por telemetría
       return null;
     }
   }
@@ -168,7 +168,7 @@ export class AppCommandClient {
     };
     if (cmp(current, release.version) >= 0) return false;
     if (release.min_supported_version && cmp(current, release.min_supported_version) < 0) return true;
-    return true; // hay versiÃ³n nueva
+    return true; // hay versión nueva
   }
 
   /**

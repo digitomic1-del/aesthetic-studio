@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Alert, Share, Switch, ActivityIndicator, Image, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
@@ -22,13 +22,13 @@ function LinkPanel() {
   const slug = (profile.slug || '').trim();
   const url = slug ? `${SITE_URL}/?e=${slug}` : '';
   const rotate = () =>
-    Alert.alert('Generar enlace nuevo', 'El enlace y el QR anteriores dejan de funcionar. TendrÃ¡s que volver a compartirlos.', [
+    Alert.alert('Generar enlace nuevo', 'El enlace y el QR anteriores dejan de funcionar. Tendrás que volver a compartirlos.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Generar', style: 'destructive', onPress: async () => { const { error } = await supabase.rpc('rotate_slug'); if (error) Alert.alert('No se pudo generar'); else await refreshProfile(); } },
     ]);
   const createLink = async () => {
     const { error } = await supabase.rpc('rotate_slug');
-    if (error) Alert.alert('No se pudo crear el enlace', 'ProbÃ¡ de nuevo en unos segundos.');
+    if (error) Alert.alert('No se pudo crear el enlace', 'Probá de nuevo en unos segundos.');
     else await refreshProfile();
   };
   return (
@@ -43,20 +43,20 @@ function LinkPanel() {
             <View style={{ alignItems: 'center', marginBottom: 6, backgroundColor: '#FFFFFF', padding: 10, borderRadius: 12, alignSelf: 'center' }}>
               <QRCode value={url} size={190} color="#2A2328" backgroundColor="#FFFFFF" />
             </View>
-            <Text style={S.small}>Este es el enlace que tus clientas usan para reservar turno. Es Ãºnico y solo vos lo ves.</Text>
+            <Text style={S.small}>Este es el enlace que tus clientas usan para reservar turno. Es único y solo vos lo ves.</Text>
           </>
         ) : (
           <>
-            <Text style={[S.sub, { marginVertical: 8 }]}>TodavÃ­a no tenÃ©s un enlace pÃºblico. Generalo para que tus clientas puedan solicitar turnos.</Text>
+            <Text style={[S.sub, { marginVertical: 8 }]}>Todavía no tenés un enlace público. Generalo para que tus clientas puedan solicitar turnos.</Text>
             <Btn title="Generar mi link de turnos" onPress={createLink} />
           </>
         )}
       </View>
       {url ? (
         <>
-          <Btn title="Abrir mi pÃ¡gina de turnos" onPress={() => Linking.openURL(url).catch(() => Alert.alert('No se pudo abrir el enlace'))} />
+          <Btn title="Abrir mi página de turnos" onPress={() => Linking.openURL(url).catch(() => Alert.alert('No se pudo abrir el enlace'))} />
           <Btn kind="ghost" title="Copiar enlace" onPress={async () => { await Clipboard.setStringAsync(url); Alert.alert('Enlace copiado'); }} style={{ marginTop: 10 }} />
-          <Btn kind="ghost" title="Compartir" onPress={() => Share.share({ message: `ReservÃ¡ tu turno acÃ¡: ${url}` })} style={{ marginTop: 10 }} />
+          <Btn kind="ghost" title="Compartir" onPress={() => Share.share({ message: `Reservá tu turno acá: ${url}` })} style={{ marginTop: 10 }} />
           <Btn kind="ghost" title="Generar enlace nuevo" onPress={rotate} style={{ marginTop: 10 }} />
         </>
       ) : null}
@@ -66,7 +66,7 @@ function LinkPanel() {
 
 /* ---------- Horarios ---------- */
 const WD: { label: string; js: number }[] = [
-  { label: 'Lun', js: 1 }, { label: 'Mar', js: 2 }, { label: 'MiÃ©', js: 3 }, { label: 'Jue', js: 4 }, { label: 'Vie', js: 5 }, { label: 'SÃ¡b', js: 6 }, { label: 'Dom', js: 0 },
+  { label: 'Lun', js: 1 }, { label: 'Mar', js: 2 }, { label: 'Mié', js: 3 }, { label: 'Jue', js: 4 }, { label: 'Vie', js: 5 }, { label: 'Sáb', js: 6 }, { label: 'Dom', js: 0 },
 ];
 interface SlotRow { id: string; starts_at: string; status: string }
 const STATUS: Record<string, string> = { open: 'Disponible', requested: 'Solicitado', taken: 'Reservado', closed: 'Cerrado' };
@@ -133,14 +133,14 @@ function SettingsPanel() {
   const mpAction = useCallback(async (action: 'mp-connect' | 'mp-disconnect') => {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
-    if (!token) throw new Error('SesiÃ³n vencida. IngresÃ¡ de nuevo.');
+    if (!token) throw new Error('Sesión vencida. Ingresá de nuevo.');
     const r = await fetch(`${FUNCTION_URL}?action=${action}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
       body: JSON.stringify({ action }),
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((j as { error?: string }).error || 'No se pudo completar la conexiÃ³n.');
+    if (!r.ok) throw new Error((j as { error?: string }).error || 'No se pudo completar la conexión.');
     return j as { url?: string };
   }, []);
 
@@ -149,14 +149,14 @@ function SettingsPanel() {
     setBusy(true);
     try {
       const { url } = await mpAction('mp-connect');
-      if (!url) throw new Error('Mercado Pago no devolviÃ³ la URL de autorizaciÃ³n.');
+      if (!url) throw new Error('Mercado Pago no devolvió la URL de autorización.');
       const res = await WebBrowser.openAuthSessionAsync(url, MP_RETURN_URL);
       if (res.type === 'success') {
         await load();
-        Alert.alert('Cuenta conectada', 'Tu cuenta de Mercado Pago quedÃ³ vinculada. Ya podÃ©s guardar las polÃ­ticas.');
+        Alert.alert('Cuenta conectada', 'Tu cuenta de Mercado Pago quedó vinculada. Ya podés guardar las políticas.');
       }
     } catch (e) {
-      Alert.alert('No se pudo conectar', e instanceof Error ? e.message : 'RevisÃ¡ tu conexiÃ³n e intentÃ¡ de nuevo.');
+      Alert.alert('No se pudo conectar', e instanceof Error ? e.message : 'Revisá tu conexión e intentá de nuevo.');
     } finally {
       setBusy(false);
     }
@@ -164,16 +164,16 @@ function SettingsPanel() {
 
   const disconnectMp = async () => {
     if (!profile || busy) return;
-    Alert.alert('Desconectar Mercado Pago', 'La seÃ±a dejÃ³ de cobrarse automÃ¡ticamente hasta que vuelvas a conectar.', [
+    Alert.alert('Desconectar Mercado Pago', 'La seña dejó de cobrarse automáticamente hasta que vuelvas a conectar.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Desconectar', style: 'destructive', onPress: async () => {
         setBusy(true);
         try {
           await mpAction('mp-disconnect');
           setS((c) => ({ ...c, mp_user_id: null, deposit_provider: 'manual' }));
-          Alert.alert('Cuenta desconectada', 'La seÃ±a ahora se cobra de forma manual.');
+          Alert.alert('Cuenta desconectada', 'La seña ahora se cobra de forma manual.');
         } catch (e) {
-          Alert.alert('No se pudo desconectar', e instanceof Error ? e.message : 'RevisÃ¡ tu conexiÃ³n e intentÃ¡ de nuevo.');
+          Alert.alert('No se pudo desconectar', e instanceof Error ? e.message : 'Revisá tu conexión e intentá de nuevo.');
         } finally {
           setBusy(false);
         }
@@ -186,10 +186,10 @@ function SettingsPanel() {
     const m = Math.min(480, Math.max(15, Math.round(num(minutes))));
     const amt = num(amount);
     if (s.deposit_required && s.deposit_provider === 'mercadopago' && amt <= 0) {
-      return Alert.alert('Falta el monto', 'Para cobrar la seÃ±a por Mercado Pago necesitÃ¡s un monto mayor a 0.');
+      return Alert.alert('Falta el monto', 'Para cobrar la seña por Mercado Pago necesitás un monto mayor a 0.');
     }
     if (s.deposit_required && s.deposit_provider === 'mercadopago' && !s.mp_user_id) {
-      return Alert.alert('Falta conectar Mercado Pago', 'TocÃ¡ "Conectar Mercado Pago" para vincular tu cuenta. No necesitÃ¡s pegar ningÃºn token.');
+      return Alert.alert('Falta conectar Mercado Pago', 'Tocá "Conectar Mercado Pago" para vincular tu cuenta. No necesitás pegar ningún token.');
     }
     setBusy(true);
     const payload: Record<string, unknown> = {
@@ -209,25 +209,25 @@ function SettingsPanel() {
       error = r2.error;
     }
     setBusy(false);
-    if (error) return Alert.alert('No se pudo guardar', error.message || 'RevisÃ¡ la conexiÃ³n e intentÃ¡ de nuevo.');
+    if (error) return Alert.alert('No se pudo guardar', error.message || 'Revisá la conexión e intentá de nuevo.');
     setMinutes(String(m));
-    Alert.alert('PolÃ­ticas guardadas', 'La pÃ¡gina pÃºblica ya usa estas condiciones.');
+    Alert.alert('Políticas guardadas', 'La página pública ya usa estas condiciones.');
   };
   const toggle = (key: keyof BookingSettings, value: boolean) => setS((c) => ({ ...c, [key]: value }));
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
       <View style={S.card}>
-        <Text style={S.title}>DuraciÃ³n y seÃ±a</Text>
-        <Text style={[S.small, { marginVertical: 8 }]}>Estas reglas se muestran en tu pÃ¡gina pÃºblica y en el enlace de gestiÃ³n que recibe cada clienta.</Text>
-        <Field label="DuraciÃ³n de cada turno (minutos)" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" />
+        <Text style={S.title}>Duración y seña</Text>
+        <Text style={[S.small, { marginVertical: 8 }]}>Estas reglas se muestran en tu página pública y en el enlace de gestión que recibe cada clienta.</Text>
+        <Field label="Duración de cada turno (minutos)" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" />
         <View style={[S.row, { justifyContent: 'space-between', marginBottom: 8 }]}>
-          <Text style={S.sub}>Pedir seÃ±a</Text>
+          <Text style={S.sub}>Pedir seña</Text>
           <Switch value={s.deposit_required} onValueChange={(v) => toggle('deposit_required', v)} trackColor={{ true: C.accent, false: C.border }} thumbColor="#fff" />
         </View>
                 {s.deposit_required ? (
           <>
-            <Field label="Monto de la seÃ±a ($)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-            <Text style={[S.label, { marginTop: 6 }]}>Medio de cobro de la seÃ±a</Text>
+            <Field label="Monto de la seña ($)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+            <Text style={[S.label, { marginTop: 6 }]}>Medio de cobro de la seña</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {([
                 ['mercadopago', 'Mercado Pago (recomendado)'],
@@ -236,51 +236,51 @@ function SettingsPanel() {
                 <Chip key={id} label={label} active={s.deposit_provider === id} onPress={() => setS((c) => ({ ...c, deposit_provider: id }))} />
               ))}
             </View>
-            <Text style={[S.small, { marginBottom: 8 }]}>Con Mercado Pago la seÃ±a se confirma sola y el turno se reserva al instante. Alias/efectivo no se verifica automÃ¡ticamente.</Text>
+            <Text style={[S.small, { marginBottom: 8 }]}>Con Mercado Pago la seña se confirma sola y el turno se reserva al instante. Alias/efectivo no se verifica automáticamente.</Text>
             {s.deposit_provider === 'mercadopago' ? (
               <View style={{ marginBottom: 8 }}>
-                <Text style={[S.small, { marginBottom: 8 }]}>{s.mp_user_id ? 'Cuenta Mercado Pago conectada.' : 'Sin cuenta conectada. Conectala para cobrar seÃ±as automÃ¡ticamente.'}</Text>
+                <Text style={[S.small, { marginBottom: 8 }]}>{s.mp_user_id ? 'Cuenta Mercado Pago conectada.' : 'Sin cuenta conectada. Conectala para cobrar señas automáticamente.'}</Text>
                 <Btn kind={s.mp_user_id ? 'ghost' : 'primary'} title={s.mp_user_id ? 'Reconectar Mercado Pago' : 'Conectar Mercado Pago'} onPress={connectMp} />
                 {s.mp_user_id ? <Btn kind="ghost" title="Desconectar" onPress={disconnectMp} style={{ marginTop: 8 }} /> : null}
               </View>
             ) : null}
-            <Field label={s.deposit_provider === 'mercadopago' ? 'Instrucciones extra (opcional)' : 'CÃ³mo pagarla (alias/link/instrucciones)'} value={details} onChangeText={setDetails} multiline />
+            <Field label={s.deposit_provider === 'mercadopago' ? 'Instrucciones extra (opcional)' : 'Cómo pagarla (alias/link/instrucciones)'} value={details} onChangeText={setDetails} multiline />
           </>
         ) : null}
-        <Btn title={busy ? 'Guardando...' : 'Guardar polÃ­ticas'} onPress={save} />
+        <Btn title={busy ? 'Guardando...' : 'Guardar políticas'} onPress={save} />
       </View>
       <View style={S.card}>
-        <Text style={S.title}>CancelaciÃ³n</Text>
-        <Text style={[S.small, { marginTop: 6 }]}>AnticipaciÃ³n mÃ­nima para que la clienta pueda cancelar desde su enlace.</Text>
+        <Text style={S.title}>Cancelación</Text>
+        <Text style={[S.small, { marginTop: 6 }]}>Anticipación mínima para que la clienta pueda cancelar desde su enlace.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 8 }}>
-          {[0, 6, 12, 24, 48].map((h) => <Chip key={h} label={h === 0 ? 'Sin lÃ­mite' : `${h} h antes`} active={s.cancellation_hours === h} onPress={() => setS((c) => ({ ...c, cancellation_hours: h }))} />)}
+          {[0, 6, 12, 24, 48].map((h) => <Chip key={h} label={h === 0 ? 'Sin límite' : `${h} h antes`} active={s.cancellation_hours === h} onPress={() => setS((c) => ({ ...c, cancellation_hours: h }))} />)}
         </View>
 
-        <Text style={[S.title, { marginTop: 10 }]}>ReprogramaciÃ³n</Text>
-        <Text style={[S.small, { marginTop: 6 }]}>Cantidad mÃ¡xima de veces que la clienta puede reprogramar el mismo turno.</Text>
+        <Text style={[S.title, { marginTop: 10 }]}>Reprogramación</Text>
+        <Text style={[S.small, { marginTop: 6 }]}>Cantidad máxima de veces que la clienta puede reprogramar el mismo turno.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 8 }}>
           {[0, 1, 2, 3, 5].map((n) => <Chip key={n} label={n === 0 ? 'No permitir' : n === 1 ? '1 vez' : `${n} veces`} active={s.reschedule_limit === n} onPress={() => setS((c) => ({ ...c, reschedule_limit: n }))} />)}
         </View>
 
         <Text style={[S.title, { marginTop: 10 }]}>Recordatorio</Text>
-        <Text style={[S.small, { marginTop: 6 }]}>AnticipaciÃ³n del recordatorio que ve la clienta en la confirmaciÃ³n.</Text>
+        <Text style={[S.small, { marginTop: 6 }]}>Anticipación del recordatorio que ve la clienta en la confirmación.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 8 }}>
           {[2, 6, 12, 24, 48].map((h) => <Chip key={h} label={`${h} h antes`} active={s.reminder_hours === h} onPress={() => setS((c) => ({ ...c, reminder_hours: h }))} />)}
         </View>
 
         <Text style={[S.title, { marginTop: 10 }]}>Avisos al confirmar</Text>
         <View style={[S.row, { justifyContent: 'space-between', marginTop: 10 }]}>
-          <Text style={S.sub}>Mostrar opciÃ³n WhatsApp</Text>
+          <Text style={S.sub}>Mostrar opción WhatsApp</Text>
           <Switch value={s.notify_whatsapp} onValueChange={(v) => toggle('notify_whatsapp', v)} trackColor={{ true: C.accent, false: C.border }} thumbColor="#fff" />
         </View>
         <View style={[S.row, { justifyContent: 'space-between', marginTop: 8 }]}>
-          <Text style={S.sub}>Mostrar opciÃ³n mail</Text>
+          <Text style={S.sub}>Mostrar opción mail</Text>
           <Switch value={s.notify_email} onValueChange={(v) => toggle('notify_email', v)} trackColor={{ true: C.accent, false: C.border }} thumbColor="#fff" />
         </View>
       </View>
       <View style={S.card}>
-        <Text style={S.title}>CÃ³mo funciona</Text>
-        <Text style={[S.sub, { marginTop: 8 }]}>Cada solicitud genera un enlace privado de gestiÃ³n. Desde ahÃ­ la clienta puede reprogramar o cancelar segÃºn tus reglas, sin ver datos de otras personas ni acceder a tu app.</Text>
+        <Text style={S.title}>Cómo funciona</Text>
+        <Text style={[S.sub, { marginTop: 8 }]}>Cada solicitud genera un enlace privado de gestión. Desde ahí la clienta puede reprogramar o cancelar según tus reglas, sin ver datos de otras personas ni acceder a tu app.</Text>
       </View>
     </ScrollView>
   );
@@ -303,7 +303,7 @@ function SlotsPanel() {
   const publish = async () => {
     if (!profile) return;
     const parsed = times.split(',').map((t) => t.trim()).filter(Boolean).map((t) => /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(t));
-    if (!parsed.length || parsed.some((m) => !m)) return Alert.alert('Horarios invÃ¡lidos', 'UsÃ¡ el formato 10:00, 12:30, 15:00.');
+    if (!parsed.length || parsed.some((m) => !m)) return Alert.alert('Horarios inválidos', 'Usá el formato 10:00, 12:30, 15:00.');
     const hm = parsed.map((m) => [Number((m as RegExpExecArray)[1]), Number((m as RegExpExecArray)[2])]);
     const base = new Date();
     const y = base.getFullYear(); const mo = base.getMonth() + (next ? 1 : 0);
@@ -315,11 +315,11 @@ function SlotsPanel() {
         if (days.includes(dt.getDay()) && dt.getTime() > Date.now()) out.push({ owner: profile.id, starts_at: dt.toISOString() });
       }
     }
-    if (!out.length) return Alert.alert('No hay horarios para publicar', 'RevisÃ¡ los dÃ­as elegidos.');
+    if (!out.length) return Alert.alert('No hay horarios para publicar', 'Revisá los días elegidos.');
     setBusy(true);
     for (let i = 0; i < out.length; i += 200) {
       const { error } = await supabase.from('slots').upsert(out.slice(i, i + 200), { onConflict: 'owner,starts_at', ignoreDuplicates: true });
-      if (error) { setBusy(false); return Alert.alert('No se pudo publicar', 'ProbÃ¡ de nuevo.'); }
+      if (error) { setBusy(false); return Alert.alert('No se pudo publicar', 'Probá de nuevo.'); }
     }
     setBusy(false);
     Alert.alert('Turnos publicados', `${out.length} horarios disponibles en tu enlace.`);
@@ -333,7 +333,7 @@ function SlotsPanel() {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8 }} keyboardShouldPersistTaps="handled">
       <View style={S.card}>
-        <Text style={S.label}>DÃ­as de atenciÃ³n</Text>
+        <Text style={S.label}>Días de atención</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {WD.map((w) => <Chip key={w.js} label={w.label} active={days.includes(w.js)} onPress={() => setDays((c) => (c.includes(w.js) ? c.filter((x) => x !== w.js) : [...c, w.js]))} />)}
         </View>
@@ -342,9 +342,9 @@ function SlotsPanel() {
           <Chip label={MONTHS[new Date().getMonth()]} active={!next} onPress={() => setNext(false)} />
           <Chip label={MONTHS[(new Date().getMonth() + 1) % 12]} active={next} onPress={() => setNext(true)} />
         </View>
-        <Btn title={busy ? 'Publicandoâ€¦' : 'Publicar turnos del mes'} onPress={publish} />
+        <Btn title={busy ? 'Publicando…' : 'Publicar turnos del mes'} onPress={publish} />
       </View>
-      <Text style={[S.title, { marginVertical: 8 }]}>PrÃ³ximos turnos publicados</Text>
+      <Text style={[S.title, { marginVertical: 8 }]}>Próximos turnos publicados</Text>
       {rows.map((r) => (
         <View key={r.id} style={[S.card, S.row, { justifyContent: 'space-between', paddingVertical: 10, marginBottom: 8 }]}>
           <View>
@@ -354,12 +354,12 @@ function SlotsPanel() {
           {r.status === 'open' || r.status === 'closed' ? <Btn kind="ghost" title={r.status === 'open' ? 'Cerrar' : 'Abrir'} onPress={() => toggle(r)} /> : null}
         </View>
       ))}
-      {!rows.length ? <Text style={S.sub}>TodavÃ­a no publicaste horarios.</Text> : null}
+      {!rows.length ? <Text style={S.sub}>Todavía no publicaste horarios.</Text> : null}
     </ScrollView>
   );
 }
 
-/* ---------- CatÃ¡logo ---------- */
+/* ---------- Catálogo ---------- */
 interface CatRow { id: string; service_name: string; title: string; price: number | null; media_path: string; media_type: 'image' | 'video'; published: boolean; source_job_id: number | null }
 
 function CatalogPanel() {
@@ -392,13 +392,13 @@ function CatalogPanel() {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.7, videoMaxDuration: 30, videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720 });
     if (r.canceled) return;
     const a = r.assets[0];
-    if (a.fileSize && a.fileSize > 25 * 1024 * 1024) return Alert.alert('Archivo muy pesado', 'El mÃ¡ximo es 25 MB. ElegÃ­ una foto o un video mÃ¡s corto.');
+    if (a.fileSize && a.fileSize > 25 * 1024 * 1024) return Alert.alert('Archivo muy pesado', 'El máximo es 25 MB. Elegí una foto o un video más corto.');
     setAsset(a);
   };
 
   const save = async () => {
-    if (!profile || !asset) return Alert.alert('ElegÃ­ una foto o video');
-    if (service.trim().length < 2 || !title.trim()) return Alert.alert('CompletÃ¡ el servicio y el tÃ­tulo');
+    if (!profile || !asset) return Alert.alert('Elegí una foto o video');
+    if (service.trim().length < 2 || !title.trim()) return Alert.alert('Completá el servicio y el título');
     const isVideo = asset.type === 'video';
     const mime = isVideo ? 'video/mp4' : asset.mimeType === 'image/png' ? 'image/png' : asset.mimeType === 'image/webp' ? 'image/webp' : 'image/jpeg';
     const ext = isVideo ? 'mp4' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
@@ -413,7 +413,7 @@ function CatalogPanel() {
       setOpen(false); setAsset(null); setTitle(''); setPrice(''); setService('');
       load();
     } catch {
-      Alert.alert('No se pudo subir', 'RevisÃ¡ tu conexiÃ³n y que el archivo pese menos de 25 MB.');
+      Alert.alert('No se pudo subir', 'Revisá tu conexión y que el archivo pese menos de 25 MB.');
     }
     setBusy(false);
   };
@@ -436,8 +436,8 @@ function CatalogPanel() {
 
   const publishJob = async () => {
     if (!profile || !job || !job.photo) return;
-    if (jService.trim().length < 2) return Alert.alert('Falta el servicio', 'ElegÃ­ o escribÃ­ el tipo de servicio.');
-    if (!jTitle.trim()) return Alert.alert('Falta el tÃ­tulo', 'EscribÃ­ un tÃ­tulo para el trabajo.');
+    if (jService.trim().length < 2) return Alert.alert('Falta el servicio', 'Elegí o escribí el tipo de servicio.');
+    if (!jTitle.trim()) return Alert.alert('Falta el título', 'Escribí un título para el trabajo.');
     setJobBusy(true);
     let path = '';
     try {
@@ -445,7 +445,7 @@ function CatalogPanel() {
       const ext = rawExt === 'png' || rawExt === 'webp' ? rawExt : 'jpg';
       const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
       const buf = await new File(photoUri(job.photo)).arrayBuffer();
-      if (buf.byteLength > 25 * 1024 * 1024) throw new Error('La foto pesa mÃ¡s de 25 MB.');
+      if (buf.byteLength > 25 * 1024 * 1024) throw new Error('La foto pesa más de 25 MB.');
       path = `${profile.id}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const up = await supabase.storage.from('catalog').upload(path, buf, { contentType: mime });
       if (up.error) throw up.error;
@@ -461,44 +461,44 @@ function CatalogPanel() {
           if (existing) {
             await setJobCatalogItem(job.id, existing);
             setJob(null); setJobBusy(false); load(); loadPending();
-            return Alert.alert('Ya estaba publicado', 'El trabajo ya figuraba en tu catÃ¡logo.');
+            return Alert.alert('Ya estaba publicado', 'El trabajo ya figuraba en tu catálogo.');
           }
         }
         throw ins.error;
       }
       const created = (ins.data as { id: string } | null)?.id;
-      if (!created) throw new Error('No se pudo confirmar la publicaciÃ³n.');
+      if (!created) throw new Error('No se pudo confirmar la publicación.');
       await setJobCatalogItem(job.id, created);
       setJob(null);
       load();
       loadPending();
-      Alert.alert('Publicado en el catÃ¡logo', 'Tus clientas ya pueden ver este trabajo en tu link de turnos.');
+      Alert.alert('Publicado en el catálogo', 'Tus clientas ya pueden ver este trabajo en tu link de turnos.');
     } catch (e) {
-      Alert.alert('No se pudo publicar', e instanceof Error ? e.message : 'RevisÃ¡ tu conexiÃ³n e intentÃ¡ de nuevo.');
+      Alert.alert('No se pudo publicar', e instanceof Error ? e.message : 'Revisá tu conexión e intentá de nuevo.');
     }
     setJobBusy(false);
   };
 
   const skipJob = (j: JobItem) =>
-    Alert.alert('Ocultar de la lista', 'El trabajo no se publica y deja de aparecer acÃ¡. La foto sigue en la Agenda.', [
+    Alert.alert('Ocultar de la lista', 'El trabajo no se publica y deja de aparecer acá. La foto sigue en la Agenda.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Ocultar', style: 'destructive', onPress: async () => { await skipJobCatalog(j.id); loadPending(); } },
     ]);
 
   const setPublished = async (r: CatRow, v: boolean) => { await supabase.from('catalog_items').update({ published: v }).eq('id', r.id); load(); };
   const remove = (r: CatRow) =>
-    Alert.alert('Eliminar del catÃ¡logo', 'Se borra la foto o video de la nube.', [
+    Alert.alert('Eliminar del catálogo', 'Se borra la foto o video de la nube.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Eliminar', style: 'destructive', onPress: async () => { await supabase.storage.from('catalog').remove([r.media_path]); await supabase.from('catalog_items').delete().eq('id', r.id); if (r.source_job_id) { await clearJobCatalogByItem(r.id); loadPending(); } load(); } },
     ]);
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
-      <Btn title="Agregar al catÃ¡logo" icon={<Plus size={18} color="#fff" />} onPress={() => setOpen(true)} style={{ marginBottom: 14 }} />
+      <Btn title="Agregar al catálogo" icon={<Plus size={18} color="#fff" />} onPress={() => setOpen(true)} style={{ marginBottom: 14 }} />
       {pending.length ? (
         <View style={{ marginBottom: 16 }}>
           <Text style={S.title}>Trabajos de la Agenda para publicar</Text>
-          <Text style={[S.small, { marginVertical: 8 }]}>Trabajos realizados con foto que todavÃ­a no se ven en tu link. Se publica la foto con el servicio que elijas.</Text>
+          <Text style={[S.small, { marginVertical: 8 }]}>Trabajos realizados con foto que todavía no se ven en tu link. Se publica la foto con el servicio que elijas.</Text>
           {pending.map((j) => (
             <View key={j.id} style={[S.card, S.row, { gap: 12 }]}>
               <Image source={{ uri: photoUri(j.photo as string) }} style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: C.border }} />
@@ -513,13 +513,13 @@ function CatalogPanel() {
           ))}
         </View>
       ) : null}
-      <Text style={[S.small, { marginBottom: 10 }]}>Solo lo que agregues acÃ¡ se muestra a tus clientas. Las fotos de la Agenda se suben ÃºÃºnicamente cuando las publicÃ¡s desde esta pantalla.</Text>
+      <Text style={[S.small, { marginBottom: 10 }]}>Solo lo que agregues acá se muestra a tus clientas. Las fotos de la Agenda se suben úúnicamente cuando las publicás desde esta pantalla.</Text>
       {rows.map((r) => (
         <View key={r.id} style={[S.card, S.row, { gap: 12 }]}>
           {r.media_type === 'image' ? <Image source={{ uri: pub(r.media_path) }} style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: C.border }} /> : <View style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: C.border, alignItems: 'center', justifyContent: 'center' }}><Text style={S.small}>Video</Text></View>}
           <View style={{ flex: 1 }}>
             <Text style={S.title}>{r.title}</Text>
-            <Text style={S.sub}>{r.service_name}{r.price != null ? ` Â· ${money(r.price)}` : ''}</Text>
+            <Text style={S.sub}>{r.service_name}{r.price != null ? ` · ${money(r.price)}` : ''}</Text>
             <TouchableOpacity onPress={() => remove(r)}><Text style={{ color: C.danger, fontSize: 12, marginTop: 4 }}>Eliminar</Text></TouchableOpacity>
           </View>
           <View style={{ alignItems: 'center' }}>
@@ -528,9 +528,9 @@ function CatalogPanel() {
           </View>
         </View>
       ))}
-      {!rows.length ? <Text style={S.sub}>El catÃ¡logo estÃ¡ vacÃ­o.</Text> : null}
+      {!rows.length ? <Text style={S.sub}>El catálogo está vacío.</Text> : null}
 
-      <Sheet visible={open} title="Nuevo en el catÃ¡logo" onClose={() => setOpen(false)} footer={<Btn title={busy ? 'Subiendoâ€¦' : 'Publicar'} onPress={save} />}>
+      <Sheet visible={open} title="Nuevo en el catálogo" onClose={() => setOpen(false)} footer={<Btn title={busy ? 'Subiendo…' : 'Publicar'} onPress={save} />}>
         <Btn kind="ghost" title={asset ? 'Cambiar foto o video' : 'Elegir foto o video'} onPress={choose} style={{ marginBottom: 14 }} />
         {asset && asset.type !== 'video' ? <Image source={{ uri: asset.uri }} style={{ width: '100%', aspectRatio: 1, borderRadius: 16, marginBottom: 14 }} /> : null}
         {asset && asset.type === 'video' ? <Text style={[S.sub, { marginBottom: 14 }]}>Video seleccionado.</Text> : null}
@@ -538,20 +538,20 @@ function CatalogPanel() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {local.map((s) => <Chip key={s.id} label={s.name} active={service === s.name} onPress={() => setService(s.name)} />)}
         </View>
-        <Field label="Servicio (escribilo o tocÃ¡ uno de arriba)" value={service} onChangeText={setService} />
-        <Field label="TÃ­tulo (ej: Capping rosa pastel)" value={title} onChangeText={setTitle} />
+        <Field label="Servicio (escribilo o tocá uno de arriba)" value={service} onChangeText={setService} />
+        <Field label="Título (ej: Capping rosa pastel)" value={title} onChangeText={setTitle} />
         <Field label="Precio (opcional)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
       </Sheet>
 
-      <Sheet visible={!!job} title="Publicar trabajo en el catÃ¡logo" onClose={() => setJob(null)} footer={<Btn title={jobBusy ? 'Publicandoâ€¦' : 'Publicar'} onPress={publishJob} />}>
+      <Sheet visible={!!job} title="Publicar trabajo en el catálogo" onClose={() => setJob(null)} footer={<Btn title={jobBusy ? 'Publicando…' : 'Publicar'} onPress={publishJob} />}>
         {job?.photo ? <Image source={{ uri: photoUri(job.photo) }} style={{ width: '100%', aspectRatio: 1, borderRadius: 16, marginBottom: 14 }} /> : null}
-        {job ? <Text style={[S.sub, { marginBottom: 14 }]}>{fmtDT(job.date)} Â· {money(job.price)}</Text> : null}
+        {job ? <Text style={[S.sub, { marginBottom: 14 }]}>{fmtDT(job.date)} · {money(job.price)}</Text> : null}
         <Text style={S.label}>Tipo de servicio</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          {jobServices.map((s, i) => <Chip key={i} label={`${s.name} Â· ${money(s.price)}`} active={jService === s.name} onPress={() => pickJobService(s.name, s.price)} />)}
+          {jobServices.map((s, i) => <Chip key={i} label={`${s.name} · ${money(s.price)}`} active={jService === s.name} onPress={() => pickJobService(s.name, s.price)} />)}
         </View>
-        <Field label="Servicio (escribilo o tocÃ¡ uno de arriba)" value={jService} onChangeText={setJService} />
-        <Field label="TÃ­tulo (ej: Capping rosa pastel)" value={jTitle} onChangeText={setJTitle} />
+        <Field label="Servicio (escribilo o tocá uno de arriba)" value={jService} onChangeText={setJService} />
+        <Field label="Título (ej: Capping rosa pastel)" value={jTitle} onChangeText={setJTitle} />
         <Field label="Precio (opcional)" value={jPrice} onChangeText={setJPrice} keyboardType="decimal-pad" />
       </Sheet>
     </ScrollView>
@@ -663,9 +663,9 @@ export default function Booking() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20 }}>
         <Chip label="Enlace y QR" active={sub === 'link'} onPress={() => setSub('link')} />
         <Chip label="Horarios" active={sub === 'slots'} onPress={() => setSub('slots')} />
-        <Chip label="CatÃ¡logo" active={sub === 'catalog'} onPress={() => setSub('catalog')} />
+        <Chip label="Catálogo" active={sub === 'catalog'} onPress={() => setSub('catalog')} />
         <Chip label="Servicios" active={sub === 'services'} onPress={() => setSub('services')} />
-        <Chip label="PolÃ­ticas" active={sub === 'settings'} onPress={() => setSub('settings')} />
+        <Chip label="Políticas" active={sub === 'settings'} onPress={() => setSub('settings')} />
       </View>
       {sub === 'link' && <LinkPanel />}
       {sub === 'slots' && <SlotsPanel />}

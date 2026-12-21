@@ -1,4 +1,4 @@
-﻿# TODO
+# TODO
 
 ## Membresía y acceso
 - [x] Crear SQL idempotente para `app_memberships`/RLS/realtime y ajustar acceso.

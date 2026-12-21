@@ -1,4 +1,4 @@
-﻿-- pc_commands: órdenes de voz/dictado hacia PC (AppCommand Center)
+-- pc_commands: órdenes de voz/dictado hacia PC (AppCommand Center)
 create table if not exists public.pc_commands (
   id uuid primary key default gen_random_uuid(),
   app_id uuid not null references public.apps(id) on delete cascade,

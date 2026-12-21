@@ -1,4 +1,4 @@
-﻿TODO
+TODO
 - [x] Revisar flujo actual de cobro (app/web/edge/schema)
 - [x] Quitar Ualá Bis y campo Access Token de la app
 - [x] Implementar conexión MP por OAuth (sin token manual) en edge function
