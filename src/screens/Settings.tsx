@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+﻿import React, { useContext, useEffect, useState } from 'react';
 import { Text, Alert, View, Linking, Switch } from 'react-native';
 import { C } from '../theme';
 import * as Updates from 'expo-updates';
@@ -13,12 +13,13 @@ import { getTelemetrySignal, loadTelemetryPref, setTelemetryEnabled, reportEvent
 import { getDeviceId, isCreatorHardware } from '../device';
 import { formatArPhone } from '../ar';
 import { SITE_URL } from '../config';
+import { DEV_TOOLS_ENABLED } from '../buildFlags';
 
 const MSG: Record<CheckResult, string> = {
   dev: 'Las actualizaciones solo funcionan en la app instalada (no en modo desarrollo).',
-  none: 'Ya tenés la última versión.',
-  available: 'Hay una nueva actualización disponible.',
-  error: 'No se pudo consultar. Revisá tu conexión a internet.',
+  none: 'Ya tenÃ©s la Ãºltima versiÃ³n.',
+  available: 'Hay una nueva actualizaciÃ³n disponible.',
+  error: 'No se pudo consultar. RevisÃ¡ tu conexiÃ³n a internet.',
 };
 
 export default function Settings({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -31,6 +32,8 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
   const [reminderHours, setReminderHours] = useState(24);
   const [signalTick, setSignalTick] = useState(0);
   const creator = isCreatorHardware();
+  const isDev = DEV_TOOLS_ENABLED && auth.isEffectiveDev;
+  const isRealDev = DEV_TOOLS_ENABLED && auth.isRealDeveloper;
   const signal = signalTick >= 0 ? getTelemetrySignal() : null;
 
   useEffect(() => {
@@ -49,9 +52,9 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
     setNativeBusy(true);
     const n = await checkNativeUpdate();
     setNativeBusy(false);
-    if (!n) return Alert.alert('Estás al día', `Versión instalada: ${Updates.runtimeVersion ?? '—'}.`);
-    Alert.alert(`Versión ${n.version}`, n.notes || 'Hay una versión nueva disponible.', [
-      { text: 'Después', style: 'cancel' },
+    if (!n) return Alert.alert('EstÃ¡s al dÃ­a', `VersiÃ³n instalada: ${Updates.runtimeVersion ?? 'â€”'}.`);
+    Alert.alert(`VersiÃ³n ${n.version}`, n.notes || 'Hay una versiÃ³n nueva disponible.', [
+      { text: 'DespuÃ©s', style: 'cancel' },
       { text: 'Descargar', onPress: () => Linking.openURL(n.apkUrl).catch(() => Alert.alert('No se pudo abrir el enlace')) },
     ]);
   };
@@ -60,14 +63,14 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Borrar todo', style: 'destructive', onPress: async () => { await resetAll(); bump(); onClose(); } },
     ]);
-  const openLegal = (path: string) => Linking.openURL(`${SITE_URL}/${path}`).catch(() => Alert.alert('No se pudo abrir', 'Revisá tu conexión e intentá de nuevo.'));
+  const openLegal = (path: string) => Linking.openURL(`${SITE_URL}/${path}`).catch(() => Alert.alert('No se pudo abrir', 'RevisÃ¡ tu conexiÃ³n e intentÃ¡ de nuevo.'));
   const exportBackup = async () => {
     try {
       const text = await exportData();
       await Clipboard.setStringAsync(text);
-      Alert.alert('Backup copiado', `Se copió el respaldo (${(text.length / 1024).toFixed(1)} KB) al portapapeles. Pegalo en un lugar seguro (mail, notas, etc.).`);
+      Alert.alert('Backup copiado', `Se copiÃ³ el respaldo (${(text.length / 1024).toFixed(1)} KB) al portapapeles. Pegalo en un lugar seguro (mail, notas, etc.).`);
     } catch (e) {
-      Alert.alert('No se pudo exportar', e instanceof Error ? e.message : 'Probá de nuevo.');
+      Alert.alert('No se pudo exportar', e instanceof Error ? e.message : 'ProbÃ¡ de nuevo.');
     }
   };
   const importBackup = () =>
@@ -76,13 +79,13 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       { text: 'Restaurar', style: 'destructive', onPress: async () => {
         try {
           const text = await Clipboard.getStringAsync();
-          if (!text.trim()) return Alert.alert('Portapapeles vacío', 'Copiá primero un backup generado con Exportar.');
+          if (!text.trim()) return Alert.alert('Portapapeles vacÃ­o', 'CopiÃ¡ primero un backup generado con Exportar.');
           const r = await importData(text);
           bump();
           onClose();
           Alert.alert('Restaurado', `${r.clients} clientas y ${r.jobs} trabajos importados.`);
         } catch (e) {
-          Alert.alert('No se pudo restaurar', e instanceof Error ? e.message : 'Probá de nuevo.');
+          Alert.alert('No se pudo restaurar', e instanceof Error ? e.message : 'ProbÃ¡ de nuevo.');
         }
       } },
     ]);
@@ -104,7 +107,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
             <Btn kind="ghost" title="Cerrar sesion" onPress={async () => { await auth.signOut(); onClose(); }} style={{ marginTop: 10 }} />
           </>
         ) : (
-          <Text style={[S.sub, { marginTop: 8 }]}>Iniciǭ sesin para habilitar todas las funciones de la app.</Text>
+          <Text style={[S.sub, { marginTop: 8 }]}>IniciÇ­ sesin para habilitar todas las funciones de la app.</Text>
         )}
       </View>
       {auth.isRealDeveloper ? (
@@ -119,74 +122,65 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       ) : null}
       <View style={S.card}>
         <Text style={S.title}>Recordatorios de turnos</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>Avisos locales antes de cada turno pendiente. Requiere permiso del celular; si lo activás, también se reprograman los turnos ya agendados.</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Avisos locales antes de cada turno pendiente. Requiere permiso del celular; si lo activÃ¡s, tambiÃ©n se reprograman los turnos ya agendados.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {[2, 6, 12, 24, 48].map((h) => <Chip key={h} label={`${h} h antes`} active={reminderHours === h} onPress={() => { setReminderHours(h); void saveReminderHours(h); void listJobs().then(scheduleJobReminders); }} />)}
         </View>
         <Btn kind="ghost" title="Activar y reprogramar recordatorios" onPress={async () => {
           const ok = await enableReminders();
           if (ok) await scheduleJobReminders(await listJobs());
-          Alert.alert(ok ? 'Recordatorios activados' : 'Permiso no concedido', ok ? 'Vas a recibir avisos antes de cada turno pendiente.' : 'Podés habilitar notificaciones en los ajustes del celular.');
+          Alert.alert(ok ? 'Recordatorios activados' : 'Permiso no concedido', ok ? 'Vas a recibir avisos antes de cada turno pendiente.' : 'PodÃ©s habilitar notificaciones en los ajustes del celular.');
         }} style={{ marginTop: 10 }} />
       </View>
       <View style={S.card}>
         <Text style={S.title}>Actualizaciones</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>{res ? MSG[res] : 'Buscá si hay una versión nueva publicada.'}</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>{res ? MSG[res] : 'BuscÃ¡ si hay una versiÃ³n nueva publicada.'}</Text>
         {res === 'available' ? (
-          <Btn title="Actualizar ahora" onPress={() => applyUpdate().catch(() => Alert.alert('No se pudo actualizar', 'Probá de nuevo.'))} />
+          <Btn title="Actualizar ahora" onPress={() => applyUpdate().catch(() => Alert.alert('No se pudo actualizar', 'ProbÃ¡ de nuevo.'))} />
         ) : (
-          <Btn kind="ghost" title={busy ? 'Buscando…' : 'Buscar actualizaciones'} onPress={check} />
+          <Btn kind="ghost" title={busy ? 'Buscandoâ€¦' : 'Buscar actualizaciones'} onPress={check} />
         )}
-        <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} · Versión: {Updates.runtimeVersion ?? '—'}</Text>
-        <Btn kind="ghost" title={nativeBusy ? 'Buscando…' : 'Buscar versión nueva (APK)'} onPress={checkNative} style={{ marginTop: 10 }} />
+        <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} Â· VersiÃ³n: {Updates.runtimeVersion ?? 'â€”'}</Text>
+        <Btn kind="ghost" title={nativeBusy ? 'Buscandoâ€¦' : 'Buscar versiÃ³n nueva (APK)'} onPress={checkNative} style={{ marginTop: 10 }} />
       </View>
+      {isRealDev ? (<>
       <View style={S.card}>
-        <Text style={S.title}>Diagnóstico y mejora continua</Text>
+        <Text style={S.title}>Diagnostico y mejora continua</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 8 }}>
-          <Text style={[S.sub, { flex: 1, marginRight: 12 }]}>Enviar errores y sugerencias anónimas al panel para que la IA aplique mejoras y las publique por OTA.</Text>
+          <Text style={[S.sub, { flex: 1, marginRight: 12 }]}>Enviar errores y sugerencias anonimas al panel (solo dev).</Text>
           <Switch value={diag} onValueChange={(v) => { setDiag(v); void setTelemetryEnabled(v); }} />
         </View>
-        <Btn
-          kind="ghost"
-          title="Enviar reporte de prueba"
-          onPress={async () => {
-            if (!diag) return Alert.alert('Diagnóstico desactivado', 'Activá el envío de diagnósticos para probar.');
-            await reportEvent('test', 'Reporte de prueba enviado desde Ajustes.');
-            refreshSignal();
-            Alert.alert('Enviado', 'El panel lo recibirá en su próximo chequeo.');
-          }}
-        />
+        <Btn kind="ghost" title="Enviar reporte de prueba" onPress={async () => { if (!diag) return Alert.alert('Diagnostico desactivado', 'Activa el envio de diagnosticos para probar.'); await reportEvent('test', 'Reporte de prueba enviado desde Ajustes.'); refreshSignal(); Alert.alert('Enviado', 'El panel lo recibira en su proximo chequeo.'); }} />
         <View style={{ marginTop: 10, padding: 10, borderWidth: 1, borderColor: C.border, borderRadius: 10, backgroundColor: C.bg }}>
-          <Text style={[S.small, { fontWeight: '600', marginBottom: 4 }]}>Señal (verificación)</Text>
+          <Text style={[S.small, { fontWeight: '600', marginBottom: 4 }]}>Senal (verificacion)</Text>
           <Text style={S.small} selectable>Canal: {signal?.topic ?? 'aesthetic-studio-diag-9d6e2c7b4a1f'}</Text>
-          <Text style={S.small} selectable>Destino: {signal?.url ?? 'https://ntfy.sh/aesthetic-studio-diag-9d6e2c7b4a1f'}</Text>
-          <Text style={S.small}>Último intento: {signal?.at ? new Date(signal.at).toLocaleString() : 'sin envíos todavia'}</Text>
-          <Text style={S.small}>Estado: {signal ? (signal.ok === null ? 'enviando...' : signal.ok ? 'enviado OK' : 'falló (sin red)') : 'sin envíos todavia'}</Text>
-          {signal ? <Text style={S.small} numberOfLines={2}>Mensaje: [{signal.kind}] {signal.message}</Text> : null}
-          {signal?.payload ? <Text style={[S.small, { marginTop: 4 }]} selectable numberOfLines={4}>Payload: {signal.payload}</Text> : null}
+          <Text style={S.small}>Ultimo intento: {signal?.at ? new Date(signal.at).toLocaleString() : 'sin envios todavia'}</Text>
+          <Text style={S.small}>Estado: {signal ? (signal.ok === null ? 'enviando...' : signal.ok ? 'enviado OK' : 'fallo (sin red)') : 'sin envios todavia'}</Text>
         </View>
       </View>
-      {creator ? (
       <View style={S.card}>
         <Text style={S.title}>Modo creador</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>Micrófono de reportes habilitado solo en este teléfono (S22 del creador).</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Herramientas internas visibles solo en build dev.</Text>
         <Text style={[S.small, { marginTop: 4 }]}>ID del dispositivo: {getDeviceId() || 'no disponible'}</Text>
       </View>
-      ) : null}
+      </>) : null}
       <View style={S.card}>
         <Text style={S.title}>Legal y privacidad</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>Al usar la app aceptás los términos y la política de privacidad. Los reportes de diagnóstico son anónimos y podés desactivarlos arriba.</Text>
-        <Btn kind="ghost" title="Términos del servicio" onPress={() => openLegal('terminos.html')} />
-        <Btn kind="ghost" title="Política de privacidad" onPress={() => openLegal('privacidad.html')} style={{ marginTop: 8 }} />
+        <Text style={[S.sub, { marginVertical: 8 }]}>Al usar la app aceptás los términos y la política de privacidad.{DEV_TOOLS_ENABLED ? ' Los reportes de diagnóstico son anónimos y podés desactivarlos arriba.' : ''}</Text>
+        <Btn kind="ghost" title="TÃ©rminos del servicio" onPress={() => openLegal('terminos.html')} />
+        <Btn kind="ghost" title="PolÃ­tica de privacidad" onPress={() => openLegal('privacidad.html')} style={{ marginTop: 8 }} />
       </View>
       <View style={S.card}>
         <Text style={S.title}>Datos</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>Respaldá clientas, trabajos, insumos y servicios. El backup se copia al portapapeles para guardarlo donde quieras; las fotos no se incluyen.</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>RespaldÃ¡ clientas, trabajos, insumos y servicios. El backup se copia al portapapeles para guardarlo donde quieras; las fotos no se incluyen.</Text>
         <Btn kind="ghost" title="Exportar datos (copiar backup)" onPress={exportBackup} />
         <Btn kind="ghost" title="Restaurar desde el portapapeles" onPress={importBackup} style={{ marginTop: 8 }} />
-        <Text style={[S.sub, { marginTop: 16, marginBottom: 8 }]}>Borrá los datos de ejemplo para empezar de cero.</Text>
+        <Text style={[S.sub, { marginTop: 16, marginBottom: 8 }]}>BorrÃ¡ los datos de ejemplo para empezar de cero.</Text>
         <Btn kind="danger" title="Borrar datos de prueba" onPress={wipe} />
       </View>
     </Sheet>
   );
 }
+
+
+

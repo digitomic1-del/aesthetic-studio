@@ -9,6 +9,7 @@ export type AppAccess = {
   role?: "developer" | "user";
   mode?: "developer" | "user";
   access?: string;
+  access_status?: string;
   reason?: string;
   message?: string;
   subscription_end?: string | null;

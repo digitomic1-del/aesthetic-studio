@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, Bot, CreditCard, GitBranch, LayoutDashboard, LogOut, Monitor, Package, Smartphone, Layers, Shield } from "lucide-react";
+import { Activity, Bot, CreditCard, GitBranch, LayoutDashboard, LogOut, Monitor, Package, Smartphone, Layers, Shield, Sparkles } from "lucide-react";
 import { getVisibleApps } from "@/lib/app-data";
 import { signOut } from "@/lib/actions";
 import { getAccessState, getPreviewMode, formatARS, fmtDateShort } from "@/lib/auth-profile";
@@ -34,6 +34,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         {effectiveDev && <Nav href="/dashboard/pc" icon={<Monitor size={16} />} label="Control PC / Voz" />}
         {effectiveDev && <Nav href="/dashboard/assistant" icon={<Bot size={16} />} label="Asistente IA" />}
         {effectiveDev && <Nav href="/dashboard/memberships" icon={<CreditCard size={16} />} label="Membresías y Pagos" />}
+        {effectiveDev && <Nav href="/dashboard/services" icon={<Sparkles size={16} />} label="Servicios" />}
         {effectiveDev && <Nav href="/dashboard/integrations" icon={<GitBranch size={16} />} label="Integraciones" />}
         {effectiveDev && <Nav href="/dashboard/security" icon={<Shield size={16} />} label="Seguridad" />}
         {!isDev && <Nav href="/dashboard/billing" icon={<CreditCard size={16} />} label="Mi membresía" />}

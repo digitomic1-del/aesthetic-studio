@@ -4,7 +4,7 @@ import { File, Directory, Paths } from 'expo-file-system';
 export interface Client { id: number; name: string; phone: string; notes: string }
 export interface Supply { id: number; name: string; cost: number; uses_total: number; stock: number }
 export interface RecipeItem { supply_id: number; name: string; uses: number; unit: number }
-export interface ServiceFull { id: number; name: string; price: number; cost: number; recipe: RecipeItem[] }
+export interface ServiceFull { id: number; name: string; price: number; active: number; cost: number; recipe: RecipeItem[] }
 export interface JobItem {
   id: number; client_id: number | null; client_name: string | null; date: string;
   photo: string | null; details: string; price: number; cost: number; voided: number; services: string;
@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS clients(id INTEGER PRIMARY KEY AUTOINCREMENT, name TE
   // 4: vínculo con solicitud online para detectar reprogramaciones.
   `
   ALTER TABLE jobs ADD COLUMN request_id TEXT;
+  `,
+  `
+  ALTER TABLE services ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
   `,
 ];
 
@@ -183,7 +186,7 @@ export async function restockSupply(id: number) {
 /* ---------- Servicios ---------- */
 export async function listServices(): Promise<ServiceFull[]> {
   const db = await getDb();
-  const ss = await db.getAllAsync<{ id: number; name: string; price: number }>('SELECT * FROM services ORDER BY name COLLATE NOCASE');
+  const ss = await db.getAllAsync<{ id: number; name: string; price: number; active: number }>('SELECT * FROM services WHERE active = 1 ORDER BY name COLLATE NOCASE');
   const rs = await db.getAllAsync<{ service_id: number; supply_id: number; uses: number; name: string; unit: number }>(
     'SELECT r.service_id, r.supply_id, r.uses, s.name, s.cost * 1.0 / s.uses_total AS unit FROM recipe r JOIN supplies s ON s.id = r.supply_id'
   );

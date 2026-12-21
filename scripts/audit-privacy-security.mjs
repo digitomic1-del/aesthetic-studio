@@ -13,9 +13,10 @@ if(!manifest.controller?.email || !String(manifest.controller.email).includes('@
 const webManifest=JSON.stringify(manifest,null,2)+'\n';
 if(!writeIfChanged('web/PRIVACY_MANIFEST.json', webManifest)) failures.push('web/PRIVACY_MANIFEST.json out of sync');
 for(const name of ['web/privacidad.html','web/terminos.html']){ if(!exists(name)){ failures.push(`${name} missing`); continue;} const txt=read(name); for(const req of ['legal-version','legal-date','legal.js','digitomic1@gmail.com']) if(!txt.includes(req)) failures.push(`${name} missing ${req}`); }
-const appJson=JSON.parse(read('app.json'));
-const perms=new Set((appJson.expo?.android?.permissions||[]).map(String));
-for(const p of ['android.permission.CAMERA','android.permission.RECORD_AUDIO','android.permission.ACCESS_FINE_LOCATION']) if(!perms.has(p)) failures.push(`app.json missing permission ${p}`);
+const appBase=JSON.parse(read('app.base.json'));
+const perms=new Set((appBase.expo?.android?.permissions||[]).map(String));
+for(const p of ['android.permission.CAMERA','android.permission.ACCESS_FINE_LOCATION']) if(!perms.has(p)) failures.push(`app.base.json missing permission ${p}`);
+if(perms.has('android.permission.RECORD_AUDIO')) warnings.push('app.base.json includes RECORD_AUDIO; production config must remove it');
 const forbidden=[{file:'panel/src/lib/app-data.ts', pattern:'SERVICE_ROLE'}];
 for(const rule of forbidden){ if(exists(rule.file)){ const txt=read(rule.file); if(txt.includes(rule.pattern)) failures.push(`${rule.file} contains forbidden pattern ${rule.pattern}`);} }
 const report={mode,ok:failures.length===0,failures,warnings,checkedAt:new Date().toISOString(),version:manifest.version};

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMembershipConfig } from "@/lib/auth-profile";
@@ -7,14 +7,13 @@ export const runtime = "nodejs";
 
 function verifySignature(req: NextRequest, resourceId: string) {
   const secret = process.env.MP_WEBHOOK_SECRET;
-  if (!secret) return true; // allow if not configured (dev), but recommended to set
+  if (!secret) return true;
   const sig = req.headers.get("x-signature") || "";
   const reqId = req.headers.get("x-request-id") || "";
   const parts = Object.fromEntries(sig.split(",").map(p => p.trim().split("=")).filter(a => a.length === 2));
   const ts = parts.ts;
   const hash = parts.v1;
   if (!ts || !hash) return false;
-  // Mercado Pago manifest format for data.id notifications
   const manifest = `id:${resourceId};request-id:${reqId};ts:${ts};`;
   const expected = crypto.createHmac("sha256", secret).update(manifest).digest("hex");
   try { return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(hash)); } catch { return false; }
@@ -22,6 +21,7 @@ function verifySignature(req: NextRequest, resourceId: string) {
 
 async function mpGet(path: string) {
   const token = process.env.MP_ACCESS_TOKEN;
+  if (!token) throw new Error("MP no configurado");
   const r = await fetch(`https://api.mercadopago.com${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`MP ${r.status}`);
@@ -35,6 +35,33 @@ function mapStatus(s: string): "approved" | "pending" | "rejected" | "cancelled"
   return "pending";
 }
 
+async function upsertAppMembership(opts: { userId: string; email: string; paymentType: "one_time" | "recurring"; amount: number; currency: string; status: "approved" | "pending" | "rejected" | "cancelled"; mpId: string; }) {
+  const admin = createAdminClient();
+  const cfg = await getMembershipConfig();
+  const now = new Date();
+  const patch: any = {
+    user_id: opts.userId,
+    email: opts.email,
+    updated_at: now.toISOString(),
+    currency: opts.currency,
+    amount_paid: opts.amount,
+    source: "mp_webhook",
+  };
+  if (opts.paymentType === "one_time") patch.mp_payment_id = String(opts.mpId);
+  else patch.mp_preapproval_id = String(opts.mpId);
+  if (opts.status === "approved") {
+    patch.status = "active";
+    patch.paid_at = now.toISOString();
+    patch.expires_at = new Date(now.getTime() + cfg.billing_cycle_days * 86400000).toISOString();
+    patch.plan_type = "monthly";
+  } else if (opts.status === "pending") {
+    patch.status = "pending_payment";
+  } else {
+    patch.status = "expired";
+  }
+  await admin.from("app_memberships").upsert(patch, { onConflict: "user_id" });
+}
+
 async function applyPayment(opts: {
   userId: string; email: string; paymentType: "one_time" | "recurring"; amount: number; currency: string;
   status: "approved" | "pending" | "rejected" | "cancelled"; mpId: string; raw: any;
@@ -43,7 +70,6 @@ async function applyPayment(opts: {
   const cfg = await getMembershipConfig();
   const validUntil = opts.status === "approved" ? new Date(Date.now() + cfg.billing_cycle_days * 86400000).toISOString() : null;
 
-  // idempotent log by mp_transaction_id
   await admin.from("panel_payment_logs").upsert({
     user_id: opts.userId,
     user_email: opts.email,
@@ -58,7 +84,6 @@ async function applyPayment(opts: {
   }, { onConflict: "mp_transaction_id" });
 
   if (opts.status === "approved") {
-    // extend from current end if still active
     const { data: prof } = await admin.from("panel_profiles").select("subscription_end,access_status").eq("id", opts.userId).maybeSingle();
     const base = prof?.subscription_end && new Date(prof.subscription_end).getTime() > Date.now() ? new Date(prof.subscription_end) : new Date();
     const end = new Date(base.getTime() + cfg.billing_cycle_days * 86400000).toISOString();
@@ -73,11 +98,12 @@ async function applyPayment(opts: {
     else patch.mp_preapproval_id = String(opts.mpId);
     await admin.from("panel_profiles").update(patch).eq("id", opts.userId);
   } else if (opts.status === "rejected" || opts.status === "cancelled") {
-    // do not revoke active paid time immediately for one-time; for recurring mark according to status if expired logic applies
     if (opts.paymentType === "recurring") {
       await admin.from("panel_profiles").update({ updated_at: new Date().toISOString(), mp_preapproval_id: String(opts.mpId) }).eq("id", opts.userId);
     }
   }
+
+  await upsertAppMembership(opts).catch(() => {});
 }
 
 export async function POST(req: NextRequest) {
@@ -120,7 +146,6 @@ export async function POST(req: NextRequest) {
       const admin = createAdminClient();
       const { data: prof } = await admin.from("panel_profiles").select("email").eq("id", userId).maybeSingle();
       const amount = Number(pre?.auto_recurring?.transaction_amount || 0);
-      // For preapproval, treat authorized/approved as active subscription.
       await applyPayment({
         userId,
         email: prof?.email || pre?.payer_email || "",

@@ -6,10 +6,13 @@ import { money, num, fmtDate, periodRange, allocateQuota, Period } from '../util
 import { ServiceFull, Supply, Settings as Cfg, listServices, listSupplies, saveService, deleteService, balanceJobs, getSettings, saveSettings } from '../db';
 import { S, DataCtx, Header, Btn, Field, Chip, Sheet, pickDate } from '../ui';
 import SettingsSheet from './Settings';
+import { AuthCtx } from '../auth';
+import { supabase } from '../cloud';
 
 /* ---------- Catálogo ---------- */
 function ServiceForm({ service, visible, onClose }: { service: ServiceFull | null; visible: boolean; onClose: () => void }) {
   const { bump } = useContext(DataCtx);
+  const { profile } = useContext(AuthCtx);
   const [name, setName] = useState(service ? service.name : '');
   const [price, setPrice] = useState(service ? String(service.price) : '');
   const [supplies, setSupplies] = useState<Supply[]>([]);
@@ -26,17 +29,36 @@ function ServiceForm({ service, visible, onClose }: { service: ServiceFull | nul
   const step = (id: number, d: number) => setUses((c) => ({ ...c, [id]: Math.max(0, (c[id] || 0) + d) }));
   const cost = supplies.reduce((a, s) => a + (uses[s.id] || 0) * (s.uses_total > 0 ? s.cost / s.uses_total : 0), 0);
 
+  const syncPublicService = async (localId: number, nextName: string, nextPrice: number) => {
+    if (!profile) return;
+    const { error } = await supabase.from('public_services').upsert({ owner: profile.id, local_id: localId, name: nextName.trim().slice(0, 80), price: nextPrice }, { onConflict: 'owner,local_id' });
+    if (error) throw error;
+  };
+  const deletePublicService = async (localId: number) => {
+    if (!profile) return;
+    const { error } = await supabase.from('public_services').delete().eq('owner', profile.id).eq('local_id', localId);
+    if (error) throw error;
+  };
   const save = async () => {
     if (!name.trim()) return Alert.alert('Falta el nombre');
     const recipe = supplies.map((s) => ({ supply_id: s.id, uses: uses[s.id] || 0 })).filter((r) => r.uses > 0);
-    await saveService({ id: service ? service.id : undefined, name: name.trim(), price: num(price) }, recipe);
+    const nextName = name.trim();
+    const nextPrice = num(price);
+    await saveService({ id: service ? service.id : undefined, name: nextName, price: nextPrice }, recipe);
+    try {
+      const saved = (await listServices()).find((x) => x.name === nextName && Number(x.price) === Number(nextPrice) && (!service?.id || x.id === service.id)) || (service?.id ? { id: service.id } : null);
+      const localId = (saved as any)?.id ?? service?.id;
+      if (localId) await syncPublicService(Number(localId), nextName, nextPrice);
+    } catch (e: any) {
+      Alert.alert('Guardado local OK', 'El servicio se guardo en la app, pero no se pudo actualizar la web publica. Revisa conexion e intenta sincronizar.');
+    }
     bump();
     onClose();
   };
   const remove = () =>
-    Alert.alert('Eliminar servicio', 'Los trabajos ya hechos se conservan.', [
+    Alert.alert('Eliminar servicio', 'Los trabajos ya hechos se conservan. Tambien se quitara de la web de turnos.', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Eliminar', style: 'destructive', onPress: async () => { if (service) await deleteService(service.id); bump(); onClose(); } },
+      { text: 'Eliminar', style: 'destructive', onPress: async () => { if (!service) return; await deleteService(service.id); try { await deletePublicService(service.id); } catch {} bump(); onClose(); } },
     ]);
 
   return (

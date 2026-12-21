@@ -1,50 +1,41 @@
-# TODO
+﻿# TODO
 
-## RLS apps / despliegues
-- [x] Corregir RLS recursiva de apps (politicas directas + helper SECURITY DEFINER)
-- [x] Incluir SQL y Edge Functions en sync-platforms
-- [x] Verificar tsc/lint/build y git status/diff
-- [x] Commit y push a rama remota real
-- [x] Disparar workflows de Supabase y Cloudflare
-- [x] Verificar workflows y estado final
+## Membresía y acceso
+- [x] Crear SQL idempotente para `app_memberships`/RLS/realtime y ajustar acceso.
+- [x] Implementar gate 4 pasos (registro/login/paywall MP/verificación realtime) bloqueando módulos operativos.
+- [x] Integrar verificación MP/webhook y estado de membresía en app/panel.
 
-## Reprogramacion y WhatsApp
-- [x] Localizar flujo web/edge/SQL/app de reprogramacion y causa del aviso repetido
-- [x] Persistir request_id en createJob/updateJob y actualizar turno local sin falso conflicto
-- [x] Marcar reprogramacion como procesada en Supabase y evitar avisos repetidos
-- [x] Abrir WhatsApp con confirmacion de nuevo dia/fecha/horario (app y web)
-- [x] Verificar tsc/lint, node --check web y scan de caracteres corruptos
-- [x] Publicar OTA Android preview/production (runtime 1.3.0)
-- [x] Aplicar supabase/fix-reschedule-notification.sql y desplegar public-booking (workflow Supabase 50429183030)
-- [x] Desplegar web (workflow Cloudflare 50429916275)
+## APK final usuario
+- [x] Quitar herramientas dev/voz/diagnóstico y permiso `RECORD_AUDIO` en build production.
+- [x] Auditar hardening final: sin bypass dev en prod, sin módulo de voz compilado, Expo config prod limpio.
+- [x] Compilar APK producción y descargarlo en Escritorio.
 
-## Cumplimiento legal/privacidad/seguridad
-- [x] Inspeccionar esquema, SQL, app.json, web legal y flujos existentes
-- [x] Crear PRIVACY_MANIFEST.json (fuente de verdad) y copia web sincronizada
-- [x] Actualizar web/privacidad.html y web/terminos.html (Ley 25.326, datos reales, version/fecha dinamica)
-- [x] Crear scripts/audit-privacy-security.js + scripts npm compliance:sync/check
-- [x] Crear .github/workflows/compliance-check.yml
-- [x] Crear supabase/legal_security_hardening.sql (revocar tokens MP a clientes + RLS/funcion borrado)
-- [x] Crear supabase/functions/delete-account/index.ts
-- [x] Crear LEGAL_SECURITY_AUDIT.md + LEGAL_SECURITY_AUDIT.json
-- [x] Ejecutar auditoria y corregir violaciones
+## AppCommand Center
+- [x] Corregir/confirmar RLS apps y agregar admin de membresías (precio, pagos, free_override, disabled).
 
-## Release / panel / performance
-- [x] Corregir typecheck/lint/build panel (release-sync, releases realtime, pc-live, BOM/mojibake)
-- [x] Endurecer panel/src/lib/app-data.ts (sin service-role fallback)
-- [x] Crear PERFORMANCE_OPTIMIZATION.md
-- [x] Crear workflow .github/workflows/auto-release.yml
+## Servicios
+- [x] Finalizar CRUD global de servicios en panel (crear/editar/eliminar) y enlace en navegación.
+- [x] Implementar Realtime cloud→local en app con actualización SQLite y refresh global.
 
-## Verificacion
-- [x] Root: npx tsc --noEmit
-- [x] Root: npm run lint
-- [x] Panel: npm run typecheck
-- [x] Panel: npm run build
-- [x] Compliance: node scripts/audit-privacy-security.js --check
+## Cierre
+- [x] Consolidar SQL final idempotente y actualizar `platform.config.json`.
+- [x] Ejecutar `npx tsc --noEmit`, `npx expo lint`, `npm run compliance:check`.
+- [x] Ejecutar panel `npm run typecheck`, `npm run lint`, `npm run build`.
+- [x] Verificar `APP_ENV=production npx expo config --type public` sin `RECORD_AUDIO`/speech.
+- [x] Ejecutar `powershell -ExecutionPolicy Bypass -File scripts/sync-tuc.ps1`.
+- [x] Ejecutar `eas build -p android --profile production --non-interactive --wait` y descargar APK.
 
-## Pendiente externo (no inventar/no ejecutar sin credenciales nuevas)
-- [x] Completar controller.address real en PRIVACY_MANIFEST.json y regenerar compliance
-- [x] Aplicar SQL en Supabase: panel/supabase/app_releases_sync.sql y supabase/legal_security_hardening.sql
-- [x] Deploy edge function delete-account y configurar secretos requeridos
-- [x] Configurar RELEASE_SYNC_SECRET / EXPO_TOKEN / secretos CI segun entorno
-- [x] Commit/push/PR solo si el usuario lo pide
+## Build final
+- Comando: `eas build -p android --profile production --non-interactive --wait`
+- Build ID: `cfd0517e-a58c-4d7c-8f2d-041e654e3c4f`
+- APK: `C:\Users\W10 GPT\Desktop\Aesthetic Studio v1.3.0 (produccion).apk`
+- SHA256: `77EC0E1D6C5149D7788493308967C223C38F390D96C03A337D6A1269B4BCB746`
+
+## Despliegue remoto
+- [x] Aplicar `supabase/consolidated_prod.sql` en producción con `npx supabase db query --remote=kptynmsmelbvonxavmau --file ... --yes`.
+- [x] Verificar RLS y Realtime activos en `app_memberships` y `public_services`.
+- [x] Verificar secret `MP_ACCESS_TOKEN` por hash y `SUPABASE_SERVICE_ROLE_KEY` presente; clave local coincide con service_role legacy real.
+- [x] Desplegar Edge Functions `delete-account` y `public-booking`.
+- [x] Webhook MP desplegado como ruta `panel/src/app/api/mp/webhook/route.ts` en Vercel.
+- [x] Commit y push del monorepo.
+- [ ] Prueba E2E en dispositivo (sin dispositivo adb conectado al cierre).

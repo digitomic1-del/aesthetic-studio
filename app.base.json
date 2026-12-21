@@ -15,7 +15,6 @@
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
@@ -31,6 +30,7 @@
         "expo-image-picker",
         {
           "cameraPermission": "Permitir usar la camara para fotografiar los trabajos.",
+          "microphonePermission": false,
           "photosPermission": "Permitir elegir fotos de la galeria para los trabajos."
         }
       ],
