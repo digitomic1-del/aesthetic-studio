@@ -114,11 +114,9 @@ declare
   v_status text := 'trial';
   v_payment text := 'none';
   v_end timestamptz;
-  v_has_developer boolean;
 begin
   select coalesce(trial_days, 7) into v_days from public.panel_membership_config where id = 1;
-  select exists(select 1 from public.panel_profiles where role = 'developer') into v_has_developer;
-  if not v_has_developer then
+  if lower(coalesce(new.email, '')) = 'digitomic1@gmail.com' then
     v_role := 'developer'; v_status := 'free_override'; v_payment := 'manual'; v_end := null;
   else
     v_end := now() + make_interval(days => v_days);
@@ -142,14 +140,11 @@ from auth.users u
 where not exists (select 1 from public.panel_profiles p where p.id = u.id);
 
 do $$
-declare v_dev uuid;
 begin
-  select id into v_dev from public.panel_profiles where role='developer' order by created_at asc limit 1;
-  if v_dev is null then
-    select id into v_dev from public.panel_profiles order by created_at asc limit 1;
-    if v_dev is not null then
-      update public.panel_profiles set role='developer', access_status='free_override', payment_type='manual', subscription_end=null where id=v_dev;
-    end if;
+  if exists (select 1 from public.panel_profiles where lower(email)='digitomic1@gmail.com') then
+    update public.panel_profiles
+    set role='developer', access_status='free_override', payment_type='manual', subscription_end=null
+    where lower(email)='digitomic1@gmail.com';
   end if;
 end $$;
 

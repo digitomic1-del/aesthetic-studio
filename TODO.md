@@ -38,4 +38,6 @@
 - [x] Desplegar Edge Functions `delete-account` y `public-booking`.
 - [x] Webhook MP desplegado como ruta `panel/src/app/api/mp/webhook/route.ts` en Vercel.
 - [x] Commit y push del monorepo.
-- [ ] Prueba E2E en dispositivo (sin dispositivo adb conectado al cierre).
+- [x] Corregir trigger `handle_new_panel_user` para no otorgar `developer/free_override` a usuarios nuevos.
+- [x] Verificar gate por API: usuario nuevo `pending_payment` bloqueado y `free_override` desbloquea por Realtime/RLS.
+- [ ] Prueba E2E física en dispositivo (sin dispositivo/emulador adb disponible).

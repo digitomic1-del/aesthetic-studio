@@ -127,6 +127,38 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (select 1 from public.panel_profiles p where p.id = auth.uid() and p.role = 'developer');
 $body$;
 
+create or replace function public.handle_new_panel_user()
+returns trigger language plpgsql security definer set search_path = public as $body$
+declare
+  v_days integer := 7;
+  v_role text := 'user';
+  v_status text := 'trial';
+  v_payment text := 'none';
+  v_end timestamptz;
+begin
+  select coalesce(trial_days, 7) into v_days from public.panel_membership_config where id = 1;
+  if lower(coalesce(new.email, '')) = 'digitomic1@gmail.com' then
+    v_role := 'developer'; v_status := 'free_override'; v_payment := 'manual';
+  else
+    v_end := now() + make_interval(days => v_days);
+  end if;
+  insert into public.panel_profiles (id, email, role, access_status, payment_type, subscription_start, subscription_end)
+  values (new.id, coalesce(new.email,''), v_role, v_status, v_payment, now(), v_end)
+  on conflict (id) do update set email = excluded.email;
+  return new;
+end;
+$body$;
+
+drop trigger if exists on_auth_user_created_panel on auth.users;
+create trigger on_auth_user_created_panel
+after insert on auth.users
+for each row execute procedure public.handle_new_panel_user();
+
+update public.panel_profiles
+set role = 'developer', access_status = 'free_override', payment_type = 'manual', subscription_end = null
+where lower(email) = 'digitomic1@gmail.com';
+
+
 drop policy if exists app_memberships_admin_all on public.app_memberships;
 create policy app_memberships_admin_all on public.app_memberships
 for all to authenticated
