@@ -91,6 +91,11 @@ function withQueue<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+export async function purgeTelemetryQueue(): Promise<void> {
+  if (timer) { clearTimeout(timer); timer = null; }
+  await withQueue(async () => { await writeQueue([]); });
+}
+
 export async function loadTelemetryPref(): Promise<boolean> {
   try {
     const v = await AsyncStorage.getItem(ENABLED_KEY);

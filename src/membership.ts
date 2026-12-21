@@ -57,7 +57,7 @@ export async function createMembershipCheckout(type: "one_time" | "recurring") {
   if (!base) throw new Error("Falta configurar PANEL_URL");
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token || "";
-  if (!token) throw new Error("Sesion vencida. Inicia sesion de nuevo.");
+  if (!token) throw new Error("Sesión vencida. Iniciá sesión de nuevo.");
   const res = await fetch(`${base}/api/app/checkout`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },

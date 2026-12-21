@@ -16,8 +16,9 @@ function localId(value: unknown) {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-async function applyRemote(row: RemoteService | null, removed = false) {
+async function applyRemote(row: RemoteService | null, removed = false, expectedOwner?: string) {
   if (!row) return;
+  if (expectedOwner && row.owner && row.owner !== expectedOwner) return;
   const id = localId(row.local_id);
   if (!id) return;
   const name = String(row.name ?? '').trim().slice(0, 80);
@@ -39,7 +40,7 @@ export async function syncPublicServicesFromCloud(ownerId: string) {
     .eq('owner', ownerId)
     .limit(500);
   if (error || !data) return;
-  for (const row of data as RemoteService[]) await applyRemote(row);
+  for (const row of data as RemoteService[]) await applyRemote(row, false, ownerId);
 }
 
 export function startPublicServicesSync(ownerId: string | undefined, onChange: () => void) {
@@ -56,9 +57,9 @@ export function startPublicServicesSync(ownerId: string | undefined, onChange: (
       { event: '*', schema: 'public', table: 'public_services', filter: `owner=eq.${ownerId}` },
       (payload: any) => {
         if (payload.eventType === 'DELETE') {
-          void applyRemote(payload.old as RemoteService, true).then(changed).catch(() => {});
+          void applyRemote(payload.old as RemoteService, true, ownerId).then(changed).catch(() => {});
         } else {
-          void applyRemote((payload.new || payload.old) as RemoteService).then(changed).catch(() => {});
+          void applyRemote((payload.new || payload.old) as RemoteService, false, ownerId).then(changed).catch(() => {});
         }
       }
     )

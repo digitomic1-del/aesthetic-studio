@@ -20,7 +20,7 @@ export function FeedbackButton() {
     if (msg.length < 3) return Alert.alert('Falta el mensaje', 'Escribi tu error, cambio o idea.');
     const canTelemetry = telemetryEnabled();
     const canPc = pcCommandsEnabled();
-    if (!canTelemetry && !canPc) return Alert.alert('No disponible', 'Configura diagnostico o la conexion de AppCommand.');
+    if (!canTelemetry && !canPc) return Alert.alert('No disponible', 'Configurá diagnóstico o la conexión de AppCommand.');
     setBusy(true);
     let sentPc = false;
     let sentPanel = false;
@@ -37,7 +37,7 @@ export function FeedbackButton() {
       } catch {}
     }
     setBusy(false);
-    if (!sentPc && !sentPanel) return Alert.alert('No se pudo enviar', 'Revisa la conexion e intenta de nuevo.');
+    if (!sentPc && !sentPanel) return Alert.alert('No se pudo enviar', 'Revisá la conexión e intentá de nuevo.');
     setText('');
     setOpen(false);
     const where = [sentPc ? 'PC' : '', sentPanel ? 'panel' : ''].filter(Boolean).join(' y ');

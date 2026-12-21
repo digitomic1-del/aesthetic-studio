@@ -295,9 +295,11 @@ function SlotsPanel() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
-    supabase.from('slots').select('id, starts_at, status').gte('starts_at', new Date().toISOString()).order('starts_at').limit(120)
+    const owner = profile?.id;
+    if (!owner) return;
+    supabase.from('slots').select('id, starts_at, status').eq('owner', owner).gte('starts_at', new Date().toISOString()).order('starts_at').limit(120)
       .then(({ data }) => setRows((data as SlotRow[] | null) ?? []));
-  }, []);
+  }, [profile?.id]);
   useEffect(() => { load(); }, [load]);
 
   const publish = async () => {
@@ -326,7 +328,8 @@ function SlotsPanel() {
     load();
   };
   const toggle = async (r: SlotRow) => {
-    await supabase.from('slots').update({ status: r.status === 'open' ? 'closed' : 'open' }).eq('id', r.id);
+    if (!profile) return;
+    await supabase.from('slots').update({ status: r.status === 'open' ? 'closed' : 'open' }).eq('id', r.id).eq('owner', profile.id);
     load();
   };
 
@@ -381,9 +384,11 @@ function CatalogPanel() {
   const [jobBusy, setJobBusy] = useState(false);
 
   const load = useCallback(() => {
-    supabase.from('catalog_items').select('id, service_name, title, price, media_path, media_type, published, source_job_id').order('created_at', { ascending: false })
+    const owner = profile?.id;
+    if (!owner) return;
+    supabase.from('catalog_items').select('id, service_name, title, price, media_path, media_type, published, source_job_id').eq('owner', owner).order('created_at', { ascending: false })
       .then(({ data }) => setRows((data as CatRow[] | null) ?? []));
-  }, []);
+  }, [profile?.id]);
   const loadPending = useCallback(() => { listJobsForCatalog().then(setPending); }, []);
   useEffect(() => { load(); loadPending(); listServices().then(setLocal); }, [load, loadPending]);
   const pub = (path: string) => supabase.storage.from('catalog').getPublicUrl(path).data.publicUrl;
@@ -485,11 +490,21 @@ function CatalogPanel() {
       { text: 'Ocultar', style: 'destructive', onPress: async () => { await skipJobCatalog(j.id); loadPending(); } },
     ]);
 
-  const setPublished = async (r: CatRow, v: boolean) => { await supabase.from('catalog_items').update({ published: v }).eq('id', r.id); load(); };
+  const setPublished = async (r: CatRow, v: boolean) => {
+    if (!profile) return;
+    await supabase.from('catalog_items').update({ published: v }).eq('id', r.id).eq('owner', profile.id);
+    load();
+  };
   const remove = (r: CatRow) =>
     Alert.alert('Eliminar del catálogo', 'Se borra la foto o video de la nube.', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Eliminar', style: 'destructive', onPress: async () => { await supabase.storage.from('catalog').remove([r.media_path]); await supabase.from('catalog_items').delete().eq('id', r.id); if (r.source_job_id) { await clearJobCatalogByItem(r.id); loadPending(); } load(); } },
+      { text: 'Eliminar', style: 'destructive', onPress: async () => {
+        if (!profile) return;
+        await supabase.storage.from('catalog').remove([r.media_path]);
+        await supabase.from('catalog_items').delete().eq('id', r.id).eq('owner', profile.id);
+        if (r.source_job_id) { await clearJobCatalogByItem(r.id); loadPending(); }
+        load();
+      } },
     ]);
 
   return (
@@ -513,7 +528,7 @@ function CatalogPanel() {
           ))}
         </View>
       ) : null}
-      <Text style={[S.small, { marginBottom: 10 }]}>Solo lo que agregues acá se muestra a tus clientas. Las fotos de la Agenda se suben úúnicamente cuando las publicás desde esta pantalla.</Text>
+      <Text style={[S.small, { marginBottom: 10 }]}>Solo lo que agregues acá se muestra a tus clientas. Las fotos de la Agenda se suben únicamente cuando las publicás desde esta pantalla.</Text>
       {rows.map((r) => (
         <View key={r.id} style={[S.card, S.row, { gap: 12 }]}>
           {r.media_type === 'image' ? <Image source={{ uri: pub(r.media_path) }} style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: C.border }} /> : <View style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: C.border, alignItems: 'center', justifyContent: 'center' }}><Text style={S.small}>Video</Text></View>}
@@ -578,7 +593,7 @@ function ServicesPanel() {
     const local = (await listServices()).filter((s) => s.name.trim().length >= 2);
     if (local.length) {
       const { error } = await supabase.from('public_services').upsert(local.map((s) => ({ owner: profile.id, local_id: s.id, name: s.name.trim().slice(0, 80), price: s.price })), { onConflict: 'owner,local_id' });
-      if (error) { setBusy(false); return Alert.alert('No se pudo sincronizar', error.message || 'Revisa la conexion.'); }
+      if (error) { setBusy(false); return Alert.alert('No se pudo sincronizar', error.message || 'Revisá la conexión.'); }
     }
     const ids = local.map((s) => s.id);
     const del = supabase.from('public_services').delete().eq('owner', profile.id);
@@ -594,11 +609,11 @@ function ServicesPanel() {
     if (!profile || !editingId) return;
     const nextName = name.trim();
     const nextPrice = num(price);
-    if (nextName.length < 2) return Alert.alert('Falta nombre', 'Ingresa un nombre valido.');
+    if (nextName.length < 2) return Alert.alert('Falta nombre', 'Ingresá un nombre válido.');
     const local = (await listServices()).find(s => s.id === editingId);
     await saveService({ id: editingId, name: nextName, price: nextPrice }, local?.recipe?.map(r => ({ supply_id: r.supply_id, uses: r.uses })) || []);
     const { error } = await supabase.from('public_services').upsert({ owner: profile.id, local_id: editingId, name: nextName.slice(0, 80), price: nextPrice }, { onConflict: 'owner,local_id' });
-    if (error) return Alert.alert('No se pudo guardar', error.message || 'Intenta de nuevo.');
+    if (error) return Alert.alert('No se pudo guardar', error.message || 'Intentá de nuevo.');
     setEditingId(null); setName(''); setPrice('');
     bump();
     load();
@@ -610,7 +625,7 @@ function ServicesPanel() {
       { text: 'Eliminar', style: 'destructive', onPress: async () => {
         await deleteService(r.local_id);
         const { error } = await supabase.from('public_services').delete().eq('owner', profile.id).eq('local_id', r.local_id);
-        if (error) return Alert.alert('No se pudo eliminar en la web', error.message || 'Intenta de nuevo.');
+        if (error) return Alert.alert('No se pudo eliminar en la web', error.message || 'Intentá de nuevo.');
         bump();
         load();
       } },

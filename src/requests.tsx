@@ -58,7 +58,7 @@ function rescheduleMessage(r: RescheduleRow, business: string) {
   ].join('\n');
 }
 
-async function markRescheduleNotified(r: RescheduleRow) {
+async function markRescheduleNotified(r: RescheduleRow, ownerId: string) {
   if (r.manage_token) {
     try {
       const res = await fetch(`${SUPABASE_URL}/functions/v1/public-booking`, {
@@ -69,8 +69,12 @@ async function markRescheduleNotified(r: RescheduleRow) {
       if (res.ok) return;
     } catch {}
   }
-  const { error } = await supabase.rpc('mark_reschedule_notified', { p_req: r.id });
-  if (error) await supabase.from('appointment_requests').update({ reschedule_notified_at: new Date().toISOString() }).eq('id', r.id);
+  const { error } = await supabase
+    .from('appointment_requests')
+    .update({ reschedule_notified_at: new Date().toISOString() })
+    .eq('id', r.id)
+    .eq('owner', ownerId);
+  if (error) return;
 }
 
 function confirmationMessage(r: Req, business: string) {
@@ -133,13 +137,15 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const business = profile ? profile.business_name : 'el estudio';
 
   const refresh = useCallback(async (): Promise<void> => {
-    if (!session) return;
-    const { data } = await supabase.from('appointment_requests').select('*').eq('status', 'pending').order('created_at');
+    if (!session || !profile?.id) return;
+    const owner = profile.id;
+    const { data } = await supabase.from('appointment_requests').select('*').eq('owner', owner).eq('status', 'pending').order('created_at');
     setPending((data as Req[] | null) ?? []);
 
     const { data: moved } = await supabase
       .from('appointment_requests')
       .select('*')
+      .eq('owner', owner)
       .eq('status', 'accepted')
       .not('last_rescheduled_at', 'is', null)
       .is('reschedule_notified_at', null)
@@ -173,7 +179,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
             ignoreConflict: true,
           });
         }
-        await markRescheduleNotified(r);
+        await markRescheduleNotified(r, owner);
       }
       if (await enableReminders()) await scheduleJobReminders(await listJobs());
       bump();
@@ -187,7 +193,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
         : [{ text: 'Listo' }];
       Alert.alert('Turno reprogramado', `Se actualizó el turno en la agenda:\n${names}`, buttons);
     } catch {}
-  }, [session, bump, business]);
+  }, [session, profile, bump, business]);
 
   useEffect(() => {
     const run = () => { void refresh(); };
@@ -199,11 +205,13 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   }, [session, refresh]);
 
   const accept = async (r: Req) => {
+    const owner = profile?.id;
+    if (!owner) return;
     const conflict = await findScheduleConflict(new Date(r.slot_starts_at));
     if (conflict) {
       return Alert.alert('Horario ocupado', 'Ya tenés un turno agendado en ese horario. Rechazá la solicitud o reprogramá la agenda antes de aceptar.');
     }
-    const { error } = await supabase.from('appointment_requests').update({ status: 'accepted' }).eq('id', r.id);
+    const { error } = await supabase.from('appointment_requests').update({ status: 'accepted' }).eq('id', r.id).eq('owner', owner);
     if (error) return Alert.alert('No se pudo aceptar', 'Probá de nuevo.');
     const { data: manageToken } = profile
       ? await supabase.rpc('create_manage_token', { p_req: r.id, p_owner: profile.id })
@@ -215,14 +223,17 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     setListOpen(false);
     setConfirm({ ...r, manage_token: typeof manageToken === 'string' ? manageToken : r.manage_token });
   };
-  const reject = (r: Req) =>
-    Alert.alert('No aceptar el turno', 'El horario vuelve a quedar disponible.', [
+  const reject = (r: Req) => {
+    const owner = profile?.id;
+    if (!owner) return;
+    return Alert.alert('No aceptar el turno', 'El horario vuelve a quedar disponible.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'No aceptar', style: 'destructive', onPress: async () => {
-        await supabase.from('appointment_requests').update({ status: 'rejected' }).eq('id', r.id);
+        await supabase.from('appointment_requests').update({ status: 'rejected' }).eq('id', r.id).eq('owner', owner);
         setPending((p) => p.filter((x) => x.id !== r.id));
       } },
     ]);
+  };
 
   const single = !listOpen && !confirm && shown.length === 1 && !dismissed.includes(shown[0].id) ? shown[0] : null;
   const msg = confirm ? confirmationMessage(confirm, business) : '';

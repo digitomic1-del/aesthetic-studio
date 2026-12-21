@@ -58,7 +58,7 @@ begin
     left join public.booking_settings s on s.owner = r.owner
     where r.manage_token = p_token and r.status in ('pending','accepted');
   if not found then
-    return query select false, 'Enlace invalido.', null::timestamptz; return;
+    return query select false, 'Enlace inválido.', null::timestamptz; return;
   end if;
   if v.slot_starts_at <= now() then
     return query select false, 'El turno ya paso.', null::timestamptz; return;

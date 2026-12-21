@@ -65,9 +65,9 @@ function htmlPage(title: string, message: string, ok: boolean, redirect: string 
 
 async function publicData(slug: string, ipHash: string) {
   if (!(await allowed(`get:${ipHash}`, 90, 60))) return { error: 'Demasiadas consultas. Proba en un minuto.', status: 429 };
-  if (!SLUG.test(slug)) return { error: 'Enlace invalido.', status: 404 };
+  if (!SLUG.test(slug)) return { error: 'Enlace inválido.', status: 404 };
   const { data: p } = await db.from('profiles').select('id, business_name, city, province').eq('slug', slug).maybeSingle();
-  if (!p) return { error: 'Enlace invalido.', status: 404 };
+  if (!p) return { error: 'Enlace inválido.', status: 404 };
   await db.rpc('expire_pending_deposits');
   await db.from('slots').update({ status: 'open', request_expires_at: null })
     .eq('owner', p.id).eq('status', 'requested').lt('request_expires_at', new Date().toISOString());
@@ -99,10 +99,10 @@ async function publicData(slug: string, ipHash: string) {
 
 async function manageData(token: string, ipHash: string) {
   if (!(await allowed(`manage:${ipHash}`, 120, 300))) return { error: 'Demasiadas consultas. Proba en unos minutos.', status: 429 };
-  if (!UUID.test(token)) return { error: 'Enlace invalido.', status: 404 };
+  if (!UUID.test(token)) return { error: 'Enlace inválido.', status: 404 };
   const { data } = await db.rpc('get_manage_booking', { p_token: token });
   const r = Array.isArray(data) ? data[0] : null;
-  if (!r) return { error: 'Enlace invalido o el turno ya no esta activo.', status: 404 };
+  if (!r) return { error: 'Enlace inválido o el turno ya no está activo.', status: 404 };
   const { data: slots } = await db.from('slots').select('id, starts_at')
     .eq('owner', r.owner).eq('status', 'open').gt('starts_at', new Date().toISOString()).order('starts_at').limit(200);
   return {
@@ -188,7 +188,7 @@ async function confirmMpPayment(reqId: string) {
 
 async function depositStatus(token: string, ipHash: string) {
   if (!(await allowed(`depst:${ipHash}`, 120, 300))) return { error: 'Demasiadas consultas.', status: 429 };
-  if (!UUID.test(token)) return { error: 'Enlace invalido.', status: 404 };
+  if (!UUID.test(token)) return { error: 'Enlace inválido.', status: 404 };
   const { data } = await db.rpc('get_deposit_status', { p_token: token });
   const row = Array.isArray(data) ? data[0] as Record<string, unknown> : null;
   if (!row) return { error: 'Pago no encontrado.', status: 404 };
@@ -242,21 +242,21 @@ Deno.serve(async (req) => {
       }
       if (action === 'mp-callback') {
         const mpError = clean(url.searchParams.get('error'), 120);
-        if (mpError) return htmlPage('Mercado Pago', 'No se pudo completar la conexi?n. Volv? a la app e intent? de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        if (mpError) return htmlPage('Mercado Pago', 'No se pudo completar la conexión. Volvé a la app e intentá de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
         const code = clean(url.searchParams.get('code'), 200);
         const state = clean(url.searchParams.get('state'), 120);
         const [owner, nonce] = state.split(':');
-        if (!code || !UUID.test(owner || '') || !UUID.test(nonce || '')) return htmlPage('Mercado Pago', 'No se pudo validar la conexi?n. Volv? a la app e intent? de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        if (!code || !UUID.test(owner || '') || !UUID.test(nonce || '')) return htmlPage('Mercado Pago', 'No se pudo validar la conexión. Volvé a la app e intentá de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
         const { data: st } = await db.from('booking_settings').select('mp_oauth_state, updated_at').eq('owner', owner).maybeSingle();
         const age = st && (st as Record<string, unknown>).updated_at ? Date.now() - new Date(String((st as Record<string, unknown>).updated_at)).getTime() : Number.MAX_SAFE_INTEGER;
-        if (!st || (st as Record<string, unknown>).mp_oauth_state !== nonce || age > 10 * 60 * 1000) return htmlPage('Mercado Pago', 'La conexi?n expir?. Volv? a la app e intent? de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
-        if (!MP_CLIENT_ID || !MP_CLIENT_SECRET) return htmlPage('Mercado Pago', 'Mercado Pago no est? configurado en el servidor.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        if (!st || (st as Record<string, unknown>).mp_oauth_state !== nonce || age > 10 * 60 * 1000) return htmlPage('Mercado Pago', 'La conexión expiró. Volvé a la app e intentá de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        if (!MP_CLIENT_ID || !MP_CLIENT_SECRET) return htmlPage('Mercado Pago', 'Mercado Pago no está configurado en el servidor.', false, `${MP_RETURN_URL}?mp=cancelled`);
         const r = await fetch('https://api.mercadopago.com/oauth/token', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ client_id: MP_CLIENT_ID, client_secret: MP_CLIENT_SECRET, grant_type: 'authorization_code', code, redirect_uri: MP_REDIRECT_URI, test_token: 'false' }),
         });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok || !(j as Record<string, unknown>).access_token) return htmlPage('Mercado Pago', 'No se pudo validar la conexi?n con Mercado Pago. Volv? a la app e intent? de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        if (!r.ok || !(j as Record<string, unknown>).access_token) return htmlPage('Mercado Pago', 'No se pudo validar la conexión con Mercado Pago. Volvé a la app e intentá de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
         const update: Record<string, unknown> = {
           mp_access_token: String((j as Record<string, unknown>).access_token),
           mp_refresh_token: (j as Record<string, unknown>).refresh_token ? String((j as Record<string, unknown>).refresh_token) : null,
@@ -266,8 +266,8 @@ Deno.serve(async (req) => {
           updated_at: new Date().toISOString(),
         };
         const { error: upError } = await db.from('booking_settings').update(update).eq('owner', owner);
-        if (upError) return htmlPage('Mercado Pago', 'Se conect?, pero no se pudo guardar en tu cuenta. Volv? a la app e intent? de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
-        return htmlPage('Cuenta conectada', 'Tu cuenta de Mercado Pago qued? conectada. Ya pod?s volver a Aesthetic Studio.', true, `${MP_RETURN_URL}?mp=connected`);
+        if (upError) return htmlPage('Mercado Pago', 'Se conectó, pero no se pudo guardar en tu cuenta. Volvé a la app e intentá de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        return htmlPage('Cuenta conectada', 'Tu cuenta de Mercado Pago quedó conectada. Ya podés volver a Aesthetic Studio.', true, `${MP_RETURN_URL}?mp=connected`);
       }
       if (action === 'reminders') {
         const out = await reminders(req.headers.get('x-cron-secret') ?? '');
@@ -297,7 +297,7 @@ Deno.serve(async (req) => {
       if (action === 'mp-connect' || action === 'mp-disconnect') {
         if (!(await allowed(`mp-auth:${ipHash}`, 20, 600))) return json({ error: 'Demasiadas solicitudes. Probá mas tarde.' }, 429);
         const owner = await ownerFromBearer(req);
-        if (!owner) return json({ error: 'Iniciá sesion en la app para conectar Mercado Pago.' }, 401);
+        if (!owner) return json({ error: 'Iniciá sesión en la app para conectar Mercado Pago.' }, 401);
         if (action === 'mp-disconnect') {
           await db.from('booking_settings').update({
             mp_access_token: null,
@@ -318,7 +318,7 @@ Deno.serve(async (req) => {
           mp_oauth_state: nonce,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'owner' });
-        if (upError) return json({ error: 'No se pudo iniciar la conexion.' }, 500);
+        if (upError) return json({ error: 'No se pudo iniciar la conexión.' }, 500);
         const auth = new URL('https://auth.mercadopago.com/authorization');
         auth.searchParams.set('response_type', 'code');
         auth.searchParams.set('client_id', MP_CLIENT_ID);
@@ -328,7 +328,7 @@ Deno.serve(async (req) => {
         return json({ url: auth.toString() });
       }
       const body = await req.json().catch(() => null);
-      if (!body || typeof body !== 'object') return json({ error: 'Datos invalidos.' }, 400);
+      if (!body || typeof body !== 'object') return json({ error: 'Datos inválidos.' }, 400);
       const b = body as Record<string, unknown>;
       const postAction = clean(b.action, 30);
 
@@ -336,7 +336,7 @@ Deno.serve(async (req) => {
         const out = await reminders(req.headers.get('x-cron-secret') ?? '');
         if ((out as Record<string, unknown>).status) return json(out, (out as Record<string, unknown>).status as number);
         const id = clean(b.id, 40);
-        if (!UUID.test(id)) return json({ error: 'Datos invalidos.' }, 400);
+        if (!UUID.test(id)) return json({ error: 'Datos inválidos.' }, 400);
         await db.rpc('mark_booking_reminder', { p_id: id });
         return json({ ok: true });
       }
@@ -344,7 +344,7 @@ Deno.serve(async (req) => {
       if (postAction === 'reschedule-notified') {
         if (!(await allowed(`manage-post:${ipHash}`, 20, 600))) return json({ error: 'Demasiadas solicitudes. Proba mas tarde.' }, 429);
         const token = clean(b.token, 40);
-        if (!UUID.test(token)) return json({ error: 'Enlace invalido.' }, 400);
+        if (!UUID.test(token)) return json({ error: 'Enlace inválido.' }, 400);
         const { data: req } = await db.from('appointment_requests')
           .select('id').eq('manage_token', token).eq('status', 'accepted').maybeSingle();
         if (!req) return json({ error: 'No se encontro el turno.' }, 404);
@@ -359,7 +359,7 @@ Deno.serve(async (req) => {
       if (postAction === 'manage') {
         if (!(await allowed(`manage-post:${ipHash}`, 20, 600))) return json({ error: 'Demasiadas solicitudes. Proba mas tarde.' }, 429);
         const token = clean(b.token, 40);
-        if (!UUID.test(token)) return json({ error: 'Enlace invalido.' }, 400);
+        if (!UUID.test(token)) return json({ error: 'Enlace inválido.' }, 400);
         const intent = b.intent === 'cancel' ? 'cancel' : b.intent === 'reschedule' ? 'reschedule' : '';
         if (!intent) return json({ error: 'Accion invalida.' }, 400);
         if (intent === 'cancel') {
@@ -368,7 +368,7 @@ Deno.serve(async (req) => {
           return json({ ok: true, message: 'Turno cancelado. El horario quedo libre.' });
         }
         const slotId = clean(b.slot_id, 40);
-        if (!UUID.test(slotId)) return json({ error: 'Elegi un horario valido.' }, 400);
+        if (!UUID.test(slotId)) return json({ error: 'Elegí un horario válido.' }, 400);
         const { data } = await db.rpc('reschedule_booking_by_token', { p_token: token, p_slot: slotId });
         const r = Array.isArray(data) ? data[0] : null;
         if (!(r as Record<string, unknown>)?.ok) return json({ error: (r as Record<string, unknown>)?.message || 'No se pudo reprogramar.' }, 400);
@@ -386,20 +386,20 @@ Deno.serve(async (req) => {
       let contact = clean(b.contact, 120);
       const notes = clean(b.notes, 300);
       const catalogId = clean(b.catalog_id, 40);
-      if (!SLUG.test(slug) || !UUID.test(slotId)) return json({ error: 'Datos invalidos.' }, 400);
+      if (!SLUG.test(slug) || !UUID.test(slotId)) return json({ error: 'Datos inválidos.' }, 400);
       if (name.length < 2) return json({ error: 'Escribi tu nombre.' }, 400);
       if (contactType === 'whatsapp') {
         let d = contact.replace(/\D/g, '');
         d = d.replace(/^549?/, '').replace(/^0/, '');
-        if (!/^\d{10}$/.test(d)) return json({ error: 'WhatsApp invalido: codigo de area + numero (10 digitos).' }, 400);
+        if (!/^\d{10}$/.test(d)) return json({ error: 'WhatsApp inválido: código de área + número (10 dígitos).' }, 400);
         contact = '549' + d;
       } else if (contactType === 'email') {
         contact = contact.toLowerCase();
-        if (!/^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(contact)) return json({ error: 'Mail invalido.' }, 400);
+        if (!/^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(contact)) return json({ error: 'Mail inválido.' }, 400);
       } else return json({ error: 'Elegi como recibir la confirmacion.' }, 400);
 
       const { data: p } = await db.from('profiles').select('id, business_name').eq('slug', slug).maybeSingle();
-      if (!p) return json({ error: 'Enlace invalido.' }, 404);
+      if (!p) return json({ error: 'Enlace inválido.' }, 404);
       if (!(await allowed(`slug:${slug}`, 40, 3600))) return json({ error: 'Este estudio recibio muchas solicitudes. Proba mas tarde.' }, 429);
 
       const { data: settings } = await db.from('booking_settings')

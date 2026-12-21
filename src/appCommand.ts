@@ -147,5 +147,16 @@ export function stopAppCommand() {
   started = false;
 }
 
+export async function resetAppCommandSession() {
+  stopAppCommand();
+  sessionId = null;
+  currentScreen = "";
+  blockedReason = null;
+  try {
+    const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
+    await AsyncStorage.removeItem(SESSION_KEY);
+  } catch {}
+}
+
 export function appCommandEnabled() { return APPCOMMAND_API_KEY.length > 10; }
 export function appCommandBlockedReason() { return blockedReason; }

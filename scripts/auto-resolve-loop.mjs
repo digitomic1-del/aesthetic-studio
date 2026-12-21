@@ -98,7 +98,7 @@ async function run(){
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Runtime.enable', {}, sessionId);
   await send('Page.enable', {}, sessionId);
-  const query = 'Devuelve un prompt tecnico completo dentro de un bloque markdown para que OpenCode automatice y resuelva estas tareas pendientes en Windows/PowerShell/Node/Expo/Next.js. ' + summarizeTasks(tasks);
+  const query = 'Devuelve un prompt técnico completo dentro de un bloque markdown para que OpenCode automatice y resuelva estas tareas pendientes en Windows/PowerShell/Node/Expo/Next.js. ' + summarizeTasks(tasks);
   const url = 'https://www.google.com/search?q=' + encodeURIComponent(query);
   await send('Page.navigate', { url }, sessionId);
   await waitMsg(m => m.method === 'Page.loadEventFired' && m.sessionId === sessionId, 30000).catch(()=>{});

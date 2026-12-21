@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import { File, Directory, Paths } from 'expo-file-system';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface Client { id: number; name: string; phone: string; notes: string }
 export interface Supply { id: number; name: string; cost: number; uses_total: number; stock: number }
@@ -65,18 +66,79 @@ async function migrate(db: SQLite.SQLiteDatabase) {
   }
 }
 
+const LEGACY_DB_NAME = 'studio.db';
+const LEGACY_CLAIM_KEY = 'aesthetic-legacy-db-claimed';
+let currentOwner: string | null = null;
+let ownerDbName = LEGACY_DB_NAME;
 let dbp: Promise<SQLite.SQLiteDatabase> | null = null;
+let switchChain: Promise<void> = Promise.resolve();
+
+function ownerSegment(uid: string): string {
+  const segment = uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+  if (!segment) throw new Error('invalid_user_id');
+  return segment;
+}
+
+function databaseName(uid: string): string {
+  return `studio_${ownerSegment(uid)}.db`;
+}
+
+async function claimLegacyDatabase(uid: string) {
+  const claimed = await AsyncStorage.getItem(LEGACY_CLAIM_KEY);
+  if (claimed && claimed !== uid) return;
+  if (!claimed) await AsyncStorage.setItem(LEGACY_CLAIM_KEY, uid);
+  const dir = String(SQLite.defaultDatabaseDirectory ?? '');
+  if (!dir) return;
+  const legacy = new File(dir, LEGACY_DB_NAME);
+  if (!legacy.exists) return;
+  const target = new File(dir, databaseName(uid));
+  if (target.exists) return;
+  await legacy.copy(target);
+  for (const suffix of ['-wal', '-shm']) {
+    const source = new File(dir, `${LEGACY_DB_NAME}${suffix}`);
+    if (source.exists) await source.copy(new File(dir, `${databaseName(uid)}${suffix}`));
+  }
+}
+
+async function openAndMigrate(name: string): Promise<SQLite.SQLiteDatabase> {
+  const db = await SQLite.openDatabaseAsync(name);
+  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  await migrate(db);
+  return db;
+}
+
+export async function setDbOwner(uid: string | null): Promise<void> {
+  const nextOwner = uid ? ownerSegment(uid) : null;
+  const run = switchChain.then(async () => {
+    const previous = dbp;
+    dbp = null;
+    currentOwner = null;
+    if (previous) {
+      try { await (await previous).closeAsync(); } catch {}
+    }
+    if (!nextOwner) {
+      ownerDbName = LEGACY_DB_NAME;
+      return;
+    }
+    await claimLegacyDatabase(nextOwner);
+    ownerDbName = databaseName(nextOwner);
+    dbp = Promise.resolve(await openAndMigrate(ownerDbName));
+    currentOwner = nextOwner;
+  });
+  switchChain = run.catch(() => undefined);
+  await run;
+}
+
+export function currentDbOwner(): string | null {
+  return currentOwner;
+}
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
-  if (!dbp) {
-    dbp = (async () => {
-      const db = await SQLite.openDatabaseAsync('studio.db');
-      await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-      await migrate(db);
-      return db;
-    })();
-  }
-  return dbp;
+  return switchChain.then(() => {
+    if (!currentOwner) throw new Error('no_authenticated_user');
+    if (!dbp) dbp = openAndMigrate(ownerDbName);
+    return dbp;
+  });
 }
 
 /* ---------- Ajustes ---------- */
@@ -124,7 +186,7 @@ function persistPhoto(tmpUri: string): string {
   const dir = new Directory(Paths.document, 'photos');
   if (!dir.exists) dir.create();
   const ext = (tmpUri.split('?')[0].split('.').pop() || 'jpg').toLowerCase();
-  const name = `job_${Date.now()}.${ext}`;
+  const name = `job_${currentOwner ?? 'legacy'}_${Date.now()}.${ext}`;
   new File(tmpUri).copy(new File(dir, name));
   return name;
 }
@@ -134,10 +196,14 @@ function deletePhotoFile(name: string) {
     if (f.exists) f.delete();
   } catch {}
 }
-function deletePhotosDir() {
+function deleteOwnerPhotos() {
   try {
     const dir = new Directory(Paths.document, 'photos');
-    if (dir.exists) dir.delete();
+    if (!dir.exists) return;
+    const prefix = `job_${currentOwner ?? 'legacy'}_`;
+    for (const item of dir.list()) {
+      if (item.name.startsWith(prefix)) item.delete();
+    }
   } catch {}
 }
 
@@ -527,6 +593,6 @@ export async function resetAll() {
       await db.runAsync(`DELETE FROM ${t}`);
     }
   });
-  deletePhotosDir();
+  deleteOwnerPhotos();
   await kvSet('seeded', '1');
 }

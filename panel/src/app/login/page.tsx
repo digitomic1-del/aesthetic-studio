@@ -74,6 +74,7 @@ export default function LoginPage() {
           {mode === "login" ? "¿No tenés cuenta? Crear cuenta" : "¿Ya tenés cuenta? Iniciar sesión"}
         </button>
         <p className="mt-3 text-[11px] text-muted text-center">AppCommand Center es de uso exclusivo del propietario/desarrollador.</p>
+        <p className="mt-2 text-[11px] text-muted text-center">¿Buscás la app para clientas? <a className="text-accent hover:underline" href="/download">Descargar Aesthetic Studio</a>.</p>
       </div>
     </main>
   );

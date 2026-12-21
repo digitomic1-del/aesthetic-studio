@@ -49,14 +49,14 @@ function ServiceForm({ service, visible, onClose }: { service: ServiceFull | nul
       const saved = (await listServices()).find((x) => x.name === nextName && Number(x.price) === Number(nextPrice) && (!service?.id || x.id === service.id)) || (service?.id ? { id: service.id } : null);
       const localId = (saved as any)?.id ?? service?.id;
       if (localId) await syncPublicService(Number(localId), nextName, nextPrice);
-    } catch (e: any) {
-      Alert.alert('Guardado local OK', 'El servicio se guardo en la app, pero no se pudo actualizar la web publica. Revisa conexion e intenta sincronizar.');
+    } catch {
+      Alert.alert('Guardado local OK', 'El servicio se guardó en la app, pero no se pudo actualizar la web pública. Revisá la conexión e intentá sincronizar.');
     }
     bump();
     onClose();
   };
   const remove = () =>
-    Alert.alert('Eliminar servicio', 'Los trabajos ya hechos se conservan. Tambien se quitara de la web de turnos.', [
+    Alert.alert('Eliminar servicio', 'Los trabajos ya hechos se conservan. También se quitará de la web de turnos.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Eliminar', style: 'destructive', onPress: async () => { if (!service) return; await deleteService(service.id); try { await deletePublicService(service.id); } catch {} bump(); onClose(); } },
     ]);

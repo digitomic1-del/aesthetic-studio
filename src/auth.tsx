@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
@@ -14,6 +14,7 @@ import { S, Btn, Field, Chip, Sheet } from './ui';
 import { checkAppAccess, type AppAccess } from './access';
 import { syncCloudBackup } from './cloudBackup';
 import { ensureMembershipRow, fetchMembership, membershipAllowed, membershipReason, subscribeMembership, type AppMembership } from './membership';
+import { applyAccountIsolation, SIM_END_USER_KEY } from './accountIsolation';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -29,8 +30,6 @@ export const AuthCtx = createContext<AuthState>({
   refreshProfile: async () => {}, refreshAccess: async () => {}, refreshMembership: async () => {}, signOut: async () => {},
 });
 
-const SIM_END_USER_KEY = 'aesthetic-dev-sim-end-user';
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
@@ -40,6 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [membership, setMembership] = useState<AppMembership | null>(null);
   const [membershipLoading, setMembershipLoading] = useState(false);
   const [isSimulatingEndUser, setIsSimulatingEndUser] = useState(false);
+  const activeUidRef = useRef<string | null>(null);
+  const generationRef = useRef(0);
 
   const loadProfile = useCallback(async (s: Session) => {
     const uid = s.user.id;
@@ -94,21 +95,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      if (cloudConfigured) {
-        const { data } = await supabase.auth.getSession();
-        if (alive && data.session) {
+      try {
+        if (cloudConfigured) {
+          const { data } = await supabase.auth.getSession();
+          if (!alive) return;
+          const uid = data.session?.user?.id ?? null;
+          activeUidRef.current = uid;
+          if (uid) {
+            try { await applyAccountIsolation(uid); } catch {}
+          }
+          if (!alive || !data.session) return;
           setSession(data.session);
           await Promise.all([loadProfile(data.session), loadAccess(), loadMembership(data.session)]);
         }
+      } finally {
+        if (alive) setLoading(false);
       }
-      if (alive) setLoading(false);
     })();
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+      if (!alive) return;
+      const uid = s?.user?.id ?? null;
+      const changed = uid !== activeUidRef.current;
+      activeUidRef.current = uid;
       setSession(s);
-      setTimeout(() => {
-        if (s) { void loadProfile(s); void loadAccess(); void loadMembership(s); }
-        else { setProfile(null); setAccess(null); setMembership(null); }
-      }, 0);
+      if (changed) {
+        const generation = ++generationRef.current;
+        setProfile(null);
+        setAccess(null);
+        setMembership(null);
+        setAccessLoading(false);
+        setMembershipLoading(false);
+        void (async () => {
+          try { await applyAccountIsolation(uid); } catch {}
+          if (!alive || generation !== generationRef.current) return;
+          if (s) await Promise.all([loadProfile(s), loadAccess(), loadMembership(s)]);
+        })();
+        return;
+      }
+      if (s) {
+        const generation = generationRef.current;
+        setTimeout(() => {
+          if (alive && generation === generationRef.current) void Promise.all([loadProfile(s), loadAccess(), loadMembership(s)]);
+        }, 0);
+      } else {
+        setProfile(null);
+        setAccess(null);
+        setMembership(null);
+      }
     });
     return () => { alive = false; sub.subscription.unsubscribe(); };
   }, [loadProfile, loadAccess, loadMembership]);
@@ -136,11 +169,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshAccess: async () => { await loadAccess(); },
     refreshMembership: async () => { if (session) await loadMembership(session); },
     signOut: async () => {
-      await supabase.auth.signOut();
+      const generation = ++generationRef.current;
+      activeUidRef.current = null;
+      try { await supabase.auth.signOut(); } catch {}
+      setSession(null);
+      setProfile(null);
       setAccess(null);
       setMembership(null);
+      setAccessLoading(false);
+      setMembershipLoading(false);
       setIsSimulatingEndUser(false);
-      try { await AsyncStorage.removeItem(SIM_END_USER_KEY); } catch {}
+      try { await applyAccountIsolation(null); } catch {}
+      if (generation !== generationRef.current) return;
     },
   };
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
@@ -154,6 +194,7 @@ function CloudSync({ ownerId, children }: { ownerId: string; children: ReactNode
   useEffect(() => {
     let alive = true;
     (async () => {
+      try { await applyAccountIsolation(ownerId); } catch {}
       try { await syncCloudBackup(ownerId); } catch {}
       if (alive) setDone(true);
     })();
@@ -172,7 +213,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (a.accessLoading && !a.access) return <Centered><ActivityIndicator color={C.accent} /><Text style={[S.sub,{marginTop:10}]}>Verificando acceso...</Text></Centered>;
   const accessBlocked = !!a.access && (a.access.blocked || a.access.ok === false);
   const membershipBlocked = !membershipAllowed(a.membership, a.access);
-  return <CloudSync ownerId={a.profile.id}>{accessBlocked || membershipBlocked
+  return <CloudSync key={a.profile.id} ownerId={a.profile.id}>{accessBlocked || membershipBlocked
     ? <BlockedAccess detail={membershipBlocked ? membershipReason(a.membership, a.access) : undefined} />
     : <>{children}</>}</CloudSync>;
 }
@@ -359,7 +400,7 @@ export default function AuthScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={S.screen} contentContainerStyle={{ padding: 20, paddingTop: 48 }} keyboardShouldPersistTaps="handled">
         <Text style={S.h1}>Aesthetic Studio</Text>
-        <Text style={[S.sub, { marginTop: 4, marginBottom: 18 }]}>Acceso para administrades</Text>
+        <Text style={[S.sub, { marginTop: 4, marginBottom: 18 }]}>Acceso para administradores</Text>
         <View style={{ flexDirection: 'row' }}>
           <Chip label="Ingresar" active={mode === 'login'} onPress={() => setMode('login')} />
           <Chip label="Crear cuenta" active={mode === 'register'} onPress={() => setMode('register')} />

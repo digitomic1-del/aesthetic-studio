@@ -35,7 +35,7 @@ function SimulationPill() {
       onPress={() => { void setSimulatingEndUser(false); }}
       style={{ position: 'absolute', left: 14, bottom: insets.bottom + 86, backgroundColor: C.card, borderWidth: 1, borderColor: C.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, elevation: 5, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } }}
     >
-      <Text style={{ color: C.text, fontSize: 12, fontWeight: '700' }}>Modo Cliente â€¢ Volver a Dev</Text>
+      <Text style={{ color: C.text, fontSize: 12, fontWeight: '700' }}>Modo Cliente • Volver a Dev</Text>
     </TouchableOpacity>
   );
 }

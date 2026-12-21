@@ -25,7 +25,7 @@ export async function setAppMembershipStatusAction(formData: FormData) {
   const status = String(formData.get("status") || "") as AppMembershipStatus;
   if (!userId) return;
   const allowed = ["pending_payment", "active", "expired", "disabled", "free_override"];
-  if (!allowed.includes(status)) throw new Error("Estado invalido");
+  if (!allowed.includes(status)) throw new Error("Estado inválido");
   const patch: any = { status, updated_at: new Date().toISOString() };
   if (status === "active" || status === "free_override") {
     if (!formData.get("keep_expires")) {

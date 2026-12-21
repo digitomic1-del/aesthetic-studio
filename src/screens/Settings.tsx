@@ -10,7 +10,7 @@ import { enableReminders, scheduleJobReminders } from '../notifications';
 import { syncCloudBackup } from '../cloudBackup';
 import { checkForUpdate, applyUpdate, checkNativeUpdate, CheckResult } from '../updates';
 import { getTelemetrySignal, loadTelemetryPref, setTelemetryEnabled, reportEvent } from '../telemetry';
-import { getDeviceId, isCreatorHardware } from '../device';
+import { getDeviceId } from '../device';
 import { formatArPhone } from '../ar';
 import { SITE_URL } from '../config';
 import { DEV_TOOLS_ENABLED } from '../buildFlags';
@@ -31,8 +31,6 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
   const [diag, setDiag] = useState(true);
   const [reminderHours, setReminderHours] = useState(24);
   const [signalTick, setSignalTick] = useState(0);
-  const creator = isCreatorHardware();
-  const isDev = DEV_TOOLS_ENABLED && auth.isEffectiveDev;
   const isRealDev = DEV_TOOLS_ENABLED && auth.isRealDeveloper;
   const signal = signalTick >= 0 ? getTelemetrySignal() : null;
 
@@ -102,12 +100,12 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
               const r = await syncCloudBackup(auth.profile.id).catch((e: unknown) => ({ reason: e instanceof Error ? e.message : 'error' } as any));
               if ((r as any).pulled) { bump(); Alert.alert('Datos restaurados', 'Se descargaron tus datos desde la nube.'); }
               else if ((r as any).pushed) Alert.alert('Datos guardados', 'Se guardó una copia de tus datos en la nube.');
-              else Alert.alert('Sincronizaci?n', (r as any).reason ? 'No se pudo sincronizar: ' + (r as any).reason : 'No hab?a cambios para sincronizar.');
+              else Alert.alert('Sincronización', (r as any).reason ? 'No se pudo sincronizar: ' + (r as any).reason : 'No había cambios para sincronizar.');
             }} />
-            <Btn kind="ghost" title="Cerrar sesion" onPress={async () => { await auth.signOut(); onClose(); }} style={{ marginTop: 10 }} />
+            <Btn kind="ghost" title="Cerrar sesión" onPress={async () => { await auth.signOut(); onClose(); }} style={{ marginTop: 10 }} />
           </>
         ) : (
-          <Text style={[S.sub, { marginTop: 8 }]}>IniciÇ­ sesin para habilitar todas las funciones de la app.</Text>
+          <Text style={[S.sub, { marginTop: 8 }]}>Iniciá sesión para habilitar todas las funciones de la app.</Text>
         )}
       </View>
       {auth.isRealDeveloper ? (

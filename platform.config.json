@@ -1,6 +1,6 @@
 {
     "repository":  "digitomic1-del/aesthetic-studio",
-    "branch":  "audit/night-improvements",
+    "branch":  "master",
     "apps":  {
                  "mobile":  "aesthetic-studio",
                  "panel":  "appcommand-center"
@@ -9,7 +9,7 @@
                       "github":  {
                                      "enabled":  true,
                                      "repo":  "digitomic1-del/aesthetic-studio",
-                                     "branch":  "audit/night-improvements"
+                                      "branch":  "master"
                                  },
                       "vercel":  {
                                      "enabled":  true,
@@ -26,7 +26,9 @@
                                                         "supabase/legal_security_hardening.sql",
                                                         "supabase/pc_commands.sql",
                                                         "supabase/fix-reschedule-notification.sql",
-                                                        "supabase/consolidated_prod.sql"
+                                                         "supabase/consolidated_prod.sql",
+                                                         "supabase/isolate_user_data_rls.sql"
+
                                                     ],
                                        "edgeFunctions":  [
                                                              "public-booking",

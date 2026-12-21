@@ -3,7 +3,7 @@
 ## Alcance auditado
 - Web legal: `web/privacidad.html`, `web/terminos.html`, `web/legal.js`, `PRIVACY_MANIFEST.json`
 - App permisos/config: `app.json`
-- Supabase seguridad/datos: `supabase/legal_security_hardening.sql`, `supabase/delete-account/index.ts`, politicas existentes en `supabase/*.sql`
+- Supabase seguridad/datos: `supabase/legal_security_hardening.sql`, `supabase/delete-account/index.ts`, políticas existentes en `supabase/*.sql`
 - Panel seguridad/release: `panel/src/lib/app-data.ts`, `panel/src/app/api/webhooks/release-sync/route.ts`, `panel/src/app/api/app-releases/upload/route.ts`
 - Automatizacion: `scripts/audit-privacy-security.js`, `.github/workflows/compliance-check.yml`
 
@@ -16,12 +16,12 @@
 - **Mitigado (SQL listo, aplicar en Supabase)**: `supabase/legal_security_hardening.sql` revoca acceso anon/authenticated a `mercadopago_connections` y agrega funcion `delete_studio_account_data`.
 - **Mitigado (Edge listo, desplegar)**: `supabase/functions/delete-account` permite borrado de cuenta autenticada con confirmacion.
 - **Resuelto**: domicilio legal completado en `PRIVACY_MANIFEST.json` (`controller.address`).
-- **Resuelto**: RLS recursiva de `apps` corregida con politicas directas `owner_id = auth.uid()` y helpers `SECURITY DEFINER` (`is_app_owner`, `is_app_member`); detalle y SQL en `panel/README.md` y `panel/supabase/fix-apps-rls.sql`.
-- **Riesgo residual**: permisos Android (camara/microfono/ubicacion/alarma exacta) son sensibles; justificados en manifiesto y politicas; revisar antes de publicar en stores.
+- **Resuelto**: RLS recursiva de `apps` corregida con políticas directas `owner_id = auth.uid()` y helpers `SECURITY DEFINER` (`is_app_owner`, `is_app_member`); detalle y SQL en `panel/README.md` y `panel/supabase/fix-apps-rls.sql`.
+- **Riesgo residual**: permisos Android (cámara/micrófono/ubicación/alarma exacta) son sensibles; justificados en manifiesto y políticas; revisar antes de publicar en stores.
 
 ## Cumplimiento Ley 25.326 (AR)
 - Responsable + contacto + finalidad + base legal + derechos ARCO + autoridad AAIP: incluidos en web legal.
-- Conservacion y supresion: politica declarada + SQL/funcion de borrado de datos preparada.
+- Conservación y supresión: política declarada + SQL/funcion de borrado de datos preparada.
 - Medidas de seguridad: TLS/HTTPS, auth, RLS, validaciones, rate-limit/antiabuso existentes en funciones SQL/edge.
 
 ## Como verificar
