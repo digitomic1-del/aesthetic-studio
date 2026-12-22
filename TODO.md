@@ -61,3 +61,15 @@
 - OTA group ID: `4d908f68-2e37-40d0-9f44-b6be34eb9068` (runtime `1.3.0`, android+ios).
 - Panel deploy: `dpl_HpDR3txcJiKucso1m9U9eSKLF29L` → `https://panel-five-ecru.vercel.app`.
 - RLS verificado: 8 tablas con RLS y Realtime; RPC `mark_reschedule_notified` solo `service_role`.
+
+## Tanda v1.4 (auditoría y cierre total)
+- [ ] Auditar punto por punto el estado real de membresías automáticas, dispositivos, PWA, portal `/reservar/[slug]` y rediseño del panel.
+- [ ] Crear video demo vertical de 45 segundos en el Escritorio según el guion comercial.
+- [ ] Crear `supabase/v1_4_features.sql` idempotente con trial, plan_type, dispositivos, booking_profiles/RPC y columnas de seña.
+- [ ] Implementar checkout memberships (único/débito), avisos, baja y limpieza de datos de prueba en `src/`.
+- [ ] Implementar registro/validación/desvinculación de dispositivos y bloqueo por cupo en app y panel.
+- [ ] Implementar PWA web instalable (`vercel.json`, export web, tarjeta PC en `/download`).
+- [ ] Implementar portal público `/reservar/[slug]` con turnos, autogestión, seña OAuth MP y reembolso.
+- [ ] Rediseñar panel con KPIs, filtros, switch de prueba gratis y activación por días.
+- [ ] Ejecutar `npx tsc --noEmit`, `expo lint`, `compliance:check`, checks/build de `panel/` y `npm run build:web`.
+- [ ] Entregar reporte final con ✅ implementado y ⚠️ acciones externas pendientes.

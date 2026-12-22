@@ -50,7 +50,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
     setNativeBusy(true);
     const n = await checkNativeUpdate();
     setNativeBusy(false);
-    if (!n) return Alert.alert('Estás al día', `Versión instalada: ${Updates.runtimeVersion ?? 'â€”'}.`);
+    if (!n) return Alert.alert('Estás al día', `Versión instalada: ${Updates.runtimeVersion ?? 'â€"'}.`);
     Alert.alert(`Versión ${n.version}`, n.notes || 'Hay una versión nueva disponible.', [
       { text: 'Después', style: 'cancel' },
       { text: 'Descargar', onPress: () => Linking.openURL(n.apkUrl).catch(() => Alert.alert('No se pudo abrir el enlace')) },
@@ -136,10 +136,10 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         {res === 'available' ? (
           <Btn title="Actualizar ahora" onPress={() => applyUpdate().catch(() => Alert.alert('No se pudo actualizar', 'Probá de nuevo.'))} />
         ) : (
-          <Btn kind="ghost" title={busy ? 'Buscando…' : 'Buscar actualizaciones'} onPress={check} />
+          <Btn kind="ghost" title={busy ? 'Buscando...' : 'Buscar actualizaciones'} onPress={check} />
         )}
-        <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} · Versión: {Updates.runtimeVersion ?? 'â€”'}</Text>
-        <Btn kind="ghost" title={nativeBusy ? 'Buscando…' : 'Buscar versión nueva (APK)'} onPress={checkNative} style={{ marginTop: 10 }} />
+        <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} · Versión: {Updates.runtimeVersion ?? 'â€"'}</Text>
+        <Btn kind="ghost" title={nativeBusy ? 'Buscando...' : 'Buscar versión nueva (APK)'} onPress={checkNative} style={{ marginTop: 10 }} />
       </View>
       {isRealDev ? (<>
       <View style={S.card}>
@@ -179,6 +179,5 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
     </Sheet>
   );
 }
-
 
 

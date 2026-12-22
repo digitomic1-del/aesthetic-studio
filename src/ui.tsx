@@ -33,14 +33,15 @@ export function Header({ title, right }: { title: string; right?: ReactNode }) {
   );
 }
 
-export function Btn({ title, onPress, kind = 'primary', icon, style }: { title: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; icon?: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Btn({ title, onPress, kind = 'primary', icon, style, disabled }: { title: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; icon?: ReactNode; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
   const bg = kind === 'primary' ? C.accentDark : C.card;
   const color = kind === 'primary' ? '#fff' : kind === 'danger' ? C.danger : C.text;
   return (
     <TouchableOpacity
       activeOpacity={0.8}
       onPress={onPress}
-      style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, paddingHorizontal: 18, borderRadius: 14, backgroundColor: bg, borderWidth: kind === 'primary' ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.border, shadowColor: kind === 'primary' ? C.accent : '#000', shadowOpacity: kind === 'primary' ? 0.24 : 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }, style]}
+      disabled={disabled}
+      style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, paddingHorizontal: 18, borderRadius: 14, backgroundColor: bg, borderWidth: kind === 'primary' ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.border, shadowColor: kind === 'primary' ? C.accent : '#000', shadowOpacity: kind === 'primary' ? 0.24 : 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2, opacity: disabled ? 0.55 : 1 }, style]}
     >
       {icon}
       <Text style={{ color, fontWeight: '600', fontSize: 15 }}>{title}</Text>

@@ -13,7 +13,7 @@ import { PROVINCES, normalizeArPhone, provinceFromRegion, isEmail, passwordProbl
 import { S, Btn, Field, Chip, Sheet } from './ui';
 import { checkAppAccess, type AppAccess } from './access';
 import { syncCloudBackup } from './cloudBackup';
-import { ensureMembershipRow, fetchMembership, membershipAllowed, membershipReason, subscribeMembership, type AppMembership } from './membership';
+import { createMembershipCheckout, ensureMembershipRow, fetchMembership, membershipAllowed, membershipReason, subscribeMembership, type AppMembership } from './membership';
 import { applyAccountIsolation, SIM_END_USER_KEY } from './accountIsolation';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [access, setAccess] = useState<AppAccess | null>(null);
   const [accessLoading, setAccessLoading] = useState(false);
   const [membership, setMembership] = useState<AppMembership | null>(null);
-  const [membershipLoading, setMembershipLoading] = useState(false);
+  const [membershipLoading, setMembershipLoading] = useState(true);
   const [isSimulatingEndUser, setIsSimulatingEndUser] = useState(false);
   const activeUidRef = useRef<string | null>(null);
   const generationRef = useRef(0);
@@ -104,9 +104,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (uid) {
             try { await applyAccountIsolation(uid); } catch {}
           }
-          if (!alive || !data.session) return;
+          if (!alive) return;
+          if (!data.session) { setMembershipLoading(false); return; }
           setSession(data.session);
           await Promise.all([loadProfile(data.session), loadAccess(), loadMembership(data.session)]);
+        } else {
+          setMembershipLoading(false);
         }
       } finally {
         if (alive) setLoading(false);
@@ -129,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           try { await applyAccountIsolation(uid); } catch {}
           if (!alive || generation !== generationRef.current) return;
           if (s) await Promise.all([loadProfile(s), loadAccess(), loadMembership(s)]);
+          else setMembershipLoading(false);
         })();
         return;
       }
@@ -141,6 +145,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         setAccess(null);
         setMembership(null);
+        setMembershipLoading(false);
+        setAccessLoading(false);
       }
     });
     return () => { alive = false; sub.subscription.unsubscribe(); };
@@ -224,21 +230,37 @@ function Centered({ children }: { children: ReactNode }) {
 
 function BlockedAccess({ detail }: { detail?: string }) {
   const { access, refreshAccess, signOut, refreshMembership } = useContext(AuthCtx);
+  const [busy, setBusy] = useState<'one_time' | 'recurring' | null>(null);
   const r = detail || access?.reason || access?.access;
   const reason = r === 'session_expired' || r === 'unauthorized' || r === 'missing_session' ? 'Tu sesión venció. Iniciá sesión de nuevo.'
     : r === 'expired' ? 'Tu membresía venció.'
     : r === 'disabled' ? 'Tu acceso está inhabilitado.'
     : r === 'version_blocked' ? 'Necesitás actualizar la app.'
     : r === 'kill_switch' ? 'Servicio bloqueado temporalmente por seguridad.'
-    : 'No tenés acceso activo.';
+    : r === 'pending_payment' ? 'Tu membresía todavía no está activa.'
+    : 'No tenés una membresía activa.';
+  const canPay = r !== 'session_expired' && r !== 'unauthorized' && r !== 'missing_session' && r !== 'version_blocked' && r !== 'kill_switch' && r !== 'disabled';
+  const pay = async (type: 'one_time' | 'recurring') => {
+    try {
+      setBusy(type);
+      await createMembershipCheckout(type);
+    } catch (e: any) {
+      Alert.alert('No se pudo iniciar el pago', e?.message || 'Intentá de nuevo.');
+    } finally {
+      setBusy(null);
+    }
+  };
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      <Text style={S.h2}>Acceso de Aesthetic Studio</Text>
+      <Text style={S.h2}>Activá tu membresía</Text>
       <Text style={[S.sub, { textAlign: 'center', marginTop: 10 }]}>{reason}</Text>
+      <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>Para usar Aesthetic Studio necesitás una membresía activa.</Text>
       {access?.message ? <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>{String(access.message)}</Text> : null}
       {detail ? <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>Estado: {detail}</Text> : null}
       {access?.subscription_end ? <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>Vence: {new Date(access.subscription_end).toLocaleDateString('es-AR')}</Text> : null}
-      <Btn title="Reintentar" onPress={async () => { await refreshAccess(); await refreshMembership(); }} style={{ marginTop: 18, alignSelf: 'stretch' }} />
+      {canPay ? <Btn title={busy === 'one_time' ? 'Abriendo pago...' : 'Pagar 1 mes'} onPress={() => void pay('one_time')} disabled={!!busy} style={{ marginTop: 18, alignSelf: 'stretch' }} /> : null}
+      {canPay ? <Btn kind="ghost" title={busy === 'recurring' ? 'Abriendo débito...' : 'Suscribirme (débito automático)'} onPress={() => void pay('recurring')} disabled={!!busy} style={{ marginTop: 10, alignSelf: 'stretch' }} /> : null}
+      <Btn kind="ghost" title="Ya pagué / Reintentar" onPress={async () => { await refreshAccess(); await refreshMembership(); }} style={{ marginTop: 10, alignSelf: 'stretch' }} />
       <Btn kind="ghost" title="Cerrar sesión" onPress={signOut} style={{ marginTop: 10, alignSelf: 'stretch' }} />
     </View>
   );
@@ -326,7 +348,7 @@ export function CompleteProfile() {
       <Text style={S.h1}>Completá tu perfil</Text>
       <Text style={[S.sub, { marginVertical: 12 }]}>Necesitamos los datos de tu negocio para activar tu cuenta.</Text>
       <ProfileFields d={d} set={(p) => setD((c) => ({ ...c, ...p }))} />
-      <Btn title={busy ? 'Guardando…' : 'Guardar'} onPress={save} />
+      <Btn title={busy ? 'Guardando...' : 'Guardar'} onPress={save} />
       <Btn kind="ghost" title="Cerrar sesión" onPress={signOut} style={{ marginTop: 10 }} />
     </ScrollView>
   );
@@ -419,7 +441,7 @@ export default function AuthScreen() {
             </Text>
           </>
         ) : null}
-        <Btn title={busy ? 'Un momento…' : mode === 'login' ? 'Ingresar' : 'Crear cuenta'} onPress={mode === 'login' ? login : register} />
+        <Btn title={busy ? 'Un momento...' : mode === 'login' ? 'Ingresar' : 'Crear cuenta'} onPress={mode === 'login' ? login : register} />
         <Btn kind="ghost" title="Continuar con Google" onPress={google} style={{ marginTop: 10 }} />
       </ScrollView>
     </KeyboardAvoidingView>
