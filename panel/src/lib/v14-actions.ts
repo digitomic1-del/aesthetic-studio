@@ -1,0 +1,153 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireDeveloper } from "@/lib/auth-profile";
+
+async function ensureDev() {
+  const state = await requireDeveloper();
+  if (!state.profile) throw new Error("No autenticado");
+  return state;
+}
+
+function firstApp(rows: any[] | null) {
+  return Array.isArray(rows) && rows.length > 0  rows[0] : null;
+}
+
+export async function extendMembershipDaysAction(formData: FormData) {
+  await ensureDev();
+  const userId = String(formData.get("user_id") || "").trim();
+  const days = Number(formData.get("days") || 0);
+  if (!userId || !Number.isFinite(days) || days <= 0) throw new Error("Datos inválidos");
+  const admin = createAdminClient();
+  const { data: member } = await admin.from("app_memberships").select("expires_at,status").eq("user_id", userId).maybeSingle();
+  const now = new Date();
+  const base = member?.expires_at && new Date(member.expires_at).getTime() > now.getTime() ? new Date(member.expires_at) : now;
+  const expiresAt = new Date(base.getTime() + days * 86400000).toISOString();
+  const { error } = await admin.from("app_memberships").update({
+    status: member?.status === "disabled" || member?.status === "expired" || !member ? "active" : member.status,
+    expires_at: expiresAt,
+    updated_at: now.toISOString(),
+  }).eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  await admin.from("panel_profiles").update({ access_status: "active_paid", subscription_end: expiresAt, updated_at: now.toISOString() }).eq("id", userId);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/memberships");
+}
+
+export async function freeOverrideAction(formData: FormData) {
+  await ensureDev();
+  const userId = String(formData.get("user_id") || "").trim();
+  if (!userId) throw new Error("Usuario requerido");
+  const admin = createAdminClient();
+  const { error } = await admin.from("app_memberships").update({ status: "free_override", auto_renews: false, updated_at: new Date().toISOString() }).eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  await admin.from("panel_profiles").update({ access_status: "free_override", payment_type: "manual", updated_at: new Date().toISOString() }).eq("id", userId);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/memberships");
+}
+
+export async function suspendMembershipAction(formData: FormData) {
+  await ensureDev();
+  const userId = String(formData.get("user_id") || "").trim();
+  if (!userId) throw new Error("Usuario requerido");
+  const admin = createAdminClient();
+  const { data: member } = await admin.from("app_memberships").select("mp_preapproval_id").eq("user_id", userId).maybeSingle();
+  const { error } = await admin.from("app_memberships").update({ status: "disabled", auto_renews: false, updated_at: new Date().toISOString() }).eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  await admin.from("panel_profiles").update({ access_status: "disabled", updated_at: new Date().toISOString() }).eq("id", userId);
+  void member;
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/memberships");
+}
+
+export async function unlinkAppDeviceAction(formData: FormData) {
+  await ensureDev();
+  const id = String(formData.get("id") || "").trim();
+  if (!id) throw new Error("Dispositivo requerido");
+  const admin = createAdminClient();
+  const { error } = await admin.from("app_devices").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard");
+}
+
+export async function saveTrialConfigAction(formData: FormData) {
+  await ensureDev();
+  const enabled = formData.get("free_trial_enabled") === "on";
+  const days = Math.max(0, Math.min(365, Math.floor(Number(formData.get("free_trial_days") || 0))));
+  const admin = createAdminClient();
+  const { data: apps } = await admin.from("apps").select("id").order("created_at", { ascending: true }).limit(1);
+  const app = firstApp(apps);
+  if (app) {
+    const { error } = await admin.from("apps").update({ free_trial_enabled: enabled, free_trial_days: days, updated_at: new Date().toISOString() }).eq("id", app.id);
+    if (error) throw new Error(error.message);
+  }
+  await admin.from("panel_membership_config").upsert({ id: 1, trial_days: days }, { onConflict: "id" });
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/planes");
+}
+
+export async function saveAppPlanAction(formData: FormData) {
+  await ensureDev();
+  const id = String(formData.get("id") || "").trim() || null;
+  const code = String(formData.get("code") || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+  const name = String(formData.get("name") || "").trim();
+  const price = Math.max(0, Number(formData.get("price") || 0));
+  const maxDevices = Math.max(1, Math.floor(Number(formData.get("max_devices") || 1)));
+  const onlineBooking = formData.get("online_booking_enabled") === "on";
+  const isActive = formData.get("is_active") === "on";
+  const sortOrder = Math.floor(Number(formData.get("sort_order") || 0));
+  const features = String(formData.get("features") || "").split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 12);
+  if (!code || name.length < 2) throw new Error("Código y nombre del plan son obligatorios");
+  const admin = createAdminClient();
+  const row = { code, name, price, currency: "ARS", max_devices: maxDevices, online_booking_enabled: onlineBooking, is_active: isActive, sort_order: sortOrder, features: features as any };
+  const { error } = id
+     await admin.from("app_plans").update(row).eq("id", id)
+    : await admin.from("app_plans").insert(row);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/planes");
+  revalidatePath("/download");
+}
+
+export async function deleteAppPlanAction(formData: FormData) {
+  await ensureDev();
+  const id = String(formData.get("id") || "").trim();
+  if (!id) throw new Error("Plan requerido");
+  const admin = createAdminClient();
+  const { error } = await admin.from("app_plans").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/planes");
+  revalidatePath("/download");
+}
+
+export async function saveMonetizationAction(formData: FormData) {
+  await ensureDev();
+  const admin = createAdminClient();
+  const { data: apps } = await admin.from("apps").select("id").order("created_at", { ascending: true }).limit(1);
+  const app = firstApp(apps);
+  if (!app) throw new Error("No hay app configurada");
+  const rewardType = String(formData.get("referral_reward_type") || "days") === "percent" ? "percent" : "days";
+  const rewardValue = Math.max(0, Number(formData.get("referral_reward_value") || 0));
+  const bookingFeeEnabled = formData.get("booking_fee_enabled") === "on";
+  const bookingFeePercent = Math.max(0, Math.min(50, Number(formData.get("booking_fee_percent") || 0)));
+  const row = {
+    sponsor_enabled: formData.get("sponsor_enabled") === "on",
+    sponsor_show_in_app: formData.get("sponsor_show_in_app") === "on",
+    sponsor_show_in_booking: formData.get("sponsor_show_in_booking") === "on",
+    sponsor_title: String(formData.get("sponsor_title") || "").trim().slice(0, 120) || null,
+    sponsor_rubro: String(formData.get("sponsor_rubro") || "").trim().slice(0, 120) || null,
+    sponsor_cta_type: String(formData.get("sponsor_cta_type") || "catalogo").slice(0, 30),
+    sponsor_cta_text: String(formData.get("sponsor_cta_text") || "").trim().slice(0, 60) || null,
+    sponsor_url: String(formData.get("sponsor_url") || "").trim().slice(0, 500) || null,
+    referral_enabled: formData.get("referral_enabled") === "on",
+    referral_reward_days: rewardType === "days" ? Math.floor(rewardValue) : 0,
+    referral_reward_percent: rewardType === "percent" ? rewardValue : 0,
+    booking_fee_enabled: bookingFeeEnabled,
+    booking_fee_percent: bookingFeePercent,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await admin.from("apps").update(row).eq("id", app.id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/monetization");
+}
