@@ -170,6 +170,12 @@ export async function POST(req: NextRequest) {
 
         const { error: upErr } = await admin.from("appointment_requests").update(patch).eq("id", requestId);
         if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 });
+        if (status === "approved" && patch.status === "confirmed") {
+          try {
+            const { sendBookingConfirmationEmail } = await import("@/lib/booking-notify");
+            await sendBookingConfirmationEmail({ appointmentId: requestId, ownerId: appt.owner });
+          } catch {}
+        }
         return NextResponse.json({ ok: true, handled: "deposit", auto_accept: patch.status === "confirmed" });
       }
 

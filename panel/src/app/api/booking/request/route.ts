@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
   const serviceName = String(body?.service_name || "").trim();
   const clientName = String(body?.client_name || "").trim();
   const phone = String(body?.phone || "").trim();
+  const email = String(body?.email || body?.customer_email || "").trim().toLowerCase().slice(0, 120);
   const slotId = String(body?.slot_id || "").trim() || null;
   const staffId = String(body?.staff_id || "").trim() || null;
   const notes = String(body?.notes || "").trim().slice(0, 300);
@@ -56,6 +57,9 @@ export async function POST(req: NextRequest) {
 
   if (!serviceName || clientName.length < 2 || !isValidPhone(phone)) {
     return NextResponse.json({ error: "Completá tu nombre, celular válido y servicio." }, { status: 400 });
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json({ error: "Ingresá un correo válido o dejalo vacío." }, { status: 400 });
   }
   const digits = normalizePhone(phone);
   const startsAtIso = toFutureIso(startsAtRaw);
@@ -151,6 +155,7 @@ export async function POST(req: NextRequest) {
     contact_type: "whatsapp",
     contact_value: digits,
     customer_phone: digits,
+    customer_email: email || null,
     service_name: (service as any).name,
     services: [(service as any).name],
     staff_id: staffRow?.id || null,
@@ -207,6 +212,12 @@ export async function POST(req: NextRequest) {
   if (insErr) {
     if (isUniqueViolation(insErr)) return NextResponse.json({ error: DOUBLE_BOOKING_MESSAGE }, { status: 409 });
     return NextResponse.json({ error: "No se pudo registrar la solicitud." }, { status: 500 });
+  }
+  if (autoConfirmNoDeposit && email) {
+    try {
+      const { sendBookingConfirmationEmail } = await import("@/lib/booking-notify");
+      await sendBookingConfirmationEmail({ appointmentId: reqId });
+    } catch {}
   }
   return NextResponse.json({ ok: true, booking_code: bookingCode, deposit_amount: 0 });
 }

@@ -80,6 +80,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
   const [customStart, setCustomStart] = useState("");
   const [clientName, setClientName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLockRef = useRef(false);
@@ -204,6 +205,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
           staff_id: staffId || null,
           client_name: clientName.trim(),
           phone: normalizePhone(phone),
+          email: email.trim(),
           slot_id: slotId || null,
           starts_at: slotId ? null : chosenIso,
           notes: notes.trim(),
@@ -220,7 +222,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
         return;
       }
       setFeedback({ ok: true, text: `¡Listo! Tu solicitud ${j.booking_code} fue enviada. El estudio la confirmará pronto.` });
-      setClientName(""); setPhone(""); setNotes(""); setSlotId(""); setCustomStart("");
+      setClientName(""); setPhone(""); setEmail(""); setNotes(""); setSlotId(""); setCustomStart("");
       setAvailabilityTick((t) => t + 1);
     } catch (e: any) {
       setFeedback({ ok: false, text: isUniqueViolation(e) ? DOUBLE_BOOKING_MESSAGE : (e?.message || "No se pudo enviar la solicitud.") });
@@ -389,7 +391,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
                 <button key={s.id} type="button" onClick={() => setServiceName(s.name)}
                   className={`text-left rounded-xl border p-4 transition ${serviceName === s.name ? "border-accent bg-accent/10" : "hover:bg-white/5"}`}>
                   <div className="font-medium">{s.name} <span className="text-accent font-semibold">${Number(s.price || 0).toLocaleString("es-AR")}</span></div>
-                  <div className="text-xs text-muted mt-1 flex items-center gap-2"><Clock3 size={12} />{s.duration_minutes || 60} min{s.description ? `  ? ${s.description}` : ""}</div>
+                  <div className="text-xs text-muted mt-1 flex items-center gap-2"><Clock3 size={12} />{s.duration_minutes || 60} min{s.description ? ` ? ${s.description}` : ""}</div>
                 </button>
               ))}
               {services.length === 0 ? <p className="text-sm text-muted col-span-full">El estudio todavía no publicó servicios activos.</p> : null}
@@ -451,6 +453,10 @@ export default function BookingPortal({ slug }: { slug: string }) {
               <label className="block"><div className="label">Tu nombre</div><input className="input" value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Nombre y apellido" /></label>
               <label className="block"><div className="label">Celular (WhatsApp)</div><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="381 4123456" inputMode="tel" /></label>
             </div>
+            <label className="block">
+              <div className="label">Correo electr?nico (para recibir tu comprobante autom?tico)</div>
+              <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" inputMode="email" autoComplete="email" />
+            </label>
             <label className="block"><div className="label">Notas (opcional)</div><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Detalles para el estudio" /></label>
 
             {deposit !== null && deposit > 0 ? (

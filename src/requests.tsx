@@ -14,6 +14,8 @@ import { AuthCtx } from './auth';
 
 import { SITE_URL, SUPABASE_URL } from './config';
 
+const PANEL_URL = 'https://panel-five-ecru.vercel.app';
+
 import { S, DataCtx, Btn, Sheet } from './ui';
 
 import { Client, JobItem, StaffMember, listClients, listJobs, listServices, listStaff, saveClient, createJob, updateJob, getJobServiceIds, findScheduleConflict } from './db';
@@ -30,6 +32,7 @@ export interface Req {
 
   deposit_status?: string | null; approval_status?: string | null;
   deposit_amount?: number | null; staff_id?: string | null; staff_name?: string | null; commission_amount?: number | null;
+  booking_code?: string | null; public_slug?: string | null; customer_email?: string | null;
 
 }
 
@@ -93,7 +96,12 @@ function openWhatsApp(phone: string, text: string) {
 
   if (!number) return;
 
-  Linking.openURL(`https://wa.me/${number}?text=${encodeURIComponent(text)}`).catch(() => undefined);
+  const url = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+  if (typeof window !== 'undefined' && (window as any).open) {
+    (window as any).open(url, '_blank');
+    return;
+  }
+  Linking.openURL(url).catch(() => undefined);
 
 }
 
@@ -159,20 +167,24 @@ async function markRescheduleNotified(r: RescheduleRow, ownerId: string) {
 
 
 
-function confirmationMessage(r: Req, business: string) {
+function confirmationMessage(r: Req, business: string, staffName?: string | null) {
   const d = new Date(r.slot_starts_at);
-  const manage = r.manage_token ? `${SITE_URL}/?gestion=${r.manage_token}` : '';
+  const portal = r.public_slug ? `${PANEL_URL}/reservar/${r.public_slug}` : '';
+  const manage = r.manage_token ? `${SITE_URL}/?gestion=${r.manage_token}` : portal;
   return [
     `Hola ${r.client_name}!`,
-    `Tu turno en ${business} quedó confirmado.`,
+    `Tu turno en ${business} qued\u00f3 confirmado.`,
     '',
-    `Día: ${DAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()}`,
+    `D\u00eda: ${DAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()}`,
     `Hora: ${fmtTime(r.slot_starts_at)} hs`,
-    `Servicios: ${r.services.join(', ')}`,
+    `Servicio: ${(r.services || []).join(', ') || '-'}`,
+    staffName ? `Profesional: ${staffName}` : null,
+    r.booking_code ? `C\u00f3digo: ${r.booking_code}` : null,
+    '',
+    manage ? `Pod\u00e9s ver o gestionar tu turno ac\u00e1: ${manage}` : 'Si necesit\u00e1s reprogramar, avisanos con tiempo.',
     '',
     'Gracias por elegirnos, te esperamos!',
-    manage ? `Podés reprogramar o cancelar desde acá: ${manage}` : 'Si necesitas reprogramar, avisanos con tiempo.',
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
 async function registerLocal(r: Req, st?: StaffMember | null) {
@@ -283,7 +295,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
   const [dismissed, setDismissed] = useState<string[]>([]);
 
-  const [confirm, setConfirm] = useState<Req | null>(null);
+
 
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -531,7 +543,9 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
       } catch { manageToken = null; }
 
-      await registerLocal(r, chosen);
+      const acceptedReq: Req = { ...r, ...(staffPayload || {}), status: 'accepted', approval_status: 'approved', manage_token: typeof manageToken === 'string' ? manageToken : r.manage_token };
+
+      await registerLocal(acceptedReq, chosen);
 
       if (await enableReminders()) await scheduleJobReminders(await listJobs());
 
@@ -541,7 +555,19 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
       setListOpen(false);
 
-      setConfirm({ ...r, status: 'accepted', approval_status: 'approved', manage_token: typeof manageToken === 'string' ? manageToken : r.manage_token });
+      const msg = confirmationMessage(acceptedReq, business, staffPayload?.staff_name || chosen?.name || r.staff_name || null);
+      if (r.contact_type === 'whatsapp' && digits(r.contact_value)) {
+        openWhatsApp(r.contact_value, msg);
+      } else if (r.customer_email) {
+        Linking.openURL(`mailto:${String(r.customer_email)}?subject=${encodeURIComponent('Tu turno está confirmado')}&body=${encodeURIComponent(msg)}`).catch(() => undefined);
+      }
+      if (r.customer_email) {
+        void fetch(`${PANEL_URL}/api/booking/notify-confirmed`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appointment_id: r.id, owner_id: owner }),
+        }).catch(() => undefined);
+      }
 
     } catch (e: any) {
 
@@ -609,9 +635,8 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
 
 
-  const single = !listOpen && !confirm && shown.length === 1 && !dismissed.includes(shown[0].id) ? shown[0] : null;
+  const single = !listOpen && shown.length === 1 && !dismissed.includes(shown[0].id) ? shown[0] : null;
 
-  const msg = confirm ? confirmationMessage(confirm, business) : '';
 
 
 
@@ -650,40 +675,6 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
       <Sheet visible={listOpen} title={`Solicitudes (${shown.length})`} onClose={() => setListOpen(false)}>
 
         {shown.length ? shown.map((r) => <ReqCard key={r.id} r={r} staff={staff} onAccept={(st) => accept(r, st)} onReject={() => reject(r)} busy={busyId === r.id} />) : <Text style={S.sub}>No hay solicitudes pendientes.</Text>}
-
-      </Sheet>
-
-      <Sheet visible={!!confirm} title="Turno aceptado" onClose={() => setConfirm(null)}>
-
-        {confirm ? (
-
-          <>
-
-            <Text style={[S.sub, { marginBottom: 12 }]}>El turno ya está en tu Agenda. Enviá la confirmación a {confirm.client_name}:</Text>
-
-            <View style={S.card}><Text selectable style={{ color: C.text, lineHeight: 21 }}>{msg}</Text></View>
-
-            {confirm.contact_type === 'whatsapp' ? (
-
-              <Btn title="Enviar por WhatsApp" onPress={() => openWhatsApp(confirm.contact_value, msg)} />
-
-            ) : (
-
-              <Btn title="Enviar por mail" onPress={() => Linking.openURL(`mailto:${confirm.contact_value}?subject=${encodeURIComponent('Tu turno está confirmado')}&body=${encodeURIComponent(msg)}`)} />
-
-            )}
-
-            {confirm.manage_token ? (
-
-              <Btn kind="ghost" title="Abrir enlace de gestión" onPress={() => Linking.openURL(`${SITE_URL}/?gestion=${confirm.manage_token}`).catch(() => Alert.alert('No se pudo abrir el enlace'))} style={{ marginTop: 10 }} />
-
-            ) : null}
-
-            <Btn kind="ghost" title="Listo" onPress={() => setConfirm(null)} style={{ marginTop: 10 }} />
-
-          </>
-
-        ) : null}
 
       </Sheet>
 
