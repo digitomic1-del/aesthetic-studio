@@ -120,10 +120,61 @@ export async function POST(req: NextRequest) {
   try {
     if (topic === "payment" || topic === "payment.created" || url.searchParams.get("type") === "payment") {
       const payment = await mpGet(`/v1/payments/${id}`);
-      const userId = String(payment?.external_reference || payment?.metadata?.user_id || "");
-      if (!userId) return NextResponse.json({ ok: true, ignored: "no_user" });
+      const externalRef = String(payment?.external_reference || payment?.metadata?.user_id || "");
       const status = mapStatus(String(payment?.status || "pending"));
       const admin = createAdminClient();
+
+      // Se?a de turno: deposit:${requestId}
+      if (externalRef.startsWith("deposit:")) {
+        const requestId = externalRef.slice("deposit:".length).trim();
+        if (!requestId) return NextResponse.json({ ok: true, ignored: "no_deposit_request" });
+        const { data: appt, error: apptErr } = await admin
+          .from("appointment_requests")
+          .select("id,owner,status,deposit_status,approval_status")
+          .eq("id", requestId)
+          .maybeSingle();
+        if (apptErr || !appt?.id) return NextResponse.json({ ok: true, ignored: "deposit_not_found" });
+
+        const now = new Date().toISOString();
+        const patch: any = {
+          mp_deposit_payment_id: String(payment?.id || id),
+          deposit_amount_paid: Number(payment?.transaction_amount || 0) || undefined,
+          updated_at: now,
+        };
+
+        if (status === "approved") {
+          const { data: settings } = await admin
+            .from("booking_settings")
+            .select("auto_accept_deposits, auto_accept_bookings")
+            .eq("owner", appt.owner)
+            .maybeSingle();
+          const autoAccept = Boolean((settings as any)?.auto_accept_deposits) || Boolean((settings as any)?.auto_accept_bookings);
+          patch.deposit_status = "paid";
+          patch.deposit_paid_at = now;
+          if (autoAccept) {
+            patch.status = "confirmed";
+            patch.approval_status = "approved";
+            patch.approved_at = now;
+          } else {
+            patch.status = "pending";
+            patch.approval_status = "pending_approval";
+          }
+        } else if (status === "pending") {
+          patch.deposit_status = "pending";
+          if (!appt.status || appt.status === "pending_payment") patch.status = "pending_payment";
+        } else {
+          patch.deposit_status = status === "cancelled" ? "cancelled" : "rejected";
+          patch.status = "cancelled";
+          patch.approval_status = "rejected";
+        }
+
+        const { error: upErr } = await admin.from("appointment_requests").update(patch).eq("id", requestId);
+        if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 });
+        return NextResponse.json({ ok: true, handled: "deposit", auto_accept: patch.status === "confirmed" });
+      }
+
+      const userId = externalRef;
+      if (!userId) return NextResponse.json({ ok: true, ignored: "no_user" });
       const { data: prof } = await admin.from("panel_profiles").select("email").eq("id", userId).maybeSingle();
       await applyPayment({
         userId,

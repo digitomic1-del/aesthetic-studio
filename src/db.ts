@@ -3,13 +3,15 @@ import { File, Directory, Paths } from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface Client { id: number; name: string; phone: string; notes: string }
-export interface Supply { id: number; name: string; cost: number; uses_total: number; stock: number }
+export interface Supply { id: number; name: string; cost: number; uses_total: number; stock: number; min_stock: number }
+export type PaymentMethod = 'efectivo' | 'transferencia' | 'mercadopago' | 'otro';
+export interface CashMovement { id: number; kind: 'income' | 'expense'; amount: number; method: PaymentMethod; note: string; date: string; }
 export interface RecipeItem { supply_id: number; name: string; uses: number; unit: number }
 export interface ServiceFull { id: number; name: string; price: number; active: number; cost: number; recipe: RecipeItem[] }
 export interface JobItem {
   id: number; client_id: number | null; client_name: string | null; date: string;
   photo: string | null; details: string; price: number; cost: number; voided: number; services: string;
-  status: string; voided_at: string | null; catalog_item_id: string | null; catalog_skipped: number; request_id: string | null;
+  status: string; voided_at: string | null; catalog_item_id: string | null; catalog_skipped: number; request_id: string | null; payment_method: PaymentMethod;
 }
 export interface Settings { target: number; mode: 'priority' | 'percent'; pct: number }
 
@@ -50,6 +52,13 @@ CREATE TABLE IF NOT EXISTS clients(id INTEGER PRIMARY KEY AUTOINCREMENT, name TE
   `,
   `
   ALTER TABLE services ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+  `,
+  // 6: pack 1 - medios de pago y stock m?nimo local
+  `
+  ALTER TABLE jobs ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'efectivo';
+  ALTER TABLE supplies ADD COLUMN min_stock REAL NOT NULL DEFAULT 0;
+  CREATE TABLE IF NOT EXISTS cash_movements(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK(kind IN ('income','expense')), amount REAL NOT NULL, method TEXT NOT NULL DEFAULT 'efectivo', note TEXT NOT NULL DEFAULT '', date TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_cash_movements_date ON cash_movements(date);
   `,
 ];
 
@@ -230,14 +239,15 @@ export async function deleteClient(id: number) {
 /* ---------- Insumos ---------- */
 export async function listSupplies(): Promise<Supply[]> {
   const db = await getDb();
-  return db.getAllAsync<Supply>('SELECT * FROM supplies ORDER BY name COLLATE NOCASE');
+  return db.getAllAsync<Supply>('SELECT id, name, cost, uses_total, stock, COALESCE(min_stock,0) as min_stock FROM supplies ORDER BY name COLLATE NOCASE');
 }
-export async function saveSupply(s: { id?: number; name: string; cost: number; uses_total: number; stock: number }) {
+export async function saveSupply(s: { id?: number; name: string; cost: number; uses_total: number; stock: number; min_stock?: number }) {
   const db = await getDb();
+  const minStock = Number(s.min_stock || 0);
   if (s.id) {
-    await db.runAsync('UPDATE supplies SET name=?, cost=?, uses_total=?, stock=? WHERE id=?', [s.name, s.cost, s.uses_total, s.stock, s.id]);
+    await db.runAsync('UPDATE supplies SET name=?, cost=?, uses_total=?, stock=?, min_stock=? WHERE id=?', [s.name, s.cost, s.uses_total, s.stock, minStock, s.id]);
   } else {
-    await db.runAsync('INSERT INTO supplies(name, cost, uses_total, stock) VALUES (?,?,?,?)', [s.name, s.cost, s.uses_total, s.stock]);
+    await db.runAsync('INSERT INTO supplies(name, cost, uses_total, stock, min_stock) VALUES (?,?,?,?,?)', [s.name, s.cost, s.uses_total, s.stock, minStock]);
   }
 }
 export async function deleteSupply(id: number) {
@@ -372,11 +382,11 @@ async function applyUsage(db: SQLite.SQLiteDatabase, jobId: number, serviceIds: 
 }
 
 export async function updateJob(p: {
-  id: number; clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean; requestId?: string | null; ignoreConflict?: boolean;
+  id: number; clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean; requestId?: string | null; ignoreConflict?: boolean; paymentMethod?: PaymentMethod;
 }): Promise<void> {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
-    const cur = await db.getFirstAsync<{ status: string; voided: number; photo: string | null; request_id: string | null }>('SELECT status, voided, photo, request_id FROM jobs WHERE id = ?', [p.id]);
+    const cur = await db.getFirstAsync<{ status: string; voided: number; photo: string | null; request_id: string | null; payment_method: string | null }>('SELECT status, voided, photo, request_id, payment_method FROM jobs WHERE id = ?', [p.id]);
     if (!cur || cur.voided) return;
     let photoName = cur.photo;
     if (p.photo === null) {
@@ -415,9 +425,10 @@ export async function updateJob(p: {
       cost = await applyUsage(db, p.id, p.serviceIds);
     }
     const requestId = p.requestId === undefined ? cur.request_id : p.requestId;
+    const paymentMethod = p.paymentMethod || (cur as any).payment_method || 'efectivo';
     await db.runAsync(
-      'UPDATE jobs SET client_id=?, date=?, photo=?, details=?, price=?, cost=?, status=?, request_id=? WHERE id=?',
-      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, cost, nextStatus, requestId, p.id]
+      'UPDATE jobs SET client_id=?, date=?, photo=?, details=?, price=?, cost=?, status=?, request_id=?, payment_method=? WHERE id=?',
+      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, cost, nextStatus, requestId, paymentMethod, p.id]
     );
   });
 }
@@ -437,7 +448,7 @@ export async function findScheduleConflict(date: Date, excludeId?: number) {
 }
 
 export async function createJob(p: {
-  clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean; requestId?: string | null;
+  clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean; requestId?: string | null; ignoreConflict?: boolean; paymentMethod?: PaymentMethod;
 }): Promise<number> {
   const db = await getDb();
   const photoName = p.photo ? persistPhoto(p.photo) : null;
@@ -449,8 +460,8 @@ export async function createJob(p: {
   let jobId = 0;
   await db.withTransactionAsync(async () => {
     const ins = await db.runAsync(
-      'INSERT INTO jobs(client_id, date, photo, details, price, cost, status, request_id) VALUES (?,?,?,?,?,0,?,?)',
-      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, scheduled ? 'scheduled' : 'done', p.requestId ?? null]
+      'INSERT INTO jobs(client_id, date, photo, details, price, cost, status, request_id, payment_method) VALUES (?,?,?,?,?,0,?,?,?)',
+      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, scheduled ? 'scheduled' : 'done', p.requestId ?? null, p.paymentMethod || 'efectivo']
     );
     jobId = ins.lastInsertRowId;
     for (const sid of p.serviceIds) {
@@ -467,14 +478,14 @@ export async function createJob(p: {
 }
 
 /** Pasa un turno pendiente a realizado: descuenta stock y congela el costo. */
-export async function completeJob(id: number) {
+export async function completeJob(id: number, paymentMethod?: PaymentMethod) {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
     const j = await db.getFirstAsync<{ status: string; voided: number }>('SELECT status, voided FROM jobs WHERE id = ?', [id]);
     if (!j || j.voided || j.status !== 'scheduled') return;
     const rows = await db.getAllAsync<{ service_id: number }>('SELECT service_id FROM job_services WHERE job_id = ? AND service_id IS NOT NULL', [id]);
     const cost = await applyUsage(db, id, rows.map((r) => r.service_id));
-    await db.runAsync("UPDATE jobs SET status = 'done', cost = ? WHERE id = ?", [cost, id]);
+    await db.runAsync("UPDATE jobs SET status = 'done', cost = ?, payment_method = COALESCE(?, payment_method, 'efectivo') WHERE id = ?", [cost, paymentMethod || null, id]);
   });
 }
 
@@ -509,7 +520,7 @@ export async function restoreJob(id: number): Promise<boolean> {
 /* ---------- Backup / restauración (portapapeles) ---------- */
 export async function exportData(): Promise<string> {
   const db = await getDb();
-  const [clients, supplies, services, recipe, jobs, jobServices, jobUsage, settings] = await Promise.all([
+  const [clients, supplies, services, recipe, jobs, jobServices, jobUsage, settings, cashMovements] = await Promise.all([
     db.getAllAsync('SELECT * FROM clients ORDER BY id'),
     db.getAllAsync('SELECT * FROM supplies ORDER BY id'),
     db.getAllAsync('SELECT * FROM services ORDER BY id'),
@@ -518,10 +529,11 @@ export async function exportData(): Promise<string> {
     db.getAllAsync('SELECT * FROM job_services'),
     db.getAllAsync('SELECT * FROM job_usage'),
     db.getAllAsync('SELECT * FROM settings'),
+    db.getAllAsync('SELECT * FROM cash_movements ORDER BY id').catch(() => []),
   ]);
   return JSON.stringify({
-    app: 'aesthetic-studio', version: 2, exportedAt: new Date().toISOString(),
-    clients, supplies, services, recipe, jobs, job_services: jobServices, job_usage: jobUsage, settings,
+    app: 'aesthetic-studio', version: 3, exportedAt: new Date().toISOString(),
+    clients, supplies, services, recipe, jobs, job_services: jobServices, job_usage: jobUsage, settings, cash_movements: cashMovements,
   }, null, 2);
 }
 
@@ -538,16 +550,17 @@ export async function importData(text: string): Promise<{ clients: number; jobs:
   }
   const db = await getDb();
   await db.withTransactionAsync(async () => {
-    for (const t of ['job_usage', 'job_services', 'jobs', 'recipe', 'services', 'supplies', 'clients']) {
+    for (const t of ['job_usage', 'job_services', 'jobs', 'recipe', 'services', 'supplies', 'clients', 'cash_movements']) {
       await db.runAsync(`DELETE FROM ${t}`);
     }
     for (const r of data.clients) await db.runAsync('INSERT INTO clients(id,name,phone,notes) VALUES (?,?,?,?)', [r.id, r.name, r.phone ?? '', r.notes ?? '']);
-    for (const r of data.supplies ?? []) await db.runAsync('INSERT INTO supplies(id,name,cost,uses_total,stock) VALUES (?,?,?,?,?)', [r.id, r.name, r.cost, r.uses_total, r.stock]);
+    for (const r of data.supplies ?? []) await db.runAsync('INSERT INTO supplies(id,name,cost,uses_total,stock,min_stock) VALUES (?,?,?,?,?,?)', [r.id, r.name, r.cost, r.uses_total, r.stock, Number(r.min_stock || 0)]);
     for (const r of data.services ?? []) await db.runAsync('INSERT INTO services(id,name,price) VALUES (?,?,?)', [r.id, r.name, r.price]);
     for (const r of data.recipe ?? []) await db.runAsync('INSERT INTO recipe(service_id,supply_id,uses) VALUES (?,?,?)', [r.service_id, r.supply_id, r.uses]);
-    for (const r of data.jobs) await db.runAsync('INSERT INTO jobs(id,client_id,date,photo,details,price,cost,voided,status,voided_at,catalog_item_id,catalog_skipped,request_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [r.id, r.client_id ?? null, r.date, r.photo ?? null, r.details ?? '', r.price, r.cost, r.voided ?? 0, r.status ?? 'done', r.voided_at ?? null, r.catalog_item_id ?? null, r.catalog_skipped ?? 0, r.request_id ?? null]);
+    for (const r of data.jobs) await db.runAsync('INSERT INTO jobs(id,client_id,date,photo,details,price,cost,voided,status,voided_at,catalog_item_id,catalog_skipped,request_id,payment_method) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [r.id, r.client_id ?? null, r.date, r.photo ?? null, r.details ?? '', r.price, r.cost, r.voided ?? 0, r.status ?? 'done', r.voided_at ?? null, r.catalog_item_id ?? null, r.catalog_skipped ?? 0, r.request_id ?? null, r.payment_method ?? 'efectivo']);
     for (const r of data.job_services ?? []) await db.runAsync('INSERT INTO job_services(job_id,service_id,name,price) VALUES (?,?,?,?)', [r.job_id, r.service_id ?? null, r.name, r.price]);
     for (const r of data.job_usage ?? []) await db.runAsync('INSERT INTO job_usage(job_id,supply_id,uses) VALUES (?,?,?)', [r.job_id, r.supply_id, r.uses]);
+    for (const r of data.cash_movements ?? []) await db.runAsync('INSERT INTO cash_movements(id,kind,amount,method,note,date) VALUES (?,?,?,?,?,?)', [r.id, r.kind, r.amount, r.method ?? 'efectivo', r.note ?? '', r.date]);
     for (const r of data.settings ?? []) {
       if (r && typeof r.key === 'string') await db.runAsync('INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)', [r.key, r.value ?? '']);
     }
@@ -556,9 +569,28 @@ export async function importData(text: string): Promise<{ clients: number; jobs:
   return { clients: data.clients.length, jobs: data.jobs.length };
 }
 
-export async function balanceJobs(): Promise<{ date: string; price: number; cost: number }[]> {
+export async function balanceJobs(): Promise<{ date: string; price: number; cost: number; payment_method: PaymentMethod }[]> {
   const db = await getDb();
-  return db.getAllAsync('SELECT date, price, cost FROM jobs WHERE voided = 0 AND status = \'done\'');
+  return db.getAllAsync("SELECT date, price, cost, COALESCE(payment_method,'efectivo') as payment_method FROM jobs WHERE voided = 0 AND status = 'done'");
+}
+
+export async function listCashMovements(): Promise<CashMovement[]> {
+  const db = await getDb();
+  return db.getAllAsync<CashMovement>("SELECT id, kind, amount, method as method, note, date FROM cash_movements ORDER BY date DESC, id DESC");
+}
+
+export async function saveCashMovement(m: { id?: number; kind: 'income' | 'expense'; amount: number; method: PaymentMethod; note: string; date: Date }) {
+  const db = await getDb();
+  if (m.id) {
+    await db.runAsync('UPDATE cash_movements SET kind=?, amount=?, method=?, note=?, date=? WHERE id=?', [m.kind, m.amount, m.method, m.note, m.date.toISOString(), m.id]);
+  } else {
+    await db.runAsync('INSERT INTO cash_movements(kind, amount, method, note, date) VALUES (?,?,?,?,?)', [m.kind, m.amount, m.method, m.note, m.date.toISOString()]);
+  }
+}
+
+export async function deleteCashMovement(id: number) {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM cash_movements WHERE id=?', [id]);
 }
 
 /* ---------- Datos de ejemplo / reinicio ---------- */
@@ -589,7 +621,7 @@ async function db_insertSupply(name: string, cost: number, uses: number, stock: 
 export async function resetAll() {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
-    for (const t of ['job_usage', 'job_services', 'jobs', 'recipe', 'services', 'supplies', 'clients']) {
+    for (const t of ['job_usage', 'job_services', 'jobs', 'recipe', 'services', 'supplies', 'clients', 'cash_movements']) {
       await db.runAsync(`DELETE FROM ${t}`);
     }
   });

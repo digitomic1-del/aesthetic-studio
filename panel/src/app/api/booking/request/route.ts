@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
 
   const [{ data: settings }, { data: appCfg }] = await Promise.all([
     admin.from("booking_settings")
-      .select("deposit_amount,deposit_required,mp_access_token,mp_user_id")
+      .select("deposit_amount,deposit_required,mp_access_token,mp_user_id,auto_accept_bookings,auto_accept_deposits")
       .eq("owner", prof.owner)
       .maybeSingle(),
     admin.from("apps")
@@ -123,6 +123,8 @@ export async function POST(req: NextRequest) {
   const applicationFee = depositAmount > 0 ? Math.round((depositAmount * feePercent) / 100 * 100) / 100 : 0;
   const requiresDeposit = depositAmount > 0 && ((settings as any)?.deposit_required !== false || prof.deposit_mode === "percent");
 
+  const autoAcceptBookings = Boolean((settings as any)?.auto_accept_bookings) || Boolean((settings as any)?.auto_accept_deposits);
+  const autoConfirmNoDeposit = !requiresDeposit && autoAcceptBookings;
   const insertRow = {
     id: reqId,
     owner: prof.owner,
@@ -137,12 +139,12 @@ export async function POST(req: NextRequest) {
     service_name: (service as any).name,
     services: [(service as any).name],
     notes: notes || null,
-    status: requiresDeposit ? "pending_payment" : "pending",
+    status: requiresDeposit ? "pending_payment" : (autoConfirmNoDeposit ? "confirmed" : "pending"),
     deposit_status: requiresDeposit ? "pending" : "not_required",
     deposit_provider: requiresDeposit ? "mercadopago" : null,
     deposit_amount: depositAmount,
     booking_code: bookingCode,
-    approval_status: "not_required",
+    approval_status: requiresDeposit ? "not_required" : (autoConfirmNoDeposit ? "approved" : "not_required"),
   };
 
   if (requiresDeposit) {

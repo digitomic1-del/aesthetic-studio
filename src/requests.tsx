@@ -13,6 +13,7 @@ import { enableReminders, scheduleJobReminders } from './notifications';
 export interface Req {
   id: string; slot_id: string | null; slot_starts_at: string; client_name: string; contact_type: 'whatsapp' | 'email';
   contact_value: string; services: string[]; catalog_title: string | null; notes: string | null; status: string; created_at: string; manage_token?: string | null;
+  deposit_status?: string | null; approval_status?: string | null;
 }
 interface RescheduleRow extends Req {
   last_rescheduled_at: string;
@@ -82,7 +83,7 @@ function confirmationMessage(r: Req, business: string) {
   const manage = r.manage_token ? `${SITE_URL}/?gestion=${r.manage_token}` : '';
   return [
     `¡Hola ${r.client_name}!`,
-    `Tu turno en ${business} quedó confirmado.`,
+    `Tu turno en ${business} qued? confirmado.`,
     '',
     `📅 ${DAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()}`,
     `🕒 ${fmtTime(r.slot_starts_at)} hs`,
@@ -95,31 +96,39 @@ function confirmationMessage(r: Req, business: string) {
 
 /** Al aceptar: se crea (o reutiliza) la clienta y se agenda el turno pendiente en la Agenda local. */
 async function registerLocal(r: Req) {
-  try {
-    const last10 = r.contact_type === 'whatsapp' ? r.contact_value.slice(-10) : '';
-    const clients = await listClients('');
-    const found = last10 ? clients.find((c) => c.phone.replace(/\D/g, '').slice(-10) === last10) : clients.find((c) => c.name.toLowerCase() === r.client_name.toLowerCase());
-    const clientId = found ? found.id : await saveClient({ name: r.client_name, phone: last10, notes: r.contact_type === 'email' ? `Mail: ${r.contact_value}` : '' });
-    const svcs = await listServices();
-    const matched = r.services.map((n) => svcs.find((s) => s.name.toLowerCase() === n.toLowerCase())).filter((s): s is NonNullable<typeof s> => !!s);
-    const details = [r.catalog_title ? `Diseño elegido: ${r.catalog_title}` : '', r.notes ? `Pedido: ${r.notes}` : '', matched.length < r.services.length ? `Servicios solicitados: ${r.services.join(', ')}` : '']
-      .filter(Boolean).join('\n');
-    await createJob({ clientId, serviceIds: matched.map((s) => s.id), date: new Date(r.slot_starts_at), photo: null, details, price: matched.reduce((a, s) => a + s.price, 0), scheduled: true, requestId: r.id });
-  } catch {}
+  const last10 = r.contact_type === 'whatsapp' ? r.contact_value.slice(-10) : '';
+  const clients = await listClients('');
+  const found = last10 ? clients.find((c) => c.phone.replace(/\D/g, '').slice(-10) === last10) : clients.find((c) => c.name.toLowerCase() === r.client_name.toLowerCase());
+  const clientId = found ? found.id : await saveClient({ name: r.client_name, phone: last10, notes: r.contact_type === 'email' ? `Mail: ${r.contact_value}` : '' });
+  const svcs = await listServices();
+  const matched = r.services.map((n) => svcs.find((s) => s.name.toLowerCase() === n.toLowerCase())).filter((s): s is NonNullable<typeof s> => !!s);
+  const details = [r.catalog_title ? `Dise?o elegido: ${r.catalog_title}` : '', r.notes ? `Pedido: ${r.notes}` : '', matched.length < r.services.length ? `Servicios solicitados: ${r.services.join(', ')}` : '']
+    .filter(Boolean).join('\n');
+  const jobs = await listJobs();
+  const existing = jobs.find((j) => j.request_id === r.id && !j.voided);
+  if (existing) {
+    const serviceIds = await getJobServiceIds(existing.id);
+    await updateJob({ id: existing.id, clientId, serviceIds: serviceIds.length ? serviceIds : matched.map((s) => s.id), date: new Date(r.slot_starts_at), photo: existing.photo, details: details || existing.details, price: matched.reduce((a, s) => a + s.price, 0) || existing.price, scheduled: true, requestId: r.id, ignoreConflict: true });
+    return;
+  }
+  await createJob({ clientId, serviceIds: matched.map((s) => s.id), date: new Date(r.slot_starts_at), photo: null, details, price: matched.reduce((a, s) => a + s.price, 0), scheduled: true, requestId: r.id, ignoreConflict: true });
 }
 
-function ReqCard({ r, onAccept, onReject }: { r: Req; onAccept: () => void; onReject: () => void }) {
+function ReqCard({ r, onAccept, onReject, busy }: { r: Req; onAccept: () => void; onReject: () => void; busy?: boolean }) {
+  const deposit = String(r.deposit_status || 'none');
+  const depositLabel = deposit === 'paid' ? 'Se?a pagada' : deposit === 'pending' ? 'Se?a pendiente' : null;
   return (
     <View style={S.card}>
       <Text style={S.title}>{r.client_name}</Text>
       <Text style={S.sub}>{when(r.slot_starts_at)}</Text>
       <Text style={[S.sub, { marginTop: 6 }]}>Servicios: {r.services.join(', ')}</Text>
-      {r.catalog_title ? <Text style={S.sub}>Diseño: {r.catalog_title}</Text> : null}
+      {r.catalog_title ? <Text style={S.sub}>Dise?o: {r.catalog_title}</Text> : null}
       {r.notes ? <Text style={S.sub}>Comentarios: {r.notes}</Text> : null}
       <Text style={[S.small, { marginTop: 6 }]}>{r.contact_type === 'whatsapp' ? 'WhatsApp' : 'Mail'}: {r.contact_type === 'whatsapp' ? `+${r.contact_value}` : r.contact_value}</Text>
+      {depositLabel ? <Text style={[S.small, { marginTop: 4, color: deposit === 'paid' ? '#34d399' : C.sub }]}>{depositLabel}</Text> : null}
       <View style={[S.row, { gap: 10, marginTop: 12 }]}>
-        <Btn title="Aceptar" onPress={onAccept} style={{ flex: 1 }} />
-        <Btn kind="ghost" title="No aceptar" onPress={onReject} style={{ flex: 1 }} />
+        <Btn title={busy ? 'Aceptando...' : 'Aceptar'} onPress={onAccept} disabled={!!busy} style={{ flex: 1 }} />
+        <Btn kind="ghost" title="No aceptar" onPress={onReject} disabled={!!busy} style={{ flex: 1 }} />
       </View>
     </View>
   );
@@ -132,6 +141,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const [listOpen, setListOpen] = useState(false);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<Req | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const shown = session ? pending : [];
   const business = profile ? profile.business_name : 'el estudio';
@@ -139,7 +149,12 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async (): Promise<void> => {
     if (!session || !profile?.id) return;
     const owner = profile.id;
-    const { data } = await supabase.from('appointment_requests').select('*').eq('owner', owner).eq('status', 'pending').order('created_at');
+    const { data } = await supabase
+      .from('appointment_requests')
+      .select('*')
+      .eq('owner', owner)
+      .in('status', ['pending', 'pending_approval'])
+      .order('created_at');
     setPending((data as Req[] | null) ?? []);
 
     const { data: moved } = await supabase
@@ -206,31 +221,72 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
   const accept = async (r: Req) => {
     const owner = profile?.id;
-    if (!owner) return;
-    const conflict = await findScheduleConflict(new Date(r.slot_starts_at));
-    if (conflict) {
-      return Alert.alert('Horario ocupado', 'Ya tenés un turno agendado en ese horario. Rechazá la solicitud o reprogramá la agenda antes de aceptar.');
+    if (!owner || busyId) return;
+    setBusyId(r.id);
+    try {
+      const conflict = await findScheduleConflict(new Date(r.slot_starts_at));
+      if (conflict) {
+        Alert.alert('Horario ocupado', 'Ya ten?s un turno agendado en ese horario. Rechaz? la solicitud o reprogram? la agenda antes de aceptar.');
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const { data: updated, error } = await supabase
+        .from('appointment_requests')
+        .update({ status: 'accepted', approval_status: 'approved', updated_at: nowIso })
+        .eq('id', r.id)
+        .eq('owner', owner)
+        .in('status', ['pending', 'pending_approval'])
+        .select('id,status,approval_status')
+        .maybeSingle();
+      if (error) {
+        Alert.alert('No se pudo aceptar', error.message || 'Prob? de nuevo.');
+        return;
+      }
+      if (!updated) {
+        Alert.alert('No se pudo aceptar', 'La solicitud ya no est? pendiente (quiz?s ya fue procesada).');
+        await refresh();
+        return;
+      }
+      let manageToken: string | null = null;
+      try {
+        const rTok = await supabase.rpc('create_manage_token', { p_req: r.id, p_owner: owner });
+        manageToken = typeof (rTok as any)?.data === 'string' ? (rTok as any).data : null;
+      } catch { manageToken = null; }
+      await registerLocal(r);
+      if (await enableReminders()) await scheduleJobReminders(await listJobs());
+      bump();
+      await refresh();
+      setListOpen(false);
+      setConfirm({ ...r, status: 'accepted', approval_status: 'approved', manage_token: typeof manageToken === 'string' ? manageToken : r.manage_token });
+    } catch (e: any) {
+      Alert.alert('No se pudo aceptar', e?.message || 'Prob? de nuevo.');
+    } finally {
+      setBusyId(null);
     }
-    const { error } = await supabase.from('appointment_requests').update({ status: 'accepted' }).eq('id', r.id).eq('owner', owner);
-    if (error) return Alert.alert('No se pudo aceptar', 'Probá de nuevo.');
-    const { data: manageToken } = profile
-      ? await supabase.rpc('create_manage_token', { p_req: r.id, p_owner: profile.id })
-      : { data: null };
-    await registerLocal(r);
-    if (await enableReminders()) await scheduleJobReminders(await listJobs());
-    bump();
-    setPending((p) => p.filter((x) => x.id !== r.id));
-    setListOpen(false);
-    setConfirm({ ...r, manage_token: typeof manageToken === 'string' ? manageToken : r.manage_token });
   };
   const reject = (r: Req) => {
     const owner = profile?.id;
-    if (!owner) return;
-    return Alert.alert('No aceptar el turno', 'El horario vuelve a quedar disponible.', [
+    if (!owner || busyId) return;
+    Alert.alert('No aceptar el turno', 'El horario vuelve a quedar disponible.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'No aceptar', style: 'destructive', onPress: async () => {
-        await supabase.from('appointment_requests').update({ status: 'rejected' }).eq('id', r.id).eq('owner', owner);
-        setPending((p) => p.filter((x) => x.id !== r.id));
+        if (busyId) return;
+        setBusyId(r.id);
+        try {
+          const nowIso = new Date().toISOString();
+          const { error } = await supabase
+            .from('appointment_requests')
+            .update({ status: 'rejected', approval_status: 'rejected', updated_at: nowIso })
+            .eq('id', r.id)
+            .eq('owner', owner)
+            .in('status', ['pending', 'pending_approval']);
+          if (error) { Alert.alert('No se pudo rechazar', error.message || 'Prob? de nuevo.'); return; }
+          await refresh();
+        } catch (e: any) {
+          Alert.alert('No se pudo rechazar', e?.message || 'Prob? de nuevo.');
+        } finally {
+          setBusyId(null);
+        }
       } },
     ]);
   };
@@ -250,12 +306,12 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
                 <X size={22} strokeWidth={1.6} color={C.text} />
               </TouchableOpacity>
             </View>
-            {single ? <ReqCard r={single} onAccept={() => accept(single)} onReject={() => reject(single)} /> : null}
+            {single ? <ReqCard r={single} onAccept={() => accept(single)} onReject={() => reject(single)} busy={busyId === single.id} /> : null}
           </View>
         </View>
       </Modal>
       <Sheet visible={listOpen} title={`Solicitudes (${shown.length})`} onClose={() => setListOpen(false)}>
-        {shown.length ? shown.map((r) => <ReqCard key={r.id} r={r} onAccept={() => accept(r)} onReject={() => reject(r)} />) : <Text style={S.sub}>No hay solicitudes pendientes.</Text>}
+        {shown.length ? shown.map((r) => <ReqCard key={r.id} r={r} onAccept={() => accept(r)} onReject={() => reject(r)} busy={busyId === r.id} />) : <Text style={S.sub}>No hay solicitudes pendientes.</Text>}
       </Sheet>
       <Sheet visible={!!confirm} title="Turno aceptado" onClose={() => setConfirm(null)}>
         {confirm ? (
