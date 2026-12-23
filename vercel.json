@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "dist",
+  "installCommand": "npm ci",
+  "buildCommand": "APP_ENV=production EXPO_PUBLIC_APP_ENV=production npx expo export --platform web && node scripts/pwa-postbuild.mjs",
+  "env": {
+    "APP_ENV": "production",
+    "EXPO_PUBLIC_APP_ENV": "production"
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

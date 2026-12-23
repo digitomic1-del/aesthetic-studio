@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Plus, Camera, Image as ImageIcon, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { C } from '../theme';
 import { money, fmtDT, num, MONTHS } from '../utils';
-import { Client, ServiceFull, JobItem, listJobs, listClients, listServices, saveClient, createJob, updateJob, voidJob, completeJob, restoreJob, getJobServices, getJobServiceIds, photoUri } from '../db';
+import { Client, ServiceFull, JobItem, StaffMember, listJobs, listClients, listServices, listStaff, saveClient, createJob, updateJob, voidJob, completeJob, restoreJob, getJobServices, getJobServiceIds, photoUri } from '../db';
 import { BellButton } from '../requests';
 import { S, DataCtx, Header, Btn, Field, Chip, Sheet, Photo, pickDateTime } from '../ui';
 
@@ -96,11 +96,14 @@ function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: 
   const [touched, setTouched] = useState(!!job);
   const [saving, setSaving] = useState(false);
   const [scheduled, setScheduled] = useState(job ? job.status === 'scheduled' : false);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [staffId, setStaffId] = useState<string | null>((job as any)?.staff_id || null);
 
   useEffect(() => {
     if (!visible) return;
     listClients().then(setClients);
     listServices().then(setServices);
+    listStaff(true).then(setStaff);
     if (job) getJobServiceIds(job.id).then(setSel);
   }, [visible, job]);
 
@@ -130,10 +133,11 @@ function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: 
     setSaving(true);
     try {
       if (newMode) cid = await saveClient({ name: nName.trim(), phone: nPhone.trim(), notes: nNotes.trim() });
+      const st = staff.find((x) => x.id === staffId) || null;
       if (job) {
-        await updateJob({ id: job.id, clientId: cid as number, serviceIds: sel, date, photo, details: details.trim(), price: num(effectivePrice), scheduled });
+        await updateJob({ id: job.id, clientId: cid as number, serviceIds: sel, date, photo, details: details.trim(), price: num(effectivePrice), scheduled, staffId: st?.id || null, staffName: st?.name || '', commissionPercent: st?.commission_percent || 0 });
       } else {
-        await createJob({ clientId: cid as number, serviceIds: sel, date, photo, details: details.trim(), price: num(effectivePrice), scheduled });
+        await createJob({ clientId: cid as number, serviceIds: sel, date, photo, details: details.trim(), price: num(effectivePrice), scheduled, staffId: st?.id || null, staffName: st?.name || '', commissionPercent: st?.commission_percent || 0 });
       }
       bump();
       onClose();
@@ -174,6 +178,17 @@ function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: 
 
       <Text style={[S.label, { marginTop: 12 }]}>Fecha y horario</Text>
       <Btn kind="ghost" title={fmtDT(date.toISOString())} icon={<CalendarDays size={18} color={C.text} />} onPress={() => pickDateTime(date, setDate)} style={{ marginBottom: 14 }} />
+
+      {staff.length ? (
+        <>
+          <Text style={S.label}>Profesional (opcional)</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            <Chip label="Sin asignar" active={!staffId} onPress={() => setStaffId(null)} />
+            {staff.map((st) => <Chip key={st.id} label={`${st.name}${st.role_label ? ` (${st.role_label})` : ''}`} active={staffId === st.id} onPress={() => setStaffId(st.id)} />)}
+          </View>
+          <Text style={[S.small, { marginBottom: 10 }]}>La comisión se calcula al cobrar/realizar el turno.</Text>
+        </>
+      ) : null}
 
       <Text style={S.label}>Foto del trabajo</Text>
       <View style={[S.row, { gap: 12, marginBottom: 14 }]}>

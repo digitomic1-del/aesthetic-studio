@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
   const clientName = String(body?.client_name || "").trim();
   const phone = String(body?.phone || "").trim();
   const slotId = String(body?.slot_id || "").trim() || null;
+  const staffId = String(body?.staff_id || "").trim() || null;
   const notes = String(body?.notes || "").trim().slice(0, 300);
   const startsAtRaw = body?.starts_at ? String(body.starts_at) : "";
 
@@ -73,6 +74,18 @@ export async function POST(req: NextRequest) {
     .eq("name", serviceName)
     .maybeSingle();
   if (!service) return NextResponse.json({ error: "Elegí un servicio activo del estudio." }, { status: 400 });
+
+  let staffRow: any = null;
+  if (staffId) {
+    const { data: st } = await admin.from("studio_staff")
+      .select("id,name,commission_percent")
+      .eq("owner", prof.owner)
+      .eq("id", staffId)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (!st) return NextResponse.json({ error: "El profesional elegido no está disponible." }, { status: 400 });
+    staffRow = st;
+  }
 
   let startsAtIsoResolved = startsAtIso;
   if (slotId) {
@@ -117,6 +130,8 @@ export async function POST(req: NextRequest) {
     ? Number((settings as any)?.deposit_amount || 0)
     : Math.round((servicePrice * percent) / 100 * 100) / 100;
 
+  const commissionPercent = Math.max(0, Math.min(100, Number(staffRow?.commission_percent || 0)));
+  const commissionAmount = Math.round((servicePrice * commissionPercent) / 100 * 100) / 100;
   const reqId = crypto.randomUUID();
   const bookingCode = `AS-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
   const feePercent = (appCfg as any)?.booking_fee_enabled ? Math.max(0, Math.min(50, Number((appCfg as any).booking_fee_percent || 0))) : 0;
@@ -138,6 +153,9 @@ export async function POST(req: NextRequest) {
     customer_phone: digits,
     service_name: (service as any).name,
     services: [(service as any).name],
+    staff_id: staffRow?.id || null,
+    staff_name: staffRow?.name ? String(staffRow.name) : null,
+    commission_amount: commissionAmount,
     notes: notes || null,
     status: requiresDeposit ? "pending_payment" : (autoConfirmNoDeposit ? "confirmed" : "pending"),
     deposit_status: requiresDeposit ? "pending" : "not_required",

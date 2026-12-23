@@ -16,7 +16,7 @@ import { SITE_URL, SUPABASE_URL } from './config';
 
 import { S, DataCtx, Btn, Sheet } from './ui';
 
-import { Client, JobItem, listClients, listJobs, listServices, saveClient, createJob, updateJob, getJobServiceIds, findScheduleConflict } from './db';
+import { Client, JobItem, StaffMember, listClients, listJobs, listServices, listStaff, saveClient, createJob, updateJob, getJobServiceIds, findScheduleConflict } from './db';
 
 import { enableReminders, scheduleJobReminders } from './notifications';
 
@@ -29,6 +29,7 @@ export interface Req {
   contact_value: string; services: string[]; catalog_title: string | null; notes: string | null; status: string; created_at: string; manage_token?: string | null;
 
   deposit_status?: string | null; approval_status?: string | null;
+  deposit_amount?: number | null; staff_id?: string | null; staff_name?: string | null; commission_amount?: number | null;
 
 }
 
@@ -174,7 +175,7 @@ function confirmationMessage(r: Req, business: string) {
   ].join('\n');
 }
 
-async function registerLocal(r: Req) {
+async function registerLocal(r: Req, st?: StaffMember | null) {
 
   const last10 = r.contact_type === 'whatsapp' ? r.contact_value.slice(-10) : '';
 
@@ -200,19 +201,23 @@ async function registerLocal(r: Req) {
 
     const serviceIds = await getJobServiceIds(existing.id);
 
-    await updateJob({ id: existing.id, clientId, serviceIds: serviceIds.length ? serviceIds : matched.map((s) => s.id), date: new Date(r.slot_starts_at), photo: existing.photo, details: details || existing.details, price: matched.reduce((a, s) => a + s.price, 0) || existing.price, scheduled: true, requestId: r.id, ignoreConflict: true });
+    await updateJob({ id: existing.id, clientId, serviceIds: serviceIds.length ? serviceIds : matched.map((s) => s.id), date: new Date(r.slot_starts_at), photo: existing.photo, details: details || existing.details, price: matched.reduce((a, s) => a + s.price, 0) || existing.price, scheduled: true, requestId: r.id, ignoreConflict: true, staffId: st ? st.id : (r.staff_id ?? null), staffName: st ? st.name : (r.staff_name || ''), commissionPercent: st ? Number(st.commission_percent || 0) : 0 });
 
     return;
 
   }
 
-  await createJob({ clientId, serviceIds: matched.map((s) => s.id), date: new Date(r.slot_starts_at), photo: null, details, price: matched.reduce((a, s) => a + s.price, 0), scheduled: true, requestId: r.id, ignoreConflict: true });
+  await createJob({ clientId, serviceIds: matched.map((s) => s.id), date: new Date(r.slot_starts_at), photo: null, details, price: matched.reduce((a, s) => a + s.price, 0), scheduled: true, requestId: r.id, ignoreConflict: true, staffId: st ? st.id : (r.staff_id ?? null), staffName: st ? st.name : (r.staff_name || ''), commissionPercent: st ? Number(st.commission_percent || 0) : 0 });
 
 }
 
 
 
-function ReqCard({ r, onAccept, onReject, busy }: { r: Req; onAccept: () => void; onReject: () => void; busy?: boolean }) {
+function ReqCard({ r, staff, onAccept, onReject, busy }: { r: Req; staff: StaffMember[]; onAccept: (st?: StaffMember | null) => void; onReject: () => void; busy?: boolean }) {
+
+  const [selStaff, setSelStaff] = useState<string | null>(r.staff_id || null);
+
+  const chosen = staff.find((s) => s.id === selStaff) || null;
 
   const deposit = String(r.deposit_status || 'none');
 
@@ -236,9 +241,23 @@ function ReqCard({ r, onAccept, onReject, busy }: { r: Req; onAccept: () => void
 
       {depositLabel ? <Text style={[S.small, { marginTop: 4, color: deposit === 'paid' ? '#34d399' : C.sub }]}>{depositLabel}</Text> : null}
 
+      <Text style={[S.small, { marginTop: 6 }]}>Profesional asignado: {chosen ? chosen.name : (r.staff_name || 'Sin asignar')}</Text>
+
+      {staff.length ? (
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 6 }}>
+
+          <TouchableOpacity onPress={() => setSelStaff(null)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: selStaff ? C.border : C.accent, backgroundColor: selStaff ? 'transparent' : C.accent }}><Text style={{ color: selStaff ? C.text : C.bg, fontSize: 12 }}>Sin asignar</Text></TouchableOpacity>
+
+          {staff.map((s) => <TouchableOpacity key={s.id} onPress={() => setSelStaff(s.id)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: selStaff === s.id ? C.accent : C.border, backgroundColor: selStaff === s.id ? C.accent : 'transparent' }}><Text style={{ color: selStaff === s.id ? C.bg : C.text, fontSize: 12 }}>{s.name}</Text></TouchableOpacity>)}
+
+        </View>
+
+      ) : null}
+
       <View style={[S.row, { gap: 10, marginTop: 12 }]}>
 
-        <Btn title={busy ? 'Aceptando...' : 'Aceptar'} onPress={onAccept} disabled={!!busy} style={{ flex: 1 }} />
+        <Btn title={busy ? 'Aceptando...' : 'Aceptar'} onPress={() => onAccept(chosen)} disabled={!!busy} style={{ flex: 1 }} />
 
         <Btn kind="ghost" title="No aceptar" onPress={onReject} disabled={!!busy} style={{ flex: 1 }} />
 
@@ -268,6 +287,8 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+
 
 
   const shown = session ? pending : [];
@@ -295,6 +316,8 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
       .order('created_at');
 
     setPending((data as Req[] | null) ?? []);
+
+    void listStaff(true).then(setStaff).catch(() => {});
 
 
 
@@ -422,7 +445,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
 
 
-  const accept = async (r: Req) => {
+  const accept = async (r: Req, chosen?: StaffMember | null) => {
 
     const owner = profile?.id;
 
@@ -444,11 +467,31 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
       const nowIso = new Date().toISOString();
 
+      let staffPayload: { staff_id: string; staff_name: string; commission_amount: number } | null = null;
+
+      if (chosen) {
+
+        const { data: stRow, error: stErr } = await supabase.from('studio_staff').select('id,name,commission_percent').eq('owner', owner).eq('id', chosen.id).eq('is_active', true).maybeSingle();
+
+        if (stErr || !stRow) {
+
+          Alert.alert('Profesional no disponible', 'Elegí un profesional activo de tu equipo.');
+
+          return;
+
+        }
+
+        const pct = Math.max(0, Math.min(100, Number((stRow as any).commission_percent || 0)));
+
+        staffPayload = { staff_id: (stRow as any).id, staff_name: String((stRow as any).name || ''), commission_amount: Math.round(Number(r.deposit_amount || 0) * pct / 100 * 100) / 100 };
+
+      }
+
       const { data: updated, error } = await supabase
 
         .from('appointment_requests')
 
-        .update({ status: 'accepted', approval_status: 'approved', updated_at: nowIso })
+        .update({ status: 'accepted', approval_status: 'approved', updated_at: nowIso, ...(staffPayload || {}) })
 
         .eq('id', r.id)
 
@@ -488,7 +531,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
       } catch { manageToken = null; }
 
-      await registerLocal(r);
+      await registerLocal(r, chosen);
 
       if (await enableReminders()) await scheduleJobReminders(await listJobs());
 
@@ -596,7 +639,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
             </View>
 
-            {single ? <ReqCard r={single} onAccept={() => accept(single)} onReject={() => reject(single)} busy={busyId === single.id} /> : null}
+            {single ? <ReqCard r={single} staff={staff} onAccept={(st) => accept(single, st)} onReject={() => reject(single)} busy={busyId === single.id} /> : null}
 
           </View>
 
@@ -606,7 +649,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
       <Sheet visible={listOpen} title={`Solicitudes (${shown.length})`} onClose={() => setListOpen(false)}>
 
-        {shown.length ? shown.map((r) => <ReqCard key={r.id} r={r} onAccept={() => accept(r)} onReject={() => reject(r)} busy={busyId === r.id} />) : <Text style={S.sub}>No hay solicitudes pendientes.</Text>}
+        {shown.length ? shown.map((r) => <ReqCard key={r.id} r={r} staff={staff} onAccept={(st) => accept(r, st)} onReject={() => reject(r)} busy={busyId === r.id} />) : <Text style={S.sub}>No hay solicitudes pendientes.</Text>}
 
       </Sheet>
 

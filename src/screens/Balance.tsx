@@ -122,7 +122,7 @@ function BalanceView() {
   const [period, setPeriod] = useState<Period>('month');
   const [from, setFrom] = useState(new Date());
   const [to, setTo] = useState(new Date());
-  const [jobs, setJobs] = useState<{ date: string; price: number; cost: number }[]>([]);
+  const [jobs, setJobs] = useState<{ date: string; price: number; cost: number; payment_method: any; staff_id: string | null; staff_name: string; commission_amount: number }[]>([]);
   const [cfg, setCfg] = useState<Cfg>({ target: 150000, mode: 'priority', pct: 30 });
   const [targetTxt, setTargetTxt] = useState('150000');
   const [pctTxt, setPctTxt] = useState('30');
@@ -141,9 +141,18 @@ function BalanceView() {
     const gross = inRange.reduce((x, j) => x + j.price, 0);
     const cost = inRange.reduce((x, j) => x + j.cost, 0);
     const quota = inRange.reduce((x, j) => x + j.quota, 0);
+    const commission = inRange.reduce((x, j: any) => x + Number(j.commission_amount || 0), 0);
     const [ma, mb] = periodRange('month', from, to);
     const monthQuota = alloc.filter((j) => j.date >= ma.toISOString() && j.date < mb.toISOString()).reduce((x, j) => x + j.quota, 0);
-    return { gross, cost, quota, net: gross - cost - quota, monthQuota };
+    const byStaff = new Map<string, { name: string; jobs: number; gross: number; commission: number }>();
+    for (const j of inRange as any[]) {
+      const key = j.staff_id || '__none__';
+      const row = byStaff.get(key) || { name: j.staff_name || 'Sin asignar', jobs: 0, gross: 0, commission: 0 };
+      row.jobs += 1; row.gross += Number(j.price || 0); row.commission += Number(j.commission_amount || 0);
+      byStaff.set(key, row);
+    }
+    const staffRows = Array.from(byStaff.values()).filter((r) => r.name !== 'Sin asignar' || r.commission > 0);
+    return { gross, cost, quota, commission, net: gross - cost - quota - commission, monthQuota, staffRows };
   }, [jobs, cfg, period, from, to]);
 
   const progress = cfg.target > 0 ? Math.min(calc.monthQuota / cfg.target, 1) : 0;
@@ -189,10 +198,23 @@ function BalanceView() {
 
       <View style={S.card}><Text style={S.small}>Ingresos brutos</Text><Text style={S.big}>{money(calc.gross)}</Text></View>
       <View style={S.card}><Text style={S.small}>(−) Costo de insumos gastados</Text><Text style={S.big}>{money(calc.cost)}</Text></View>
-      <View style={S.card}><Text style={S.small}>(−) Recaudación de cuota de inversión</Text><Text style={S.big}>{money(calc.quota)}</Text></View>
+            <View style={S.card}><Text style={S.small}>(-) Comisiones de equipo</Text><Text style={S.big}>{money(calc.commission)}</Text></View>
       <View style={[S.card, { borderColor: C.accent }]}>
         <Text style={S.small}>(=) Ganancia neta real a favor</Text>
         <Text style={[S.big, { color: calc.net < 0 ? C.danger : C.text }]}>{money(calc.net)}</Text>
+      </View>
+      <View style={S.card}>
+        <Text style={S.title}>Liquidación de equipo / comisiones</Text>
+        <Text style={[S.small, { marginBottom: 8 }]}>Período seleccionado. La comisión se calcula al realizar/cobrar el turno.</Text>
+        {calc.staffRows.length ? calc.staffRows.map((r) => (
+          <View key={r.name} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.border }}>
+            <View style={[S.row, { justifyContent: 'space-between' }]}>
+              <Text style={S.title}>{r.name}</Text>
+              <Text style={S.amount}>{money(r.commission)}</Text>
+            </View>
+            <Text style={S.small}>{r.jobs} turnos · Generado {money(r.gross)} · Comisión a pagar {money(r.commission)}</Text>
+          </View>
+        )) : <Text style={S.sub}>No hay comisiones registradas en este período.</Text>}
       </View>
     </ScrollView>
   );

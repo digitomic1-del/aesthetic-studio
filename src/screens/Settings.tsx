@@ -5,7 +5,7 @@ import * as Updates from 'expo-updates';
 import * as Clipboard from 'expo-clipboard';
 import { S, DataCtx, Btn, Sheet, Chip, Field } from '../ui';
 import { AuthCtx } from '../auth';
-import { resetAll, exportData, importData, getReminderHours, saveReminderHours, listJobs } from '../db';
+import { resetAll, exportData, importData, getReminderHours, saveReminderHours, listJobs, listStaff, saveStaff, deleteStaff, markStaffSynced } from '../db';
 import { enableReminders, scheduleJobReminders } from '../notifications';
 import { syncCloudBackup } from '../cloudBackup';
 import { checkForUpdate, applyUpdate, checkNativeUpdate, CheckResult } from '../updates';
@@ -35,13 +35,51 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
   const [referral, setReferral] = useState<{ enabled: boolean; days: number; percent: number }>({ enabled: false, days: 0, percent: 0 });
   const [portal, setPortal] = useState({ address_text: '', google_maps_url: '', instagram_url: '', whatsapp_contact: '', schedule_summary: '', bio_description: '' });
   const [portalBusy, setPortalBusy] = useState(false);
+  const [staff, setStaff] = useState<any[]>([]);
+  const [staffName, setStaffName] = useState('');
+  const [staffRole, setStaffRole] = useState('');
+  const [staffCommission, setStaffCommission] = useState('0');
+  const [staffBusy, setStaffBusy] = useState(false);
   const isRealDev = DEV_TOOLS_ENABLED && auth.isRealDeveloper;
   const signal = signalTick >= 0 ? getTelemetrySignal() : null;
+
+  const syncStaffCloud = async (owner: string) => {
+    const local = await listStaff();
+    const pending = local.filter((s) => !s.synced);
+    if (pending.length) {
+      const { error } = await supabase.from('studio_staff').upsert(pending.map((s) => ({
+        id: s.id, owner, name: s.name, role_label: s.role_label || null,
+        commission_percent: Number(s.commission_percent || 0), is_active: Boolean(s.is_active),
+      })), { onConflict: 'id' });
+      if (!error) {
+        for (const s of pending) await markStaffSynced(s.id, s.id);
+      }
+    }
+    const { data: remote } = await supabase.from('studio_staff').select('*').eq('owner', owner);
+    if (remote?.length) {
+      for (const r of remote as any[]) {
+        if (local.some((s) => s.id === r.id && s.synced)) continue;
+        await saveStaff({ id: r.id, name: String(r.name || ''), role_label: String(r.role_label || ''), commission_percent: Number(r.commission_percent || 0), is_active: r.is_active !== false, cloudId: r.id, synced: 1 });
+      }
+    }
+    setStaff(await listStaff());
+  };
 
   useEffect(() => {
     loadTelemetryPref().then(setDiag);
     getReminderHours().then(setReminderHours);
+    listStaff().then(setStaff);
   }, []);
+
+  useEffect(() => {
+    const owner = auth.profile?.id;
+    if (!owner) return;
+    const syncTimer = setTimeout(() => { void syncStaffCloud(owner).catch(() => {}); }, 0);
+    const ch = supabase.channel(`settings-staff-${owner}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_staff', filter: `owner=eq.${owner}` }, () => { void syncStaffCloud(owner).catch(() => {}); })
+      .subscribe();
+    return () => { clearTimeout(syncTimer); void supabase.removeChannel(ch); };
+  }, [auth.profile?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -174,6 +212,54 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
             setPortalBusy(false);
           }
         }} />
+      </View>
+      <View style={S.card}>
+        <Text style={S.title}>Equipo y comisiones</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Profesionales del estudio. La comisión se calcula al completar/cobrar un turno asignado.</Text>
+        {staff.map((st) => (
+          <View key={st.id} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.border }}>
+            <View style={[S.row, { justifyContent: 'space-between' }]}>
+              <Text style={S.title}>{st.name}{st.is_active ? '' : ' (pausado)'}</Text>
+              <Text style={S.small}>{Number(st.commission_percent || 0)}%</Text>
+            </View>
+            {st.role_label ? <Text style={S.small}>{st.role_label}</Text> : null}
+            <View style={[S.row, { gap: 8, marginTop: 6 }]}>
+              <Btn kind="ghost" title={st.is_active ? 'Pausar' : 'Activar'} onPress={async () => {
+                const nextActive = !st.is_active;
+                await saveStaff({ id: st.id, name: st.name, role_label: st.role_label || '', commission_percent: Number(st.commission_percent || 0), is_active: nextActive, cloudId: st.cloud_id, synced: 0 });
+                if (auth.profile?.id) await supabase.from('studio_staff').update({ is_active: nextActive }).eq('owner', auth.profile.id).eq('id', st.id);
+                if (auth.profile?.id) await syncStaffCloud(auth.profile.id).catch(() => {});
+                setStaff(await listStaff());
+              }} />
+              <Btn kind="danger" title="Quitar" onPress={() => Alert.alert('Quitar profesional', `Se eliminará "${st.name}". Los turnos previos conservan su nombre.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Quitar', style: 'destructive', onPress: async () => {
+                await deleteStaff(st.id);
+                if (auth.profile?.id) await supabase.from('studio_staff').delete().eq('owner', auth.profile.id).eq('id', st.id);
+                setStaff(await listStaff());
+              } }])} />
+            </View>
+          </View>
+        ))}
+        <View style={{ marginTop: 10 }}>
+          <Field label="Nombre del profesional" value={staffName} onChangeText={setStaffName} />
+          <Field label="Especialidad / rol (opcional)" value={staffRole} onChangeText={setStaffRole} />
+          <Field label="Comisión (%)" value={staffCommission} onChangeText={setStaffCommission} keyboardType="decimal-pad" />
+          <Btn kind="ghost" title={staffBusy ? 'Guardando...' : 'Agregar profesional'} disabled={staffBusy} onPress={async () => {
+            if (!staffName.trim() || staffBusy) return;
+            setStaffBusy(true);
+            try {
+              const pct = Math.max(0, Math.min(100, Number(staffCommission.replace(',', '.') || 0)));
+              const id = await saveStaff({ name: staffName.trim(), role_label: staffRole.trim(), commission_percent: pct, is_active: true });
+              if (auth.profile?.id) {
+                await supabase.from('studio_staff').upsert({ id, owner: auth.profile.id, name: staffName.trim(), role_label: staffRole.trim() || null, commission_percent: pct, is_active: true }, { onConflict: 'id' });
+                await markStaffSynced(id, id);
+              }
+              setStaffName(''); setStaffRole(''); setStaffCommission('0');
+              setStaff(await listStaff());
+            } catch (e: any) {
+              Alert.alert('No se pudo guardar', e?.message || 'Intentá de nuevo.');
+            } finally { setStaffBusy(false); }
+          }} />
+        </View>
       </View>
       <View style={S.card}>
         <Text style={S.title}>Referidos</Text>

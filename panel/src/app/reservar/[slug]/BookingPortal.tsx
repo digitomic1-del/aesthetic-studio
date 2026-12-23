@@ -19,7 +19,8 @@ type Appointment = {
   id: string; service_name: string | null; starts_at: string | null; status: string;
   approval_status: string; deposit_status: string; deposit_amount: number; booking_code: string | null;
 };
-type ProfileResponse = { profile: Profile; services: Service[]; sponsor: Sponsor | null; error?: string };
+type Staff = { id: string; name: string; role_label: string };
+type ProfileResponse = { profile: Profile; services: Service[]; staff?: Staff[]; sponsor: Sponsor | null; error?: string };
 type AvailabilityResponse = { date: string; occupied: string[]; slots: Slot[] };
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -74,6 +75,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
   const [availabilityTick, setAvailabilityTick] = useState(0);
 
   const [serviceName, setServiceName] = useState("");
+  const [staffId, setStaffId] = useState("");
   const [slotId, setSlotId] = useState("");
   const [customStart, setCustomStart] = useState("");
   const [clientName, setClientName] = useState("");
@@ -199,6 +201,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
         body: JSON.stringify({
           slug,
           service_name: serviceName,
+          staff_id: staffId || null,
           client_name: clientName.trim(),
           phone: normalizePhone(phone),
           slot_id: slotId || null,
@@ -323,6 +326,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
 
   const { profile, services, sponsor } = data;
   const selected = services.find((s) => s.name === serviceName) || null;
+  const staffList = data?.staff || [];
   const deposit = profile.deposit_mode === "fixed" ? null : Math.round((Number(selected?.price || 0) * profile.deposit_percent) / 100);
   const occupied = availability?.date === selectedDate ? availability.occupied : [];
   const openSlots = availability?.date === selectedDate ? availability.slots : [];
@@ -431,6 +435,16 @@ export default function BookingPortal({ slug }: { slug: string }) {
               </div>
             ) : !availabilityBusy ? (
               <div className="text-xs text-muted">No hay horarios ocupados para este día.</div>
+            ) : null}
+
+            {staffList.length ? (
+              <label className="block">
+                <div className="label">Profesional (opcional)</div>
+                <select className="input" value={staffId} onChange={(e) => setStaffId(e.target.value)}>
+                  <option value="">Cualquiera disponible</option>
+                  {staffList.map((st) => <option key={st.id} value={st.id}>{st.name}{st.role_label ? ` · ${st.role_label}` : ""}</option>)}
+                </select>
+              </label>
             ) : null}
 
             <div className="grid gap-4 md:grid-cols-2">

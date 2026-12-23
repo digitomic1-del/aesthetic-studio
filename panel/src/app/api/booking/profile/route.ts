@@ -29,9 +29,10 @@ export async function GET(req: NextRequest) {
   const prof = Array.isArray(rows) ? rows[0] : null;
   if (!prof?.owner) return NextResponse.json({ error: "enlace_invalido" }, { status: 404 });
 
-  const [{ data: services }, { data: apps, error: appsError }] = await Promise.all([
+  const [{ data: services }, { data: apps, error: appsError }, { data: staffRows }] = await Promise.all([
     admin.from("public_services").select("id,local_id,name,description,price,duration_minutes").eq("owner", prof.owner).eq("active", true).order("name"),
     admin.from("apps").select("*").order("created_at", { ascending: true }).limit(1).maybeSingle(),
+    admin.rpc("get_public_booking_staff", { p_slug: slug }),
   ]);
   if (appsError) console.error("[booking-profile] apps read error", appsError.message);
 
@@ -50,7 +51,18 @@ export async function GET(req: NextRequest) {
       cancel_enabled: prof.cancel_enabled !== false,
       booking_enabled: prof.booking_enabled !== false,
       booking_fee_enabled: Boolean(apps?.booking_fee_enabled),
+      address_text: prof.address_text || null,
+      google_maps_url: prof.google_maps_url || null,
+      instagram_url: prof.instagram_url || null,
+      whatsapp_contact: prof.whatsapp_contact || null,
+      schedule_summary: prof.schedule_summary || null,
+      bio_description: prof.bio_description || null,
     },
+    staff: (Array.isArray(staffRows) ? staffRows : []).map((s: any) => ({
+      id: String(s.id),
+      name: String(s.name || ""),
+      role_label: String(s.role_label || ""),
+    })),
     services: (services || []).map((s: any) => ({
       id: s.id,
       local_id: s.local_id,

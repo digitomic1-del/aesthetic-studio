@@ -8,10 +8,13 @@ export type PaymentMethod = 'efectivo' | 'transferencia' | 'mercadopago' | 'otro
 export interface CashMovement { id: number; kind: 'income' | 'expense'; amount: number; method: PaymentMethod; note: string; date: string; }
 export interface RecipeItem { supply_id: number; name: string; uses: number; unit: number }
 export interface ServiceFull { id: number; name: string; price: number; active: number; cost: number; recipe: RecipeItem[] }
+export interface StaffMember { id: string; name: string; role_label: string; commission_percent: number; is_active: number; cloud_id: string | null; synced: number; created_at: string; }
+export interface ClientPackage { id: string; client_id: number; client_name: string; package_name: string; service_name: string; total_sessions: number; used_sessions: number; price_paid: number; status: 'active' | 'completed' | 'cancelled'; cloud_id: string | null; synced: number; created_at: string; updated_at: string; }
 export interface JobItem {
   id: number; client_id: number | null; client_name: string | null; date: string;
   photo: string | null; details: string; price: number; cost: number; voided: number; services: string;
   status: string; voided_at: string | null; catalog_item_id: string | null; catalog_skipped: number; request_id: string | null; payment_method: PaymentMethod;
+  staff_id: string | null; staff_name: string; commission_percent: number; commission_amount: number;
 }
 export interface Settings { target: number; mode: 'priority' | 'percent'; pct: number }
 
@@ -65,6 +68,16 @@ CREATE TABLE IF NOT EXISTS clients(id INTEGER PRIMARY KEY AUTOINCREMENT, name TE
   CREATE TABLE IF NOT EXISTS client_tech_profiles(client_id INTEGER PRIMARY KEY, allergies_warnings TEXT NOT NULL DEFAULT '', technical_notes TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '');
   CREATE TABLE IF NOT EXISTS client_tech_sessions(id TEXT PRIMARY KEY, client_id INTEGER NOT NULL, client_name TEXT NOT NULL DEFAULT '', service_name TEXT NOT NULL DEFAULT '', session_date TEXT NOT NULL, technical_notes TEXT NOT NULL DEFAULT '', allergies_warnings TEXT NOT NULL DEFAULT '', before_photo TEXT, after_photo TEXT, cloud_id TEXT, synced INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT '');
   CREATE INDEX IF NOT EXISTS idx_client_tech_sessions_client ON client_tech_sessions(client_id, session_date DESC);
+  `,
+  // 8: pack 3 - equipo/comisiones y paquetes prepago
+  `
+  CREATE TABLE IF NOT EXISTS studio_staff(id TEXT PRIMARY KEY, name TEXT NOT NULL, role_label TEXT NOT NULL DEFAULT '', commission_percent REAL NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1, cloud_id TEXT, synced INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT '');
+  ALTER TABLE jobs ADD COLUMN staff_id TEXT;
+  ALTER TABLE jobs ADD COLUMN staff_name TEXT NOT NULL DEFAULT '';
+  ALTER TABLE jobs ADD COLUMN commission_percent REAL NOT NULL DEFAULT 0;
+  ALTER TABLE jobs ADD COLUMN commission_amount REAL NOT NULL DEFAULT 0;
+  CREATE TABLE IF NOT EXISTS client_packages(id TEXT PRIMARY KEY, client_id INTEGER NOT NULL, client_name TEXT NOT NULL DEFAULT '', package_name TEXT NOT NULL, service_name TEXT NOT NULL DEFAULT '', total_sessions INTEGER NOT NULL, used_sessions INTEGER NOT NULL DEFAULT 0, price_paid REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active', cloud_id TEXT, synced INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '');
+  CREATE INDEX IF NOT EXISTS idx_client_packages_client ON client_packages(client_id, status, created_at DESC);
   `,
 ];
 
@@ -389,6 +402,7 @@ async function applyUsage(db: SQLite.SQLiteDatabase, jobId: number, serviceIds: 
 
 export async function updateJob(p: {
   id: number; clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean; requestId?: string | null; ignoreConflict?: boolean; paymentMethod?: PaymentMethod;
+  staffId?: string | null; staffName?: string; commissionPercent?: number;
 }): Promise<void> {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
@@ -432,9 +446,11 @@ export async function updateJob(p: {
     }
     const requestId = p.requestId === undefined ? cur.request_id : p.requestId;
     const paymentMethod = p.paymentMethod || (cur as any).payment_method || 'efectivo';
+    const commissionPercent = Math.max(0, Math.min(100, Number(p.commissionPercent || 0)));
+    const commissionAmount = nextStatus === 'done' ? Math.round((Number(p.price || 0) * commissionPercent) / 100 * 100) / 100 : 0;
     await db.runAsync(
-      'UPDATE jobs SET client_id=?, date=?, photo=?, details=?, price=?, cost=?, status=?, request_id=?, payment_method=? WHERE id=?',
-      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, cost, nextStatus, requestId, paymentMethod, p.id]
+      'UPDATE jobs SET client_id=?, date=?, photo=?, details=?, price=?, cost=?, status=?, request_id=?, payment_method=?, staff_id=?, staff_name=?, commission_percent=?, commission_amount=? WHERE id=?',
+      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, cost, nextStatus, requestId, paymentMethod, p.staffId ?? null, p.staffName || '', commissionPercent, commissionAmount, p.id]
     );
   });
 }
@@ -455,6 +471,7 @@ export async function findScheduleConflict(date: Date, excludeId?: number) {
 
 export async function createJob(p: {
   clientId: number; serviceIds: number[]; date: Date; photo: string | null; details: string; price: number; scheduled?: boolean; requestId?: string | null; ignoreConflict?: boolean; paymentMethod?: PaymentMethod;
+  staffId?: string | null; staffName?: string; commissionPercent?: number;
 }): Promise<number> {
   const db = await getDb();
   const photoName = p.photo ? persistPhoto(p.photo) : null;
@@ -465,9 +482,11 @@ export async function createJob(p: {
   }
   let jobId = 0;
   await db.withTransactionAsync(async () => {
+    const commissionPercent = Math.max(0, Math.min(100, Number(p.commissionPercent || 0)));
+    const commissionAmount = scheduled ? 0 : Math.round((Number(p.price || 0) * commissionPercent) / 100 * 100) / 100;
     const ins = await db.runAsync(
-      'INSERT INTO jobs(client_id, date, photo, details, price, cost, status, request_id, payment_method) VALUES (?,?,?,?,?,0,?,?,?)',
-      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, scheduled ? 'scheduled' : 'done', p.requestId ?? null, p.paymentMethod || 'efectivo']
+      'INSERT INTO jobs(client_id, date, photo, details, price, cost, status, request_id, payment_method, staff_id, staff_name, commission_percent, commission_amount) VALUES (?,?,?,?,?,0,?,?,?,?,?,?,?)',
+      [p.clientId, p.date.toISOString(), photoName, p.details, p.price, scheduled ? 'scheduled' : 'done', p.requestId ?? null, p.paymentMethod || 'efectivo', p.staffId ?? null, p.staffName || '', commissionPercent, commissionAmount]
     );
     jobId = ins.lastInsertRowId;
     for (const sid of p.serviceIds) {
@@ -487,11 +506,12 @@ export async function createJob(p: {
 export async function completeJob(id: number, paymentMethod?: PaymentMethod) {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
-    const j = await db.getFirstAsync<{ status: string; voided: number }>('SELECT status, voided FROM jobs WHERE id = ?', [id]);
+    const j = await db.getFirstAsync<{ status: string; voided: number; price: number; commission_percent: number }>('SELECT status, voided, price, COALESCE(commission_percent,0) as commission_percent FROM jobs WHERE id = ?', [id]);
     if (!j || j.voided || j.status !== 'scheduled') return;
     const rows = await db.getAllAsync<{ service_id: number }>('SELECT service_id FROM job_services WHERE job_id = ? AND service_id IS NOT NULL', [id]);
     const cost = await applyUsage(db, id, rows.map((r) => r.service_id));
-    await db.runAsync("UPDATE jobs SET status = 'done', cost = ?, payment_method = COALESCE(?, payment_method, 'efectivo') WHERE id = ?", [cost, paymentMethod || null, id]);
+    const commissionAmount = Math.round((Number(j.price || 0) * Number(j.commission_percent || 0)) / 100 * 100) / 100;
+    await db.runAsync("UPDATE jobs SET status = 'done', cost = ?, payment_method = COALESCE(?, payment_method, 'efectivo'), commission_amount=? WHERE id = ?", [cost, paymentMethod || null, commissionAmount, id]);
   });
 }
 
@@ -575,9 +595,9 @@ export async function importData(text: string): Promise<{ clients: number; jobs:
   return { clients: data.clients.length, jobs: data.jobs.length };
 }
 
-export async function balanceJobs(): Promise<{ date: string; price: number; cost: number; payment_method: PaymentMethod }[]> {
+export async function balanceJobs(): Promise<{ date: string; price: number; cost: number; payment_method: PaymentMethod; staff_id: string | null; staff_name: string; commission_amount: number }[]> {
   const db = await getDb();
-  return db.getAllAsync("SELECT date, price, cost, COALESCE(payment_method,'efectivo') as payment_method FROM jobs WHERE voided = 0 AND status = 'done'");
+  return db.getAllAsync("SELECT date, price, cost, COALESCE(payment_method,'efectivo') as payment_method, staff_id, COALESCE(staff_name,'') as staff_name, COALESCE(commission_amount,0) as commission_amount FROM jobs WHERE voided = 0 AND status = 'done'");
 }
 
 export async function listCashMovements(): Promise<CashMovement[]> {
@@ -683,4 +703,69 @@ export async function saveClientTechSession(p: {
 export async function markClientTechSessionSynced(id: string, cloudId: string) {
   const db = await getDb();
   await db.runAsync('UPDATE client_tech_sessions SET synced=1, cloud_id=? WHERE id=?', [cloudId, id]);
+}
+
+
+/* ---------- Equipo / staff ---------- */
+export function uuidv4(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+export async function markStaffSynced(id: string, cloudId: string) {
+  const db = await getDb();
+  await db.runAsync('UPDATE studio_staff SET synced=1, cloud_id=? WHERE id=?', [cloudId, id]);
+}
+export async function markClientPackageSynced(id: string, cloudId: string) {
+  const db = await getDb();
+  await db.runAsync('UPDATE client_packages SET synced=1, cloud_id=? WHERE id=?', [cloudId, id]);
+}
+export async function listStaff(onlyActive = false): Promise<StaffMember[]> {
+  const db = await getDb();
+  const q = onlyActive
+    ? "SELECT * FROM studio_staff WHERE is_active=1 ORDER BY name COLLATE NOCASE"
+    : "SELECT * FROM studio_staff ORDER BY is_active DESC, name COLLATE NOCASE";
+  return db.getAllAsync<StaffMember>(q);
+}
+export async function saveStaff(p: { id?: string; name: string; role_label: string; commission_percent: number; is_active: boolean; cloudId?: string | null; synced?: number }): Promise<string> {
+  const db = await getDb();
+  const id = p.id || uuidv4();
+  await db.runAsync(
+    `INSERT INTO studio_staff(id,name,role_label,commission_percent,is_active,cloud_id,synced,created_at) VALUES (?,?,?,?,?,?,?,?)
+     ON CONFLICT(id) DO UPDATE SET name=excluded.name, role_label=excluded.role_label, commission_percent=excluded.commission_percent, is_active=excluded.is_active, cloud_id=COALESCE(excluded.cloud_id, studio_staff.cloud_id), synced=MAX(studio_staff.synced, excluded.synced)`,
+    [id, p.name.trim(), p.role_label.trim(), Math.max(0, Math.min(100, Number(p.commission_percent || 0))), p.is_active ? 1 : 0, p.cloudId ?? null, p.synced ?? 0, new Date().toISOString()]
+  );
+  return id;
+}
+export async function deleteStaff(id: string) {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM studio_staff WHERE id=?', [id]);
+}
+
+/* ---------- Paquetes prepago ---------- */
+export async function listClientPackages(clientId: number): Promise<ClientPackage[]> {
+  const db = await getDb();
+  return db.getAllAsync<ClientPackage>('SELECT * FROM client_packages WHERE client_id=? ORDER BY created_at DESC', [clientId]);
+}
+export async function saveClientPackage(p: { id?: string; clientId: number; clientName: string; packageName: string; serviceName: string; totalSessions: number; pricePaid: number; usedSessions?: number; status?: string; cloudId?: string | null; synced?: number }): Promise<string> {
+  const db = await getDb();
+  const id = p.id || uuidv4();
+  const now = new Date().toISOString();
+  await db.runAsync(
+    `INSERT INTO client_packages(id,client_id,client_name,package_name,service_name,total_sessions,used_sessions,price_paid,status,cloud_id,synced,created_at,updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(id) DO UPDATE SET package_name=excluded.package_name, service_name=excluded.service_name, total_sessions=excluded.total_sessions, used_sessions=excluded.used_sessions, price_paid=excluded.price_paid, status=excluded.status, cloud_id=COALESCE(excluded.cloud_id, client_packages.cloud_id), synced=MAX(client_packages.synced, excluded.synced), updated_at=excluded.updated_at`,
+    [id, p.clientId, p.clientName, p.packageName.trim(), p.serviceName.trim(), Math.max(1, Math.floor(Number(p.totalSessions || 1))), Math.max(0, Math.floor(Number(p.usedSessions || 0))), Number(p.pricePaid || 0), p.status || 'active', p.cloudId ?? null, p.synced ?? 0, now, now]
+  );
+  return id;
+}
+export async function decrementClientPackage(id: string) {
+  const db = await getDb();
+  const row = await db.getFirstAsync<ClientPackage>('SELECT * FROM client_packages WHERE id=?', [id]);
+  if (!row) return;
+  const used = Math.min(Number(row.total_sessions || 0), Number(row.used_sessions || 0) + 1);
+  const status = used >= Number(row.total_sessions || 0) ? 'completed' : 'active';
+  await db.runAsync("UPDATE client_packages SET used_sessions=?, status=?, synced=0, updated_at=? WHERE id=?", [used, status, new Date().toISOString(), id]);
 }
