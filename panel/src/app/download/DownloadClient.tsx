@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, type ChangeEvent } from "react";
 import { CheckCircle2, Download, Laptop, MonitorSmartphone, ShieldCheck, Smartphone } from "lucide-react";
@@ -14,16 +14,16 @@ export default function DownloadClient({ plans, referralCode }: { plans: Plan[];
   const [status, setStatus] = useState<Status>("idle");
   const [fileName, setFileName] = useState("");
   const [detail, setDetail] = useState("");
-  const refQuery = referralCode  `ref=${encodeURIComponent(referralCode)}` : "";
+  const refQuery = referralCode ? `?ref=${encodeURIComponent(referralCode)}` : "";
 
   const verify = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files.[0];
+    const file = event.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
     setStatus("checking");
     setDetail("");
     try {
-      if (!globalThis.crypto.subtle) throw new Error("Este navegador no permite verificar SHA-256.");
+      if (!globalThis.crypto?.subtle) throw new Error("Este navegador no permite verificar SHA-256.");
       const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
       const hash = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
       if (hash === EXPECTED_SHA256) {
@@ -35,7 +35,7 @@ export default function DownloadClient({ plans, referralCode }: { plans: Plan[];
       }
     } catch (error) {
       setStatus("error");
-      setDetail(error instanceof Error  error.message : "No se pudo verificar el archivo.");
+      setDetail(error instanceof Error ? error.message : "No se pudo verificar el archivo.");
     }
   };
 
@@ -50,7 +50,7 @@ export default function DownloadClient({ plans, referralCode }: { plans: Plan[];
               <p className="text-sm text-muted mt-1">Versión {VERSION} · Android APK y acceso PC / Web</p>
             </div>
           </div>
-          {referralCode  (
+          {referralCode ? (
             <div className="rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-xs text-violet-200 flex items-center gap-2">
               <CheckCircle2 size={14} /> VIP invitado con código <strong>{referralCode}</strong>: aplicado automáticamente al elegir un plan.
             </div>
@@ -66,9 +66,9 @@ export default function DownloadClient({ plans, referralCode }: { plans: Plan[];
                   <p>Podés comprobar que el instalador descargado es idéntico al compilado para esta versión.</p>
                   <div className="break-all"><span className="text-text">SHA-256 esperado: </span><code>{EXPECTED_SHA256}</code></div>
                   <input className="input text-xs" type="file" accept=".apk,application/vnd.android.package-archive" onChange={verify} />
-                  {fileName && <p>Archivo seleccionado: {fileName}</p>}
-                  {detail && <p className={`break-all ${status === "ok"  "text-emerald-300" : "text-amber-300"}`} aria-live="polite">{detail}</p>}
-                  {status === "checking" && <p aria-live="polite">Verificando…</p>}
+                  {fileName ? <p>Archivo seleccionado: {fileName}</p> : null}
+                  {status === "checking" ? <p aria-live="polite">Verificando…</p> : null}
+                  {detail ? <p className={`break-all ${status === "ok" ? "text-emerald-300" : "text-amber-300"}`} aria-live="polite">{detail}</p> : null}
                 </div>
               </details>
             </section>
@@ -89,33 +89,33 @@ export default function DownloadClient({ plans, referralCode }: { plans: Plan[];
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             {plans.map((p, idx) => {
-              const features = Array.isArray(p.features)  p.features : [];
+              const features = Array.isArray(p.features) ? p.features : [];
               const highlight = idx === 1 || p.code === "estudio";
               return (
-                <div key={p.id} className={`rounded-2xl border p-5 flex flex-col gap-4 ${highlight  "border-accent/60 bg-accent/10" : "border-white/10 bg-white/[0.02]"}`}>
+                <div key={p.id} className={`rounded-2xl border p-5 flex flex-col gap-4 ${highlight ? "border-accent/60 bg-accent/10" : "border-white/10 bg-white/[0.02]"}`}>
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="font-semibold text-lg">{p.name}</div>
                       <div className="text-[11px] text-muted uppercase tracking-widest">{p.code}</div>
                     </div>
-                    {highlight  <span className="badge border-accent/40 bg-accent/20 text-accent">Recomendado</span> : null}
+                    {highlight ? <span className="badge border-accent/40 bg-accent/20 text-accent">Recomendado</span> : null}
                   </div>
                   <div><span className="text-2xl font-semibold">${Number(p.price || 0).toLocaleString("es-AR")}</span><span className="text-xs text-muted"> ARS / mes</span></div>
                   <ul className="text-xs text-muted space-y-1.5 flex-1">
                     <li>· Hasta {p.max_devices} dispositivos (Celular + PC)</li>
-                    <li>· {p.online_booking_enabled  "Agenda online y señas con Mercado Pago" : "Acceso completo a la app"}</li>
+                    <li>· {p.online_booking_enabled ? "Agenda online y señas con Mercado Pago" : "Acceso completo a la app"}</li>
                     {features.map((f) => <li key={f}>· {f}</li>)}
                   </ul>
-                  <a className={`inline-flex justify-center ${highlight  "btn-primary" : "btn-ghost"}`} href={`/api/app/checkoutplan_code=${encodeURIComponent(p.code)}${refQuery  `&${refQuery.slice(1)}` : ""}`}>Elegir {p.name}</a>
+                  <a className={`inline-flex justify-center ${highlight ? "btn-primary" : "btn-ghost"}`} href={`/api/app/checkout?plan_code=${encodeURIComponent(p.code)}${referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ""}`}>Elegir {p.name}</a>
                 </div>
               );
             })}
-            {plans.length === 0  <p className="text-sm text-muted col-span-full">Los planes estarán disponibles en breve.</p> : null}
+            {plans.length === 0 ? <p className="text-sm text-muted col-span-full">Los planes estarán disponibles en breve.</p> : null}
           </div>
         </section>
 
         <section className="space-y-2 text-xs text-muted px-2">
-          <p>Usá siempre el enlace oficial de esta página. Si el hash no coincide, no instales el archivo y descárgalo de nuevo.</p>
+          <p>Usá siempre el enlace oficial de esta página. Si el hash no coincide, no instales el archivo y descargalo de nuevo.</p>
           <p>Las actualizaciones posteriores se entregan dentro de la app mediante Expo Updates; no hace falta reinstalar el APK para cada mejora compatible.</p>
           <div className="pt-2 flex gap-4">
             <a className="text-accent hover:underline" href={`/login${refQuery}`}>Ir al panel</a>

@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,7 +11,20 @@ async function ensureDev() {
 }
 
 function firstApp(rows: any[] | null) {
-  return Array.isArray(rows) && rows.length > 0  rows[0] : null;
+  return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+}
+
+function normalizeUrl(value: string) {
+  const raw = value.trim();
+  if (!raw) return null;
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const u = new URL(withScheme);
+    if (!/^https?:$/.test(u.protocol)) return null;
+    return u.toString().slice(0, 500);
+  } catch {
+    return null;
+  }
 }
 
 export async function extendMembershipDaysAction(formData: FormData) {
@@ -22,10 +35,12 @@ export async function extendMembershipDaysAction(formData: FormData) {
   const admin = createAdminClient();
   const { data: member } = await admin.from("app_memberships").select("expires_at,status").eq("user_id", userId).maybeSingle();
   const now = new Date();
-  const base = member?.expires_at && new Date(member.expires_at).getTime() > now.getTime() ? new Date(member.expires_at) : now;
+  const base = (member as any)?.expires_at && new Date((member as any).expires_at).getTime() > now.getTime() ? new Date((member as any).expires_at) : now;
   const expiresAt = new Date(base.getTime() + days * 86400000).toISOString();
+  const currentStatus = String((member as any)?.status || "");
+  const nextStatus = currentStatus === "disabled" || currentStatus === "expired" || !member ? "active" : currentStatus;
   const { error } = await admin.from("app_memberships").update({
-    status: member?.status === "disabled" || member?.status === "expired" || !member ? "active" : member.status,
+    status: nextStatus,
     expires_at: expiresAt,
     updated_at: now.toISOString(),
   }).eq("user_id", userId);
@@ -40,9 +55,10 @@ export async function freeOverrideAction(formData: FormData) {
   const userId = String(formData.get("user_id") || "").trim();
   if (!userId) throw new Error("Usuario requerido");
   const admin = createAdminClient();
-  const { error } = await admin.from("app_memberships").update({ status: "free_override", auto_renews: false, updated_at: new Date().toISOString() }).eq("user_id", userId);
+  const now = new Date().toISOString();
+  const { error } = await admin.from("app_memberships").update({ status: "free_override", auto_renews: false, updated_at: now }).eq("user_id", userId);
   if (error) throw new Error(error.message);
-  await admin.from("panel_profiles").update({ access_status: "free_override", payment_type: "manual", updated_at: new Date().toISOString() }).eq("id", userId);
+  await admin.from("panel_profiles").update({ access_status: "free_override", payment_type: "manual", updated_at: now }).eq("id", userId);
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
@@ -53,9 +69,10 @@ export async function suspendMembershipAction(formData: FormData) {
   if (!userId) throw new Error("Usuario requerido");
   const admin = createAdminClient();
   const { data: member } = await admin.from("app_memberships").select("mp_preapproval_id").eq("user_id", userId).maybeSingle();
-  const { error } = await admin.from("app_memberships").update({ status: "disabled", auto_renews: false, updated_at: new Date().toISOString() }).eq("user_id", userId);
+  const now = new Date().toISOString();
+  const { error } = await admin.from("app_memberships").update({ status: "disabled", auto_renews: false, updated_at: now }).eq("user_id", userId);
   if (error) throw new Error(error.message);
-  await admin.from("panel_profiles").update({ access_status: "disabled", updated_at: new Date().toISOString() }).eq("id", userId);
+  await admin.from("panel_profiles").update({ access_status: "disabled", updated_at: now }).eq("id", userId);
   void member;
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
@@ -77,14 +94,15 @@ export async function saveTrialConfigAction(formData: FormData) {
   const days = Math.max(0, Math.min(365, Math.floor(Number(formData.get("free_trial_days") || 0))));
   const admin = createAdminClient();
   const { data: apps } = await admin.from("apps").select("id").order("created_at", { ascending: true }).limit(1);
-  const app = firstApp(apps);
-  if (app) {
+  const app = firstApp(apps as any[] | null);
+  if (app?.id) {
     const { error } = await admin.from("apps").update({ free_trial_enabled: enabled, free_trial_days: days, updated_at: new Date().toISOString() }).eq("id", app.id);
     if (error) throw new Error(error.message);
   }
   await admin.from("panel_membership_config").upsert({ id: 1, trial_days: days }, { onConflict: "id" });
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/planes");
+  revalidatePath("/download");
 }
 
 export async function saveAppPlanAction(formData: FormData) {
@@ -102,7 +120,7 @@ export async function saveAppPlanAction(formData: FormData) {
   const admin = createAdminClient();
   const row = { code, name, price, currency: "ARS", max_devices: maxDevices, online_booking_enabled: onlineBooking, is_active: isActive, sort_order: sortOrder, features: features as any };
   const { error } = id
-     await admin.from("app_plans").update(row).eq("id", id)
+    ? await admin.from("app_plans").update(row).eq("id", id)
     : await admin.from("app_plans").insert(row);
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/planes");
@@ -120,34 +138,48 @@ export async function deleteAppPlanAction(formData: FormData) {
   revalidatePath("/download");
 }
 
+function clearBookingProfileCacheAll() {}
+
+function normalizeSponsorUrl(raw: string) {
+  const v = String(raw || "").trim();
+  if (!v) return "";
+  if (/^https?:\/\//i.test(v)) return v;
+  return `https://${v.replace(/^\/+/, "")}`;
+}
+
 export async function saveMonetizationAction(formData: FormData) {
   await ensureDev();
   const admin = createAdminClient();
-  const { data: apps } = await admin.from("apps").select("id").order("created_at", { ascending: true }).limit(1);
-  const app = firstApp(apps);
-  if (!app) throw new Error("No hay app configurada");
-  const rewardType = String(formData.get("referral_reward_type") || "days") === "percent" ? "percent" : "days";
-  const rewardValue = Math.max(0, Number(formData.get("referral_reward_value") || 0));
-  const bookingFeeEnabled = formData.get("booking_fee_enabled") === "on";
-  const bookingFeePercent = Math.max(0, Math.min(50, Number(formData.get("booking_fee_percent") || 0)));
-  const row = {
+  const { data: apps, error: appErr } = await admin.from("apps").select("id").order("created_at", { ascending: true }).limit(1);
+  if (appErr) throw new Error(appErr.message);
+  const app = firstApp(apps as any[] | null);
+  if (!app?.id) throw new Error("No hay app configurada");
+  const rewardType = String(formData.get("referral_reward_type") || "days").trim();
+  const rewardDays = rewardType === "percent" ? 0 : Math.max(0, Math.floor(Number(formData.get("referral_reward_days") || 0)));
+  const rewardPercent = rewardType === "percent" ? Math.max(0, Math.min(100, Number(formData.get("referral_reward_percent") || 0))) : 0;
+  const sponsorUrl = normalizeSponsorUrl(String(formData.get("sponsor_url") || ""));
+  const patch = {
     sponsor_enabled: formData.get("sponsor_enabled") === "on",
     sponsor_show_in_app: formData.get("sponsor_show_in_app") === "on",
     sponsor_show_in_booking: formData.get("sponsor_show_in_booking") === "on",
-    sponsor_title: String(formData.get("sponsor_title") || "").trim().slice(0, 120) || null,
-    sponsor_rubro: String(formData.get("sponsor_rubro") || "").trim().slice(0, 120) || null,
-    sponsor_cta_type: String(formData.get("sponsor_cta_type") || "catalogo").slice(0, 30),
-    sponsor_cta_text: String(formData.get("sponsor_cta_text") || "").trim().slice(0, 60) || null,
-    sponsor_url: String(formData.get("sponsor_url") || "").trim().slice(0, 500) || null,
+    sponsor_title: String(formData.get("sponsor_title") || "").trim().slice(0, 80),
+    sponsor_rubro: String(formData.get("sponsor_rubro") || "").trim().slice(0, 80),
+    sponsor_cta_type: String(formData.get("sponsor_cta_type") || "whatsapp").trim(),
+    sponsor_cta_text: String(formData.get("sponsor_cta_text") || "Ver cat?logo").trim().slice(0, 60),
+    sponsor_url: sponsorUrl,
     referral_enabled: formData.get("referral_enabled") === "on",
-    referral_reward_days: rewardType === "days" ? Math.floor(rewardValue) : 0,
-    referral_reward_percent: rewardType === "percent" ? rewardValue : 0,
-    booking_fee_enabled: bookingFeeEnabled,
-    booking_fee_percent: bookingFeePercent,
+    referral_reward_days: rewardDays,
+    referral_reward_percent: rewardPercent,
+    booking_fee_enabled: formData.get("booking_fee_enabled") === "on",
+    booking_fee_percent: Math.max(0, Math.min(50, Number(formData.get("booking_fee_percent") || 0))),
     updated_at: new Date().toISOString(),
   };
-  const { error } = await admin.from("apps").update(row).eq("id", app.id);
+  const { data: saved, error } = await admin.from("apps").update(patch).eq("id", app.id).select("id").maybeSingle();
   if (error) throw new Error(error.message);
+  if (!saved?.id) throw new Error("No se pudo confirmar el guardado de monetizaci?n.");
+  clearBookingProfileCacheAll();
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/monetization");
+  revalidatePath("/download");
+  revalidatePath("/reservar/[slug]");
 }

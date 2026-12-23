@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMembershipConfig } from "@/lib/auth-profile";
-import { getAppSecurityConfig, getClientIp, isAllowedOrigin, isVersionAllowed, logSecurityEvent, rateLimit } from "@/lib/security";
+import { getAppSecurityConfig, getClientIp, isAllowedOrigin, isVersionAllowed, logSecurityEvent, rateLimit, rateLimitByIp } from "@/lib/security";
 
 export const runtime = "nodejs";
 
@@ -16,6 +16,8 @@ export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
   const rl = rateLimit("app-checkout:", 30, 60_000);
   if (!rl.ok) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  const rlIp = rateLimitByIp(req, "app-checkout", 20, 60_000);
+  if (!rlIp.ok) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(Math.ceil((rlIp.retryAfterMs || 60000) / 1000)) } });
   const origin = isAllowedOrigin(req);
   if (!origin.ok) {
     await logSecurityEvent({ source: "app", route: "/api/app/checkout", method: "POST", ip, userAgent: req.headers.get("user-agent"), reason: "origin_blocked", severity: "warn" });

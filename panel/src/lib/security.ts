@@ -44,6 +44,11 @@ export function getClientIp(req: Request) {
 
 export function rateLimit(key: string, limit: number, windowMs: number) {
   const now = Date.now();
+  if (buckets.size > 5000) {
+    for (const [k, v] of buckets) {
+      if (now > v.reset) buckets.delete(k);
+    }
+  }
   const b = buckets.get(key);
   if (!b || now > b.reset) {
     buckets.set(key, { count: 1, reset: now + windowMs });
@@ -52,6 +57,12 @@ export function rateLimit(key: string, limit: number, windowMs: number) {
   b.count += 1;
   if (b.count > limit) return { ok: false, remaining: 0, retryAfterMs: b.reset - now };
   return { ok: true, remaining: limit - b.count };
+}
+
+export function rateLimitByIp(req: Request, scope: string, limit: number, windowMs: number) {
+  const ip = getClientIp(req) || "unknown";
+  const result = rateLimit(`${scope}:${ip}:`, limit, windowMs);
+  return { ...result, ip };
 }
 
 export async function getAppSecurityConfig() {

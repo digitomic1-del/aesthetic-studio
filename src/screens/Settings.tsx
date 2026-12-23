@@ -14,6 +14,7 @@ import { getDeviceId } from '../device';
 import { formatArPhone } from '../ar';
 import { SITE_URL } from '../config';
 import { DEV_TOOLS_ENABLED } from '../buildFlags';
+import { supabase } from '../cloud';
 
 const MSG: Record<CheckResult, string> = {
   dev: 'Las actualizaciones solo funcionan en la app instalada (no en modo desarrollo).',
@@ -31,6 +32,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
   const [diag, setDiag] = useState(true);
   const [reminderHours, setReminderHours] = useState(24);
   const [signalTick, setSignalTick] = useState(0);
+  const [referral, setReferral] = useState<{ enabled: boolean; days: number; percent: number }>({ enabled: false, days: 0, percent: 0 });
   const isRealDev = DEV_TOOLS_ENABLED && auth.isRealDeveloper;
   const signal = signalTick >= 0 ? getTelemetrySignal() : null;
 
@@ -38,6 +40,18 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
     loadTelemetryPref().then(setDiag);
     getReminderHours().then(setReminderHours);
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const { data } = await supabase.from('apps').select('*').order('created_at', { ascending: true }).limit(1).maybeSingle();
+      if (!alive) return;
+      setReferral({ enabled: Boolean((data as any)?.referral_enabled), days: Number((data as any)?.referral_reward_days || 0), percent: Number((data as any)?.referral_reward_percent || 0) });
+    };
+    void load();
+    const ch = supabase.channel(`settings-app-${auth.profile?.id || 'anon'}`).on('postgres_changes', { event: '*', schema: 'public', table: 'apps' }, () => { void load(); }).subscribe();
+    return () => { alive = false; void supabase.removeChannel(ch); };
+  }, [auth.profile?.id]);
 
   const refreshSignal = () => setSignalTick((n) => n + 1);
 
@@ -50,7 +64,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
     setNativeBusy(true);
     const n = await checkNativeUpdate();
     setNativeBusy(false);
-    if (!n) return Alert.alert('Estás al día', `Versión instalada: ${Updates.runtimeVersion ?? 'â€"'}.`);
+    if (!n) return Alert.alert('Estás al día', `Versión instalada: ${Updates.runtimeVersion ?? '—'}.`);
     Alert.alert(`Versión ${n.version}`, n.notes || 'Hay una versión nueva disponible.', [
       { text: 'Después', style: 'cancel' },
       { text: 'Descargar', onPress: () => Linking.openURL(n.apkUrl).catch(() => Alert.alert('No se pudo abrir el enlace')) },
@@ -108,6 +122,16 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
           <Text style={[S.sub, { marginTop: 8 }]}>Iniciá sesión para habilitar todas las funciones de la app.</Text>
         )}
       </View>
+      <View style={S.card}>
+        <Text style={S.title}>Referidos</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>
+          {referral.enabled
+            ? (referral.percent > 0 && referral.days === 0
+              ? `Programa activo: ${referral.percent}% de descuento para la persona referida.`
+              : `Programa activo: ${referral.days || 0} días de membresía para quien refiere.`)
+            : 'El programa de referidos no está activo en este momento.'}
+        </Text>
+      </View>
       {auth.isRealDeveloper ? (
         <View style={S.card}>
           <Text style={S.title}>Vista de desarrollador</Text>
@@ -138,7 +162,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         ) : (
           <Btn kind="ghost" title={busy ? 'Buscando...' : 'Buscar actualizaciones'} onPress={check} />
         )}
-        <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} · Versión: {Updates.runtimeVersion ?? 'â€"'}</Text>
+        <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} · Versión: {Updates.runtimeVersion ?? '—'}</Text>
         <Btn kind="ghost" title={nativeBusy ? 'Buscando...' : 'Buscar versión nueva (APK)'} onPress={checkNative} style={{ marginTop: 10 }} />
       </View>
       {isRealDev ? (<>
@@ -179,5 +203,3 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
     </Sheet>
   );
 }
-
-

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { AppState, Platform, View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import * as Updates from 'expo-updates';
 import { C, R } from './theme';
 import { SITE_URL } from './config';
@@ -12,7 +12,7 @@ export async function checkForUpdate(): Promise<CheckResult> {
     const r = await Updates.checkForUpdateAsync();
     return r.isAvailable ? 'available' : 'none';
   } catch {
-    return 'error'; // sin internet u otro fallo: la app sigue funcionando offline
+    return 'error';
   }
 }
 
@@ -23,10 +23,6 @@ export async function applyUpdate() {
 
 let autoUpdateAttempted = false;
 
-/**
- * Aplica automáticamente una actualización OTA al iniciar (solo producción).
- * Descarga y recarga una sola vez por sesión para evitar bucles.
- */
 export async function autoApplyUpdate(): Promise<boolean> {
   if (autoUpdateAttempted) return false;
   autoUpdateAttempted = true;
@@ -38,11 +34,10 @@ export async function autoApplyUpdate(): Promise<boolean> {
     await Updates.reloadAsync();
     return true;
   } catch {
-    return false; // sin internet u otro fallo: la app sigue con la versión actual
+    return false;
   }
 }
 
-/** Hook que intenta aplicar una OTA al montar y al volver a primer plano. */
 export function useAutoUpdate() {
   const checkingRef = useRef(false);
   useEffect(() => {
@@ -53,16 +48,41 @@ export function useAutoUpdate() {
       try { await autoApplyUpdate(); } finally { checkingRef.current = false; }
     };
     void run();
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void run();
-    });
-    return () => { mounted = false; sub.remove(); };
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') void run(); });
+    let reg: ServiceWorkerRegistration | null = null;
+    const onController = () => { void onController; };
+    const checkSw = async () => {
+      if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+      try {
+        reg = await navigator.serviceWorker.getRegistration() || null;
+        await reg?.update?.();
+        navigator.serviceWorker.addEventListener('controllerchange', onController);
+      } catch {}
+    };
+    void checkSw();
+    const webTimer = Platform.OS === 'web' ? setInterval(() => { void reg?.update?.().catch(() => {}); }, 60000) : null;
+    return () => {
+      mounted = false;
+      sub.remove();
+      if (webTimer) clearInterval(webTimer);
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('controllerchange', onController);
+      }
+    };
   }, []);
 }
 
 export function UpdateBanner() {
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<'idle' | 'applying' | 'error'>('idle');
+  const [webReady, setWebReady] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onController = () => setWebReady(true);
+    navigator.serviceWorker.addEventListener('controllerchange', onController);
+    return () => navigator.serviceWorker.removeEventListener('controllerchange', onController);
+  }, []);
 
   useEffect(() => {
     let on = true;
@@ -72,14 +92,21 @@ export function UpdateBanner() {
       if (!on || r !== 'available') return;
       setState('applying');
       setBusy(true);
-      try {
-        await applyUpdate();
-      } catch {
-        if (on) { setBusy(false); setState('error'); }
-      }
+      try { await applyUpdate(); } catch { if (on) { setBusy(false); setState('error'); } }
     }, 5 * 60 * 1000);
     return () => { on = false; clearInterval(t); };
   }, [busy, state]);
+
+  if (webReady) {
+    return (
+      <View style={{ margin: 12, marginBottom: 0, padding: 14, borderRadius: R, backgroundColor: C.card, borderWidth: 1, borderColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Text style={{ flex: 1, color: C.text, fontSize: 14 }}>Hay una actualización web lista.</Text>
+        <TouchableOpacity onPress={() => { if (typeof window !== 'undefined') window.location.reload(); }} style={{ backgroundColor: C.accent, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 }}>
+          <Text style={{ color: '#fff', fontWeight: '600' }}>Actualizar</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   if (state !== 'error') return null;
   return (
@@ -106,7 +133,6 @@ function cmpVersion(a: string, b: string): number {
   return 0;
 }
 
-/** Consulta version.json y avisa cuando hay un APK (versión nativa) más nuevo. */
 export async function checkNativeUpdate(): Promise<NativeUpdate | null> {
   if (__DEV__) return null;
   try {

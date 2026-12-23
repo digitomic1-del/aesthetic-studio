@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -19,12 +19,12 @@ function fmtDate(iso: string | null | undefined) {
 }
 
 function statusTag(status: string, isExpired: boolean) {
-  const s = status === "trial" && isExpired  "expired" : status;
+  const s = status === "trial" && isExpired ? "expired" : status;
   if (s === "active" || s === "active_paid") return { label: "Activo", cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" };
   if (s === "trial") return { label: "Prueba gratis", cls: "border-sky-500/30 bg-sky-500/10 text-sky-300" };
   if (s === "free_override") return { label: "Cortesía", cls: "border-violet-500/30 bg-violet-500/10 text-violet-300" };
   if (s === "pending_payment") return { label: "Pendiente", cls: "border-amber-500/30 bg-amber-500/10 text-amber-300" };
-  return { label: s === "disabled"  "Suspendido" : "Vencido", cls: "border-red-500/30 bg-red-500/10 text-red-300" };
+  return { label: s === "disabled" ? "Suspendido" : "Vencido", cls: "border-red-500/30 bg-red-500/10 text-red-300" };
 }
 
 export default function CommandCenter({ members, devices, kpis, nowIso }: { members: MemberRow[]; devices: DeviceRow[]; kpis: Kpis; nowIso: string }) {
@@ -40,7 +40,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso }: { memb
     setNotice("");
     startTransition(async () => {
       try { await action(); setNotice(okText); router.refresh(); }
-      catch (e: any) { setNotice(e.message || "No se pudo completar la acción."); }
+      catch (e: any) { setNotice(e?.message || "No se pudo completar la acción."); }
     });
   };
 
@@ -64,7 +64,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso }: { memb
     { label: "Activos", value: kpis.active, icon: <Users size={16} />, tone: "text-emerald-300" },
     { label: "En prueba gratis", value: kpis.trial, icon: <Gift size={16} />, tone: "text-sky-300" },
     { label: "Pendientes / Vencidos", value: kpis.pendingExpired, icon: <Clock3 size={16} />, tone: "text-amber-300" },
-    { label: "Dispositivos", value: `${kpis.mobile} celery · ${kpis.pc} PC`, icon: <MonitorSmartphone size={16} />, tone: "text-accent" },
+    { label: "Dispositivos", value: `${kpis.mobile} cel · ${kpis.pc} PC`, icon: <MonitorSmartphone size={16} />, tone: "text-accent" },
   ];
 
   return (
@@ -82,7 +82,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso }: { memb
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold">Usuarios y membresías</h2>
-            <p className="text-xs text-muted">Gestión rápida de vigencias, cortesa, suspensión y dispositivos.</p>
+            <p className="text-xs text-muted">Gestión rápida de vigencias, cortesía, suspensión y dispositivos.</p>
           </div>
           <div className="flex flex-wrap gap-2 items-center">
             <div className="relative">
@@ -100,7 +100,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso }: { memb
           </div>
         </div>
 
-        {notice  <div className="rounded-xl border border-accent/30 bg-accent/10 p-3 text-xs text-accent" role="status">{notice}</div> : null}
+        {notice ? <div className="rounded-xl border border-accent/30 bg-accent/10 p-3 text-xs text-accent" role="status">{notice}</div> : null}
 
         <div className="overflow-auto">
           <table className="w-full text-sm min-w-[1080px]">
@@ -123,21 +123,21 @@ export default function CommandCenter({ members, devices, kpis, nowIso }: { memb
                   <tr key={m.user_id} className="border-b border-white/5 align-top hover:bg-white/[0.02]">
                     <td className="py-3 pr-3">
                       <div className="font-medium">{m.email || m.user_id.slice(0, 8)}</div>
-                      <div className="text-[11px] text-muted">{m.user_id.slice(0, 8)}{m.referral_code  `  ref ${m.referral_code}` : ""}</div>
+                      <div className="text-[11px] text-muted">{m.user_id.slice(0, 8)}{m.referral_code ? ` · ref ${m.referral_code}` : ""}</div>
                     </td>
-                    <td className="py-3 pr-3"><span className={`badge ${tag.cls}`}>{tag.label}</span>{m.auto_renews  <div className="text-[10px] text-emerald-300 mt-1">débito activo</div> : null}</td>
+                    <td className="py-3 pr-3"><span className={`badge ${tag.cls}`}>{tag.label}</span>{m.auto_renews ? <div className="text-[10px] text-emerald-300 mt-1">débito activo</div> : null}</td>
                     <td className="py-3 pr-3 text-muted">{(m.plan_code || m.plan_type || "-").toString()}{m.amount_paid ? <div className="text-xs">${Number(m.amount_paid).toLocaleString("es-AR")}</div> : null}</td>
                     <td className="py-3 pr-3 text-muted">{fmtDate(m.expires_at)}</td>
                     <td className="py-3 pr-3 relative">
-                      <button className="btn-ghost text-xs py-1" onClick={() => setOpenDevices(openDevices === m.user_id  null : m.user_id)}>
+                      <button className="btn-ghost text-xs py-1" onClick={() => setOpenDevices(openDevices === m.user_id ? null : m.user_id)}>
                         <Smartphone size={13} /> {devs.length}
                       </button>
-                      {openDevices === m.user_id  (
+                      {openDevices === m.user_id ? (
                         <div className="absolute left-0 top-full mt-1 z-30 w-72 rounded-xl border border-white/15 bg-[#131c2b] p-3 shadow-2xl space-y-2">
                           <div className="flex items-center justify-between text-xs text-muted"><span>Equipos vinculados</span><button onClick={() => setOpenDevices(null)} aria-label="Cerrar"><X size={13} /></button></div>
                           {devs.map((d) => (
                             <div key={d.id} className="flex items-center justify-between gap-2 text-xs border-t border-white/5 pt-2">
-                              <div className="flex items-center gap-1.5 truncate">{d.device_kind === "pc"  <Laptop size={13} /> : <Smartphone size={13} />}<span className="truncate">{d.label || d.platform || d.device_id.slice(0, 10)}</span></div>
+                              <div className="flex items-center gap-1.5 truncate">{d.device_kind === "pc" ? <Laptop size={13} /> : <Smartphone size={13} />}<span className="truncate">{d.label || d.platform || d.device_id.slice(0, 10)}</span></div>
                               <button className="text-red-300 hover:underline" disabled={pending} onClick={() => {
                                 const f = new FormData(); f.set("id", d.id);
                                 run(() => unlinkAppDeviceAction(f), "Dispositivo desvinculado.");
@@ -174,7 +174,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso }: { memb
                   </tr>
                 );
               })}
-                           {filtered.length === 0 ? <tr><td colSpan={6} className="py-8 text-center text-muted">Sin usuarios para este filtro.</td></tr> : null}
+              {filtered.length === 0 ? <tr><td colSpan={6} className="py-8 text-center text-muted">Sin usuarios para este filtro.</td></tr> : null}
             </tbody>
           </table>
         </div>

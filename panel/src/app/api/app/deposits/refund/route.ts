@@ -1,14 +1,14 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getAppSecurityConfig, isAllowedOrigin, logSecurityEvent, rateLimitByIp } from "@/lib/security";
+import { getAppSecurityConfig, getClientIp, isAllowedOrigin, logSecurityEvent, rateLimit } from "@/lib/security";
 import { getOwnerMpToken, mpRequest } from "@/lib/mp";
 
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
-  const rl = rateLimitByIp(req, "app-deposit-refund", 10, 60_000);
+  const ip = getClientIp(req);
+  const rl = rateLimit(`app-deposit-refund:${ip}`, 10, 60_000);
   if (!rl.ok) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
-  const ip = rl.ip;
   const origin = isAllowedOrigin(req);
   if (!origin.ok) {
     await logSecurityEvent({ source: "app", route: "/api/app/deposits/refund", method: "POST", ip, userAgent: req.headers.get("user-agent"), reason: "origin_blocked", severity: "warn" });
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   if (cfgSec.kill_switch_enabled) return NextResponse.json({ error: "kill_switch" }, { status: 403 });
 
   const authHeader = req.headers.get("authorization") || "";
-  const token = authHeader.toLowerCase().startsWith("bearer ")  authHeader.slice(7).trim() : "";
+  const token = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
   if (!token) return NextResponse.json({ error: "missing_session" }, { status: 401 });
   const admin = createAdminClient();
   const { data: auth, error: authError } = await admin.auth.getUser(token);
@@ -48,20 +48,20 @@ export async function POST(req: NextRequest) {
       method: "POST",
       token: mpToken,
       idempotencyKey: `refund-${appointmentId}-${paymentId}`,
-      body: { amount: Number(appt.deposit_amount || 0) > 0  Number(appt.deposit_amount) : undefined },
+      body: { amount: Number(appt.deposit_amount || 0) > 0 ? Number(appt.deposit_amount) : undefined },
     });
     const now = new Date().toISOString();
     const { error: upError } = await admin.from("appointment_requests").update({
       status: "rejected",
       deposit_status: "refunded",
       approval_status: "rejected_refunded",
-      mp_refund_id: String(refund.id || ""),
+      mp_refund_id: String((refund as any)?.id || ""),
       refunded_at: now,
       updated_at: now,
     }).eq("id", appointmentId).eq("owner", user.id);
     if (upError) return NextResponse.json({ error: upError.message }, { status: 500 });
-    return NextResponse.json({ ok: true, refund_id: String(refund.id || ""), status: "rejected" });
+    return NextResponse.json({ ok: true, refund_id: String((refund as any)?.id || ""), status: "rejected" });
   } catch (e: any) {
-    return NextResponse.json({ error: String(e.message || "refund_error") }, { status: 400 });
+    return NextResponse.json({ error: String(e?.message || "refund_error") }, { status: 400 });
   }
 }

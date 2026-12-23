@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMembershipConfig } from "@/lib/auth-profile";
+import { rateLimitByIp } from "@/lib/security";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,8 @@ function baseUrl(req: Request) {
 }
 
 export async function GET(req: Request) {
+  const rl = rateLimitByIp(req, "mp-checkout", 20, 60_000);
+  if (!rl.ok) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(Math.ceil((rl.retryAfterMs || 60000) / 1000)) } });
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.redirect(new URL("/login", req.url));

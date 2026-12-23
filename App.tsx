@@ -1,5 +1,5 @@
-import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, StatusBar } from 'react-native';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, ActivityIndicator, StatusBar, AppState, Platform, Linking } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarDays, Users, Package, Wallet, CalendarClock } from 'lucide-react-native';
 import { getDb, ensureSeed, listJobs } from './src/db';
@@ -19,6 +19,16 @@ import { FeedbackButton } from './src/feedback';
 import { startAppCommand, trackAppCommandScreen } from './src/appCommand';
 import { startPublicServicesSync } from './src/publicServicesSync';
 import { DEV_TOOLS_ENABLED } from './src/buildFlags';
+import { useLiveAppSync } from './src/liveSync';
+import { supabase } from './src/cloud';
+
+type Sponsor = { title: string; rubro: string; cta_type: string; cta_text: string; url: string } | null;
+function normalizeSponsorUrl(raw: string | null | undefined) {
+  const v = String(raw || '').trim();
+  if (!v) return '';
+  if (/^https?:\/\//i.test(v)) return v;
+  return `https://${v}`;
+}
 
 function AppModeBadge() {
   const { isEffectiveDev } = useContext(AuthCtx);
@@ -37,6 +47,56 @@ function SimulationPill() {
     >
       <Text style={{ color: C.text, fontSize: 12, fontWeight: '700' }}>Modo Cliente - Volver a Dev</Text>
     </TouchableOpacity>
+  );
+}
+
+function SponsorBanner() {
+  const [sponsor, setSponsor] = useState<Sponsor>(null);
+  const load = useCallback(async () => {
+    try {
+      const { data } = await supabase.from('apps').select('*').order('created_at', { ascending: true }).limit(1).maybeSingle();
+      const url = normalizeSponsorUrl((data as any)?.sponsor_url);
+      const enabled = Boolean((data as any)?.sponsor_enabled) && (data as any)?.sponsor_show_in_app !== false && !!url;
+      if (!enabled) { setSponsor(null); return; }
+      setSponsor({
+        title: String((data as any)?.sponsor_title || 'Marca aliada'),
+        rubro: String((data as any)?.sponsor_rubro || ''),
+        cta_type: String((data as any)?.sponsor_cta_type || 'catalogo'),
+        cta_text: String((data as any)?.sponsor_cta_text || 'Ver catálogo'),
+        url,
+      });
+    } catch { setSponsor(null); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const ch = supabase.channel('app-sponsor-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'apps' }, () => { void load(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [load]);
+
+  if (!sponsor) return null;
+  return (
+    <View style={{ marginHorizontal: 16, marginTop: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, gap: 4 }}>
+      <Text style={{ color: C.accent, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 }}>SPONSOR EXCLUSIVO</Text>
+      <Text style={{ color: C.text, fontSize: 14, fontWeight: '700' }}>{sponsor.title}</Text>
+      <Text style={{ color: C.sub, fontSize: 12 }}>Exclusividad de rubro{sponsor.rubro ? `: ${sponsor.rubro}` : ''}</Text>
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={async () => {
+          const url = normalizeSponsorUrl(sponsor.url);
+          if (!url) return;
+          try {
+            if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(url, '_blank', 'noopener,noreferrer');
+            else await Linking.openURL(url);
+          } catch {}
+        }}
+        style={{ alignSelf: 'flex-start', marginTop: 4, borderWidth: 1, borderColor: C.accent, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 }}
+      >
+        <Text style={{ color: C.accent, fontSize: 12, fontWeight: '700' }}>{sponsor.cta_text || 'Ver catálogo'}</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -71,6 +131,7 @@ function AuthenticatedApp() {
   const ctx = useMemo(() => ({ tick, bump }), [tick, bump]);
 
   useAutoUpdate();
+  useLiveAppSync({ userId: profile?.id, onData: bump, onServices: bump, onAppointments: bump, onMembership: bump });
 
   useEffect(() => startPublicServicesSync(profile?.id, bump), [profile?.id, bump]);
 
@@ -114,6 +175,7 @@ function AuthenticatedApp() {
             <Text style={{ color: C.accent, fontSize: 13, fontWeight: '700', letterSpacing: 3 }}>STUDIO</Text>
             {DEV_TOOLS_ENABLED ? <AppModeBadge /> : null}
           </View>
+          <SponsorBanner />
           <UpdateBanner />
           <NativeUpdateBanner />
           <View style={{ flex: 1 }}>
@@ -138,5 +200,3 @@ function AuthenticatedApp() {
     </DataCtx.Provider>
   );
 }
-
-

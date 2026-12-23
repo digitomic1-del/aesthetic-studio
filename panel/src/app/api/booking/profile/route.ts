@@ -1,0 +1,72 @@
+﻿import { NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { rateLimitByIp } from "@/lib/security";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function normalizeSponsorUrl(raw: string | null | undefined) {
+  const v = String(raw || "").trim();
+  if (!v) return "";
+  if (/^https?:\/\//i.test(v)) return v;
+  return `https://${v}`;
+}
+
+export async function GET(req: NextRequest) {
+  const rl = rateLimitByIp(req, "booking-profile", 90, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "Demasiadas consultas. Probá en un minuto." },
+      { status: 429, headers: { "Retry-After": String(Math.ceil((rl.retryAfterMs || 60_000) / 1000)) } },
+    );
+  }
+  const slug = String(new URL(req.url).searchParams.get("slug") || "").trim().toLowerCase();
+  if (!/^[a-z0-9-]{6,64}$/.test(slug)) return NextResponse.json({ error: "enlace_invalido" }, { status: 404 });
+
+  const admin = createAdminClient();
+  const { data: rows, error } = await admin.rpc("get_public_booking_profile", { p_slug: slug });
+  if (error) return NextResponse.json({ error: "perfil_no_disponible" }, { status: 404 });
+  const prof = Array.isArray(rows) ? rows[0] : null;
+  if (!prof?.owner) return NextResponse.json({ error: "enlace_invalido" }, { status: 404 });
+
+  const [{ data: services }, { data: apps, error: appsError }] = await Promise.all([
+    admin.from("public_services").select("id,local_id,name,description,price,duration_minutes").eq("owner", prof.owner).eq("active", true).order("name"),
+    admin.from("apps").select("*").order("created_at", { ascending: true }).limit(1).maybeSingle(),
+  ]);
+  if (appsError) console.error("[booking-profile] apps read error", appsError.message);
+
+  const sponsorUrl = normalizeSponsorUrl(apps?.sponsor_url);
+  const data = {
+    profile: {
+      owner: prof.owner,
+      slug: prof.slug,
+      business_name: prof.business_name,
+      logo_url: prof.logo_url || null,
+      deposit_percent: Number(prof.deposit_percent ?? 30),
+      deposit_mode: String(prof.deposit_mode || "percent"),
+      refund_window_hours: Number(prof.refund_window_hours ?? 24),
+      auto_accept_deposits: Boolean(prof.auto_accept_deposits),
+      reschedule_enabled: prof.reschedule_enabled !== false,
+      cancel_enabled: prof.cancel_enabled !== false,
+      booking_enabled: prof.booking_enabled !== false,
+      booking_fee_enabled: Boolean(apps?.booking_fee_enabled),
+    },
+    services: (services || []).map((s: any) => ({
+      id: s.id,
+      local_id: s.local_id,
+      name: s.name,
+      description: s.description || "",
+      price: Number(s.price || 0),
+      duration_minutes: Number(s.duration_minutes || 60),
+    })),
+    sponsor: apps?.sponsor_enabled && apps?.sponsor_show_in_booking && sponsorUrl ? {
+      title: apps.sponsor_title || "Marca aliada",
+      rubro: apps.sponsor_rubro || "",
+      cta_type: apps.sponsor_cta_type || "catalogo",
+      cta_text: apps.sponsor_cta_text || (apps.sponsor_cta_type === "whatsapp" ? "WhatsApp" : apps.sponsor_cta_type === "instagram" ? "Instagram" : "Ver catálogo"),
+      url: sponsorUrl,
+    } : null,
+  };
+
+  return NextResponse.json(data, { headers: { "Cache-Control": "no-store, max-age=0" } });
+}

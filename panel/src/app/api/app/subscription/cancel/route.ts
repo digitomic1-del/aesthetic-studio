@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAppSecurityConfig, getClientIp, isAllowedOrigin, logSecurityEvent, rateLimit } from "@/lib/security";
 import { mpRequest } from "@/lib/mp";
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
-  const rl = rateLimit("app-sub-cancel:", 20, 60_000);
+  const rl = rateLimit(`app-sub-cancel:${ip}`, 20, 60_000);
   if (!rl.ok) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const origin = isAllowedOrigin(req);
   if (!origin.ok) {
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   if (cfgSec.kill_switch_enabled) return NextResponse.json({ error: "kill_switch" }, { status: 403 });
 
   const authHeader = req.headers.get("authorization") || "";
-  const token = authHeader.toLowerCase().startsWith("bearer ")  authHeader.slice(7).trim() : "";
+  const token = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
   if (!token) return NextResponse.json({ error: "missing_session" }, { status: 401 });
   const admin = createAdminClient();
   const { data: auth, error: authError } = await admin.auth.getUser(token);
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
 
   const { data: membership } = await admin.from("app_memberships").select("*").eq("user_id", user.id).maybeSingle();
   const { data: profile } = await admin.from("panel_profiles").select("mp_preapproval_id").eq("id", user.id).maybeSingle();
-  const preapprovalId = String(membership.mp_preapproval_id || profile.mp_preapproval_id || "").trim();
+  const preapprovalId = String((membership as any)?.mp_preapproval_id || (profile as any)?.mp_preapproval_id || "").trim();
   if (!preapprovalId) return NextResponse.json({ error: "no_auto_debit" }, { status: 400 });
 
   const mpToken = process.env.MP_ACCESS_TOKEN;
@@ -40,8 +40,8 @@ export async function POST(req: NextRequest) {
       body: { status: "cancelled" },
     });
   } catch (e: any) {
-    const msg = String(e.message || "");
-    if (!/cancel|not.found|already/i.test(msg)) {
+    const msg = String(e?.message || "");
+    if (!/cancel|not.?found|already/i.test(msg)) {
       return NextResponse.json({ error: msg || "mp_cancel_error" }, { status: 400 });
     }
   }
@@ -68,5 +68,5 @@ export async function POST(req: NextRequest) {
     raw: { action: "cancel_subscription", mp_preapproval_id: preapprovalId },
   });
 
-  return NextResponse.json({ ok: true, cancelled: true, expires_at: membership.expires_at || null });
+  return NextResponse.json({ ok: true, cancelled: true, expires_at: (membership as any)?.expires_at || null });
 }

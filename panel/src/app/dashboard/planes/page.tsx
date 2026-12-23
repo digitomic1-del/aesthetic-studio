@@ -8,15 +8,15 @@ export const dynamic = "force-dynamic";
 export default async function PlanesPage() {
   const { user, profile } = await getMyProfile();
   if (!user) redirect("/login");
-  if (profile.role !== "developer") redirect("/dashboard/billing");
+  if (!profile || profile.role !== "developer") redirect("/dashboard/billing");
   const admin = createAdminClient();
   const [{ data: plans }, { data: apps }, { data: cfg }] = await Promise.all([
     admin.from("app_plans").select("*").order("sort_order", { ascending: true }),
     admin.from("apps").select("free_trial_enabled,free_trial_days").order("created_at", { ascending: true }).limit(1).maybeSingle(),
     admin.from("panel_membership_config").select("trial_days").eq("id", 1).maybeSingle(),
   ]);
-  const trialEnabled = Boolean(apps.free_trial_enabled);
-  const trialDays = Number(apps.free_trial_days  cfg.trial_days  7);
+  const trialEnabled = Boolean((apps as any)?.free_trial_enabled);
+  const trialDays = Number((apps as any)?.free_trial_days ?? (cfg as any)?.trial_days ?? 7);
 
   return (
     <div className="p-6 space-y-6">
@@ -57,7 +57,7 @@ export default async function PlanesPage() {
               <label className="block"><div className="label">Máximo de dispositivos</div><input className="input" type="number" min="1" name="max_devices" defaultValue={Number(plan.max_devices || 1)} /></label>
               <label className="block"><div className="label">Orden</div><input className="input" type="number" name="sort_order" defaultValue={Number(plan.sort_order || 0)} /></label>
               <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="online_booking_enabled" defaultChecked={!!plan.online_booking_enabled} /> Incluye agenda online</label>
-              <label className="block"><div className="label">Beneficios (uno por línea)</div><textarea className="input text-xs min-h-[70px]" name="features" defaultValue={Array.isArray(plan.features)  plan.features.join("\n") : ""} /></label>
+              <label className="block"><div className="label">Beneficios (uno por línea)</div><textarea className="input text-xs min-h-[70px]" name="features" defaultValue={Array.isArray(plan.features) ? plan.features.join("\n") : ""} /></label>
               <div className="text-xs text-muted">{formatARS(Number(plan.price || 0))} ARS / mes</div>
               <button className="btn-primary w-full justify-center">Guardar plan</button>
               <button formAction={deleteAppPlanAction} className="btn-danger w-full justify-center text-xs">Eliminar plan</button>
