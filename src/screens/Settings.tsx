@@ -3,7 +3,7 @@ import { Text, Alert, View, Linking, Switch } from 'react-native';
 import { C } from '../theme';
 import * as Updates from 'expo-updates';
 import * as Clipboard from 'expo-clipboard';
-import { S, DataCtx, Btn, Sheet, Chip } from '../ui';
+import { S, DataCtx, Btn, Sheet, Chip, Field } from '../ui';
 import { AuthCtx } from '../auth';
 import { resetAll, exportData, importData, getReminderHours, saveReminderHours, listJobs } from '../db';
 import { enableReminders, scheduleJobReminders } from '../notifications';
@@ -33,6 +33,8 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
   const [reminderHours, setReminderHours] = useState(24);
   const [signalTick, setSignalTick] = useState(0);
   const [referral, setReferral] = useState<{ enabled: boolean; days: number; percent: number }>({ enabled: false, days: 0, percent: 0 });
+  const [portal, setPortal] = useState({ address_text: '', google_maps_url: '', instagram_url: '', whatsapp_contact: '', schedule_summary: '', bio_description: '' });
+  const [portalBusy, setPortalBusy] = useState(false);
   const isRealDev = DEV_TOOLS_ENABLED && auth.isRealDeveloper;
   const signal = signalTick >= 0 ? getTelemetrySignal() : null;
 
@@ -51,6 +53,24 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
     void load();
     const ch = supabase.channel(`settings-app-${auth.profile?.id || 'anon'}`).on('postgres_changes', { event: '*', schema: 'public', table: 'apps' }, () => { void load(); }).subscribe();
     return () => { alive = false; void supabase.removeChannel(ch); };
+  }, [auth.profile?.id]);
+
+  useEffect(() => {
+    if (!auth.profile?.id) return;
+    let alive = true;
+    (async () => {
+      const { data } = await supabase.from('booking_settings').select('address_text,google_maps_url,instagram_url,whatsapp_contact,schedule_summary,bio_description').eq('owner', auth.profile!.id).maybeSingle();
+      if (!alive || !data) return;
+      setPortal({
+        address_text: String((data as any).address_text || ''),
+        google_maps_url: String((data as any).google_maps_url || ''),
+        instagram_url: String((data as any).instagram_url || ''),
+        whatsapp_contact: String((data as any).whatsapp_contact || ''),
+        schedule_summary: String((data as any).schedule_summary || ''),
+        bio_description: String((data as any).bio_description || ''),
+      });
+    })();
+    return () => { alive = false; };
   }, [auth.profile?.id]);
 
   const refreshSignal = () => setSignalTick((n) => n + 1);
@@ -121,6 +141,39 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         ) : (
           <Text style={[S.sub, { marginTop: 8 }]}>Iniciá sesión para habilitar todas las funciones de la app.</Text>
         )}
+      </View>
+      <View style={S.card}>
+        <Text style={S.title}>Perfil web (link en bio)</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Estos datos se muestran en tu enlace público /reservar/[slug].</Text>
+        <Field label="Descripción breve" value={portal.bio_description} onChangeText={(v) => setPortal((p) => ({ ...p, bio_description: v }))} multiline />
+        <Field label="Horarios visibles" value={portal.schedule_summary} onChangeText={(v) => setPortal((p) => ({ ...p, schedule_summary: v }))} placeholder="Ej: Lun a Sáb 9 a 19" />
+        <Field label="Dirección" value={portal.address_text} onChangeText={(v) => setPortal((p) => ({ ...p, address_text: v }))} />
+        <Field label="Link de Google Maps" value={portal.google_maps_url} onChangeText={(v) => setPortal((p) => ({ ...p, google_maps_url: v }))} autoCapitalize="none" />
+        <Field label="Instagram (URL o @usuario)" value={portal.instagram_url} onChangeText={(v) => setPortal((p) => ({ ...p, instagram_url: v }))} autoCapitalize="none" />
+        <Field label="WhatsApp directo" value={portal.whatsapp_contact} onChangeText={(v) => setPortal((p) => ({ ...p, whatsapp_contact: v }))} keyboardType="phone-pad" />
+        <Btn kind="ghost" title={portalBusy ? 'Guardando...' : 'Guardar perfil web'} disabled={portalBusy} onPress={async () => {
+          if (!auth.profile?.id || portalBusy) return;
+          setPortalBusy(true);
+          try {
+            const payload = {
+              owner: auth.profile.id,
+              address_text: portal.address_text.trim() || null,
+              google_maps_url: portal.google_maps_url.trim() || null,
+              instagram_url: portal.instagram_url.trim() || null,
+              whatsapp_contact: portal.whatsapp_contact.trim() || null,
+              schedule_summary: portal.schedule_summary.trim() || null,
+              bio_description: portal.bio_description.trim() || null,
+              updated_at: new Date().toISOString(),
+            };
+            const { error } = await supabase.from('booking_settings').upsert(payload, { onConflict: 'owner' });
+            if (error) throw error;
+            Alert.alert('Perfil web guardado', 'Tu enlace público ya puede mostrar esta información.');
+          } catch (e: any) {
+            Alert.alert('No se pudo guardar', e?.message || 'Intentá de nuevo.');
+          } finally {
+            setPortalBusy(false);
+          }
+        }} />
       </View>
       <View style={S.card}>
         <Text style={S.title}>Referidos</Text>

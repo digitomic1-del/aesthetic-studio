@@ -53,12 +53,18 @@ CREATE TABLE IF NOT EXISTS clients(id INTEGER PRIMARY KEY AUTOINCREMENT, name TE
   `
   ALTER TABLE services ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
   `,
-  // 6: pack 1 - medios de pago y stock m?nimo local
+  // 6: pack 1 - medios de pago y stock mínimo local
   `
   ALTER TABLE jobs ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'efectivo';
   ALTER TABLE supplies ADD COLUMN min_stock REAL NOT NULL DEFAULT 0;
   CREATE TABLE IF NOT EXISTS cash_movements(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK(kind IN ('income','expense')), amount REAL NOT NULL, method TEXT NOT NULL DEFAULT 'efectivo', note TEXT NOT NULL DEFAULT '', date TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS idx_cash_movements_date ON cash_movements(date);
+  `,
+  // 7: pack 2 - ficha técnica / evolución por clienta
+  `
+  CREATE TABLE IF NOT EXISTS client_tech_profiles(client_id INTEGER PRIMARY KEY, allergies_warnings TEXT NOT NULL DEFAULT '', technical_notes TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '');
+  CREATE TABLE IF NOT EXISTS client_tech_sessions(id TEXT PRIMARY KEY, client_id INTEGER NOT NULL, client_name TEXT NOT NULL DEFAULT '', service_name TEXT NOT NULL DEFAULT '', session_date TEXT NOT NULL, technical_notes TEXT NOT NULL DEFAULT '', allergies_warnings TEXT NOT NULL DEFAULT '', before_photo TEXT, after_photo TEXT, cloud_id TEXT, synced INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT '');
+  CREATE INDEX IF NOT EXISTS idx_client_tech_sessions_client ON client_tech_sessions(client_id, session_date DESC);
   `,
 ];
 
@@ -453,7 +459,7 @@ export async function createJob(p: {
   const db = await getDb();
   const photoName = p.photo ? persistPhoto(p.photo) : null;
   const scheduled = !!p.scheduled;
-  if (scheduled) {
+  if (scheduled && !p.ignoreConflict) {
     const conflict = await findScheduleConflict(p.date);
     if (conflict) throw new Error('Ya hay un turno agendado en ese horario.');
   }
@@ -627,4 +633,54 @@ export async function resetAll() {
   });
   deleteOwnerPhotos();
   await kvSet('seeded', '1');
+}
+
+
+export interface ClientTechProfile { client_id: number; allergies_warnings: string; technical_notes: string; updated_at: string }
+export interface ClientTechSession {
+  id: string; client_id: number; client_name: string; service_name: string; session_date: string;
+  technical_notes: string; allergies_warnings: string; before_photo: string | null; after_photo: string | null;
+  cloud_id: string | null; synced: number; created_at: string;
+}
+
+export async function getClientTechProfile(clientId: number): Promise<ClientTechProfile | null> {
+  const db = await getDb();
+  return (await db.getFirstAsync<ClientTechProfile>('SELECT client_id, allergies_warnings, technical_notes, updated_at FROM client_tech_profiles WHERE client_id = ?', [clientId])) ?? null;
+}
+
+export async function saveClientTechProfile(p: { clientId: number; allergies_warnings: string; technical_notes: string }) {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO client_tech_profiles(client_id, allergies_warnings, technical_notes, updated_at) VALUES (?,?,?,?)
+     ON CONFLICT(client_id) DO UPDATE SET allergies_warnings=excluded.allergies_warnings, technical_notes=excluded.technical_notes, updated_at=excluded.updated_at`,
+    [p.clientId, p.allergies_warnings, p.technical_notes, new Date().toISOString()],
+  );
+}
+
+export async function listClientTechSessions(clientId: number): Promise<ClientTechSession[]> {
+  const db = await getDb();
+  return db.getAllAsync<ClientTechSession>("SELECT * FROM client_tech_sessions WHERE client_id = ? AND service_name <> 'Ficha técnica' ORDER BY session_date DESC, created_at DESC", [clientId]);
+}
+
+export async function saveClientTechSession(p: {
+  id?: string; clientId: number; clientName: string; serviceName: string; sessionDate: Date;
+  technicalNotes: string; allergiesWarnings: string; beforePhoto: string | null; afterPhoto: string | null;
+  cloudId?: string | null; synced?: number;
+}): Promise<string> {
+  const db = await getDb();
+  const id = p.id || `cts_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  const before = p.beforePhoto ? (p.beforePhoto.startsWith('http') ? p.beforePhoto : (p.beforePhoto.includes('/') ? persistPhoto(p.beforePhoto) : p.beforePhoto)) : null;
+  const after = p.afterPhoto ? (p.afterPhoto.startsWith('http') ? p.afterPhoto : (p.afterPhoto.includes('/') ? persistPhoto(p.afterPhoto) : p.afterPhoto)) : null;
+  await db.runAsync(
+    `INSERT INTO client_tech_sessions(id,client_id,client_name,service_name,session_date,technical_notes,allergies_warnings,before_photo,after_photo,cloud_id,synced,created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(id) DO UPDATE SET service_name=excluded.service_name, session_date=excluded.session_date, technical_notes=excluded.technical_notes, allergies_warnings=excluded.allergies_warnings, before_photo=COALESCE(excluded.before_photo, client_tech_sessions.before_photo), after_photo=COALESCE(excluded.after_photo, client_tech_sessions.after_photo), cloud_id=COALESCE(excluded.cloud_id, client_tech_sessions.cloud_id), synced=excluded.synced`,
+    [id, p.clientId, p.clientName, p.serviceName, p.sessionDate.toISOString(), p.technicalNotes, p.allergiesWarnings, before, after, p.cloudId ?? null, p.synced ?? 0, new Date().toISOString()],
+  );
+  return id;
+}
+
+export async function markClientTechSessionSynced(id: string, cloudId: string) {
+  const db = await getDb();
+  await db.runAsync('UPDATE client_tech_sessions SET synced=1, cloud_id=? WHERE id=?', [cloudId, id]);
 }

@@ -9,6 +9,8 @@ type Profile = {
   deposit_percent: number; deposit_mode: string; refund_window_hours: number;
   auto_accept_deposits: boolean; reschedule_enabled: boolean; cancel_enabled: boolean;
   booking_enabled: boolean; booking_fee_enabled: boolean;
+  address_text?: string | null; google_maps_url?: string | null; instagram_url?: string | null;
+  whatsapp_contact?: string | null; schedule_summary?: string | null; bio_description?: string | null;
 };
 type Service = { id: string; local_id: number; name: string; description: string; price: number; duration_minutes: number };
 type Slot = { id: string; starts_at: string };
@@ -25,7 +27,7 @@ const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const publicClient = supabaseUrl && anonKey ? createClient(supabaseUrl, anonKey, { auth: { persistSession: false } }) : null;
 const PROFILE_TTL_MS = 60_000;
 const profileCache = new Map<string, { ts: number; data: ProfileResponse }>();
-const DOUBLE_BOOKING_MESSAGE = "Ese horario acaba de ser reservado por otra persona, eleg? otro disponible";
+const DOUBLE_BOOKING_MESSAGE = "Ese horario acaba de ser reservado por otra persona, elegí otro disponible";
 
 function fmtDate(iso: string | null | undefined) {
   if (!iso) return "-";
@@ -175,12 +177,12 @@ export default function BookingPortal({ slug }: { slug: string }) {
     if (submitLockRef.current || isSubmitting) return;
     setFeedback(null);
     if (!data?.profile.booking_enabled) { setFeedback({ ok: false, text: "El estudio no está recibiendo turnos ahora." }); return; }
-    if (!serviceName) { setFeedback({ ok: false, text: "Eleg? un servicio." }); return; }
-    if (clientName.trim().length < 2) { setFeedback({ ok: false, text: "Ingres? tu nombre." }); return; }
-    if (!isValidPhone(phone)) { setFeedback({ ok: false, text: "Ingres? un celular v?lido (entre 8 y 15 d?gitos)." }); return; }
+    if (!serviceName) { setFeedback({ ok: false, text: "Elegí un servicio." }); return; }
+    if (clientName.trim().length < 2) { setFeedback({ ok: false, text: "Ingresá tu nombre." }); return; }
+    if (!isValidPhone(phone)) { setFeedback({ ok: false, text: "Ingresá un celular válido (entre 8 y 15 dígitos)." }); return; }
     const selectedSlot = slotId ? availability?.slots.find((s) => s.id === slotId) : null;
     const chosenIso = slotId ? (selectedSlot?.starts_at || null) : toFutureIso(customStart);
-    if (!chosenIso) { setFeedback({ ok: false, text: "Eleg? una fecha y horario futuros v?lidos." }); return; }
+    if (!chosenIso) { setFeedback({ ok: false, text: "Elegí una fecha y horario futuros válidos." }); return; }
     if (availability?.occupied.includes(chosenIso)) {
       setFeedback({ ok: false, text: DOUBLE_BOOKING_MESSAGE });
       setSlotId("");
@@ -210,11 +212,11 @@ export default function BookingPortal({ slug }: { slug: string }) {
         throw new Error(j?.error || "No se pudo enviar la solicitud.");
       }
       if (j?.checkout_url) {
-        setFeedback({ ok: true, text: `Solicitud ${j.booking_code} creada. Abriendo Mercado Pago para pagar la se?a...` });
+        setFeedback({ ok: true, text: `Solicitud ${j.booking_code} creada. Abriendo Mercado Pago para pagar la seña...` });
         window.location.assign(String(j.checkout_url));
         return;
       }
-      setFeedback({ ok: true, text: `¡Listo! Tu solicitud ${j.booking_code} fue enviada. El estudio la confirmar? pronto.` });
+      setFeedback({ ok: true, text: `¡Listo! Tu solicitud ${j.booking_code} fue enviada. El estudio la confirmará pronto.` });
       setClientName(""); setPhone(""); setNotes(""); setSlotId(""); setCustomStart("");
       setAvailabilityTick((t) => t + 1);
     } catch (e: any) {
@@ -228,7 +230,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
   const lookupAppointments = async () => {
     if (lookupLockRef.current || lookupBusy) return;
     setManageFeedback(null);
-    if (!isValidPhone(lookupPhone)) { setManageFeedback({ ok: false, text: "Ingres? un celular v?lido (entre 8 y 15 d?gitos)." }); return; }
+    if (!isValidPhone(lookupPhone)) { setManageFeedback({ ok: false, text: "Ingresá un celular válido (entre 8 y 15 dígitos)." }); return; }
     lookupLockRef.current = true;
     setLookupBusy(true);
     try {
@@ -251,8 +253,8 @@ export default function BookingPortal({ slug }: { slug: string }) {
   const cancelAppointment = async (code: string) => {
     if (actionLockRef.current || actionBusy) return;
     setManageFeedback(null);
-    if (!isValidPhone(lookupPhone)) { setManageFeedback({ ok: false, text: "Ingres? un celular v?lido antes de cancelar." }); return; }
-    if (!isValidBookingCode(code)) { setManageFeedback({ ok: false, text: "C?digo de turno inv?lido (debe tener entre 6 y 8 caracteres)." }); return; }
+    if (!isValidPhone(lookupPhone)) { setManageFeedback({ ok: false, text: "Ingresá un celular válido antes de cancelar." }); return; }
+    if (!isValidBookingCode(code)) { setManageFeedback({ ok: false, text: "Código de turno inválido (debe tener entre 6 y 8 caracteres)." }); return; }
     actionLockRef.current = `cancel:${code}`;
     setActionBusy(`cancel:${code}`);
     try {
@@ -261,10 +263,10 @@ export default function BookingPortal({ slug }: { slug: string }) {
       const res: any = Array.isArray(data) ? data[0] : data;
       if (error) throw new Error(error.message || "No se pudo cancelar el turno.");
       if (!res?.ok) {
-        if (res?.reason === "invalid_code") throw new Error("C?digo de turno inv?lido (debe tener entre 6 y 8 caracteres).");
-        if (res?.reason === "invalid_phone") throw new Error("Ingres? un celular v?lido.");
+        if (res?.reason === "invalid_code") throw new Error("Código de turno inválido (debe tener entre 6 y 8 caracteres).");
+        if (res?.reason === "invalid_phone") throw new Error("Ingresá un celular válido.");
         if (res?.reason === "not_cancellable") throw new Error("Este turno ya no se puede cancelar.");
-        throw new Error("No se encontr? el turno.");
+        throw new Error("No se encontró el turno.");
       }
       setAppointments((prev) => prev.filter((a) => a.booking_code !== code));
       setManageFeedback({ ok: true, text: `Turno ${code} cancelado correctamente.` });
@@ -280,10 +282,10 @@ export default function BookingPortal({ slug }: { slug: string }) {
   const rescheduleAppointment = async (code: string) => {
     if (actionLockRef.current || actionBusy) return;
     setManageFeedback(null);
-    if (!isValidPhone(lookupPhone)) { setManageFeedback({ ok: false, text: "Ingres? un celular v?lido antes de reprogramar." }); return; }
-    if (!isValidBookingCode(code)) { setManageFeedback({ ok: false, text: "C?digo de turno inv?lido (debe tener entre 6 y 8 caracteres)." }); return; }
+    if (!isValidPhone(lookupPhone)) { setManageFeedback({ ok: false, text: "Ingresá un celular válido antes de reprogramar." }); return; }
+    if (!isValidBookingCode(code)) { setManageFeedback({ ok: false, text: "Código de turno inválido (debe tener entre 6 y 8 caracteres)." }); return; }
     const nextIso = toFutureIso(rescheduleAt[code] || "");
-    if (!nextIso) { setManageFeedback({ ok: false, text: "Eleg? una nueva fecha y horario futuros v?lidos." }); return; }
+    if (!nextIso) { setManageFeedback({ ok: false, text: "Elegí una nueva fecha y horario futuros válidos." }); return; }
     if (availability?.occupied.includes(nextIso)) { setManageFeedback({ ok: false, text: DOUBLE_BOOKING_MESSAGE }); setAvailabilityTick((t) => t + 1); return; }
     actionLockRef.current = `reschedule:${code}`;
     setActionBusy(`reschedule:${code}`);
@@ -299,9 +301,9 @@ export default function BookingPortal({ slug }: { slug: string }) {
       }
       if (!res?.ok) {
         if (res?.reason === "slot_taken") throw new Error(DOUBLE_BOOKING_MESSAGE);
-        if (res?.reason === "invalid_code") throw new Error("C?digo de turno inv?lido (debe tener entre 6 y 8 caracteres).");
-        if (res?.reason === "invalid_phone") throw new Error("Ingres? un celular v?lido.");
-        if (res?.reason === "invalid_date") throw new Error("Eleg? una fecha futura v?lida.");
+        if (res?.reason === "invalid_code") throw new Error("Código de turno inválido (debe tener entre 6 y 8 caracteres).");
+        if (res?.reason === "invalid_phone") throw new Error("Ingresá un celular válido.");
+        if (res?.reason === "invalid_date") throw new Error("Elegí una fecha futura válida.");
         throw new Error("No se pudo reprogramar el turno.");
       }
       setAppointments((prev) => prev.map((a) => a.booking_code === code ? { ...a, starts_at: nextIso } : a));
@@ -328,19 +330,34 @@ export default function BookingPortal({ slug }: { slug: string }) {
   return (
     <main className="min-h-screen p-4 md:p-8 bg-[radial-gradient(ellipse_at_top,#172554_0%,#090d14_58%)]">
       <div className="max-w-4xl mx-auto space-y-6">
-        <header className="card p-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            {profile.logo_url ? <img src={profile.logo_url} alt={profile.business_name} className="h-14 w-14 rounded-2xl object-cover border border-white/10" /> : <div className="h-14 w-14 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent"><CalendarDays size={24} /></div>}
-            <div>
-              <div className="text-xs uppercase tracking-widest text-accent font-semibold">Agenda online</div>
-              <h1 className="text-2xl font-semibold">{profile.business_name}</h1>
-              <p className="text-xs text-muted mt-1">Reserv? tu turno o gestion? uno existente</p>
+        <header className="card p-6 md:p-8 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-center gap-4">
+              {profile.logo_url ? <img src={profile.logo_url} alt={profile.business_name} className="h-16 w-16 rounded-2xl object-cover border border-white/10" /> : <div className="h-16 w-16 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent"><CalendarDays size={28} /></div>}
+              <div>
+                <div className="text-xs uppercase tracking-widest text-accent font-semibold">Página del estudio</div>
+                <h1 className="text-2xl md:text-3xl font-semibold">{profile.business_name}</h1>
+                {profile.bio_description ? <p className="text-sm text-muted mt-2 max-w-2xl">{profile.bio_description}</p> : <p className="text-xs text-muted mt-2">Reservá tu turno o gestioná uno existente</p>}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button className={tab === "request" ? "btn-primary" : "btn-ghost"} onClick={() => setTab("request")}>Solicitar turno</button>
+              <button className={tab === "manage" ? "btn-primary" : "btn-ghost"} onClick={() => setTab("manage")}>Mis turnos</button>
             </div>
           </div>
-          <div className="flex gap-2">
-            <button className={tab === "request" ? "btn-primary" : "btn-ghost"} onClick={() => setTab("request")}>Solicitar turno</button>
-            <button className={tab === "manage" ? "btn-primary" : "btn-ghost"} onClick={() => setTab("manage")}>Mis turnos</button>
-          </div>
+          {(profile.schedule_summary || profile.address_text) ? (
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
+              {profile.schedule_summary ? <span>Horarios: <span className="text-white/80">{profile.schedule_summary}</span></span> : null}
+              {profile.address_text ? <span>Dirección: <span className="text-white/80">{profile.address_text}</span></span> : null}
+            </div>
+          ) : null}
+          {(profile.google_maps_url || profile.instagram_url || profile.whatsapp_contact) ? (
+            <div className="flex flex-wrap gap-2">
+              {profile.google_maps_url ? <a className="btn-ghost text-xs" href={/^https?:\/\//i.test(profile.google_maps_url) ? profile.google_maps_url : `https://${profile.google_maps_url}`} target="_blank" rel="noopener noreferrer">Cómo llegar</a> : null}
+              {profile.instagram_url ? <a className="btn-ghost text-xs" href={/^https?:\/\//i.test(profile.instagram_url) ? profile.instagram_url : `https://instagram.com/${profile.instagram_url.replace(/^@/, "")}`} target="_blank" rel="noopener noreferrer">Instagram</a> : null}
+              {profile.whatsapp_contact ? <a className="btn-ghost text-xs" href={`https://wa.me/${profile.whatsapp_contact.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">WhatsApp directo</a> : null}
+            </div>
+          ) : null}
         </header>
 
         {sponsor?.url ? (() => {
@@ -354,7 +371,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
               <div className="text-xs text-muted mt-1">Exclusividad de rubro{sponsor.rubro ? `: ${sponsor.rubro}` : ""}</div>
             </div>
             <a className="btn-primary" href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
-              {sponsor.cta_text || "Ver cat?logo"} <ExternalLink size={14} />
+              {sponsor.cta_text || "Ver catálogo"} <ExternalLink size={14} />
             </a>
           </section>
           );
@@ -362,21 +379,21 @@ export default function BookingPortal({ slug }: { slug: string }) {
 
         {tab === "request" ? (
           <section className="card p-6 space-y-5">
-            <div className="flex items-center gap-2 font-medium"><Sparkles size={16} className="text-accent" />Eleg? tu servicio</div>
+            <div className="flex items-center gap-2 font-medium"><Sparkles size={16} className="text-accent" />Elegí tu servicio</div>
             <div className="grid gap-3 md:grid-cols-2">
               {services.map((s) => (
                 <button key={s.id} type="button" onClick={() => setServiceName(s.name)}
                   className={`text-left rounded-xl border p-4 transition ${serviceName === s.name ? "border-accent bg-accent/10" : "hover:bg-white/5"}`}>
                   <div className="font-medium">{s.name} <span className="text-accent font-semibold">${Number(s.price || 0).toLocaleString("es-AR")}</span></div>
-                  <div className="text-xs text-muted mt-1 flex items-center gap-2"><Clock3 size={12} />{s.duration_minutes || 60} min{s.description ? ` ? ${s.description}` : ""}</div>
+                  <div className="text-xs text-muted mt-1 flex items-center gap-2"><Clock3 size={12} />{s.duration_minutes || 60} min{s.description ? `  ? ${s.description}` : ""}</div>
                 </button>
               ))}
-              {services.length === 0 ? <p className="text-sm text-muted col-span-full">El estudio todav?a no public? servicios activos.</p> : null}
+              {services.length === 0 ? <p className="text-sm text-muted col-span-full">El estudio todavía no publicó servicios activos.</p> : null}
             </div>
 
             <div className="grid gap-4 md:grid-cols-2 items-end">
               <label className="block">
-                <div className="label">D?a</div>
+                <div className="label">Día</div>
                 <input className="input" type="date" value={selectedDate} min={localDateKey()} onChange={(e) => { setSelectedDate(e.target.value); setSlotId(""); }} />
               </label>
               <button type="button" className="btn-ghost self-end" disabled={availabilityBusy} onClick={() => void refreshAvailability()}>
@@ -413,7 +430,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
                 {occupied.map((iso) => fmtHour(iso)).join(" ? ")}
               </div>
             ) : !availabilityBusy ? (
-              <div className="text-xs text-muted">No hay horarios ocupados para este d?a.</div>
+              <div className="text-xs text-muted">No hay horarios ocupados para este día.</div>
             ) : null}
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -424,7 +441,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
 
             {deposit !== null && deposit > 0 ? (
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
-                Se?a a pagar con Mercado Pago: <strong>${deposit.toLocaleString("es-AR")}</strong> ({profile.deposit_percent}% del servicio). Reembolso disponible hasta {profile.refund_window_hours} h antes del turno.
+                Seña a pagar con Mercado Pago: <strong>${deposit.toLocaleString("es-AR")}</strong> ({profile.deposit_percent}% del servicio). Reembolso disponible hasta {profile.refund_window_hours} h antes del turno.
               </div>
             ) : null}
 
@@ -435,12 +452,12 @@ export default function BookingPortal({ slug }: { slug: string }) {
             ) : null}
 
             <button className="btn-primary" disabled={isSubmitting || !serviceName || !profile.booking_enabled} onClick={() => void submitRequest()}>
-              {isSubmitting ? "Enviando..." : deposit !== null && deposit > 0 ? "Solicitar turno y pagar se?a" : "Solicitar turno"}
+              {isSubmitting ? "Enviando..." : deposit !== null && deposit > 0 ? "Solicitar turno y pagar seña" : "Solicitar turno"}
             </button>
           </section>
         ) : (
           <section className="card p-6 space-y-5">
-            <div className="flex items-center gap-2 font-medium"><Search size={16} className="text-accent" />Consult? tus turnos</div>
+            <div className="flex items-center gap-2 font-medium"><Search size={16} className="text-accent" />Consultá tus turnos</div>
             <div className="flex flex-wrap gap-3">
               <label className="block flex-1 min-w-[220px]"><div className="label">Celular usado al reservar</div><input className="input" value={lookupPhone} onChange={(e) => setLookupPhone(e.target.value)} placeholder="381 4123456" inputMode="tel" /></label>
               <button className="btn-primary self-end" disabled={lookupBusy} onClick={() => void lookupAppointments()}>{lookupBusy ? "Buscando..." : "Buscar turnos"}</button>
@@ -455,18 +472,18 @@ export default function BookingPortal({ slug }: { slug: string }) {
             <div className="space-y-3">
               {appointments.map((a) => {
                 const code = String(a.booking_code || "");
-                const statusLabel = a.status === "accepted" ? "Confirmado" : a.status === "pending_payment" ? "Esperando se?a" : a.status === "cancelled" || a.status === "rejected" ? "Cancelado" : "Pendiente";
+                const statusLabel = a.status === "accepted" ? "Confirmado" : a.status === "pending_payment" ? "Esperando seña" : a.status === "cancelled" || a.status === "rejected" ? "Cancelado" : "Pendiente";
                 return (
                   <div key={a.id} className="rounded-xl border border-white/10 p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="font-medium">{a.service_name || "Turno"} <span className="text-xs text-muted">? C?digo {code || "-"}</span></div>
+                        <div className="font-medium">{a.service_name || "Turno"} <span className="text-xs text-muted">· Código {code || "-"}</span></div>
                         <div className="text-xs text-muted mt-1">{fmtDate(a.starts_at)}</div>
                       </div>
                       <span className="badge border-accent/30 bg-accent/10 text-accent">{statusLabel}</span>
                     </div>
                     {a.deposit_status && a.deposit_status !== "not_required" && a.deposit_status !== "none" ? (
-                      <div className="text-xs text-muted">Se?a: {a.deposit_status === "paid" ? "pagada" : a.deposit_status === "refunded" ? "reembolsada" : a.deposit_status} {Number(a.deposit_amount || 0) > 0 ? `? ${Number(a.deposit_amount).toLocaleString("es-AR")}` : ""}</div>
+                      <div className="text-xs text-muted">Seña: {a.deposit_status === "paid" ? "pagada" : a.deposit_status === "refunded" ? "reembolsada" : a.deposit_status} {Number(a.deposit_amount || 0) > 0 ? `$ {Number(a.deposit_amount).toLocaleString("es-AR")}` : ""}</div>
                     ) : null}
                     {a.status !== "cancelled" && a.status !== "rejected" ? (
                       <div className="flex flex-wrap gap-2 pt-1">
@@ -488,7 +505,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
                   </div>
                 );
               })}
-              {appointments.length === 0 && !manageFeedback ? <p className="text-sm text-muted">Ingres? tu celular para ver tus turnos.</p> : null}
+              {appointments.length === 0 && !manageFeedback ? <p className="text-sm text-muted">Ingresá tu celular para ver tus turnos.</p> : null}
             </div>
           </section>
         )}

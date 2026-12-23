@@ -1,4 +1,4 @@
-﻿-- v1.5 booking hardening (idempotente, aplicable sobre v1.4 ya desplegado)
+-- v1.5 booking hardening (idempotente, aplicable sobre v1.4 ya desplegado)
 -- Impide sobreturnos simultáneos por estudio y horario y valida entradas públicas.
 
 do $$

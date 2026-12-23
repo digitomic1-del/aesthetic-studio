@@ -73,3 +73,13 @@
 - [ ] Rediseñar panel con KPIs, filtros, switch de prueba gratis y activación por días.
 - [ ] Ejecutar `npx tsc --noEmit`, `expo lint`, `compliance:check`, checks/build de `panel/` y `npm run build:web`.
 - [ ] Entregar reporte final con ✅ implementado y ⚠️ acciones externas pendientes.
+
+## Tanda v1.6 (Pack 2 + Reiniciar días)
+- [x] Crear `supabase/v1_6_pack2.sql` idempotente: `client_technical_records` + RLS/Realtime, bucket privado `client-session-photos`, columnas web en `booking_settings` y RPC `get_public_booking_profile`.
+- [x] Ampliar `panel/src/app/reservar/[slug]/BookingPortal.tsx` con perfil web (bio, horarios, dirección, Cómo llegar, Instagram, WhatsApp directo) manteniendo solicitud/gestión y sponsor.
+- [x] Implementar Ficha técnica permanente y Evolución antes/después en `src/db.ts` y `src/screens/Clients.tsx` con fotos comprimidas y sync por owner.
+- [x] Implementar sección Perfil web en `src/screens/Settings.tsx` para dirección, Maps, Instagram, WhatsApp, horarios y descripción.
+- [x] Corregir `resetMembershipDaysAction` en `panel/src/lib/app-membership-admin.ts` y `panel/src/lib/v14-actions.ts`: admin client, validación owner, bloqueo `pending_payment` y revalidate.
+- [x] Habilitar botón "Reiniciar días" con estado de carga, confirmación visual y `router.refresh()` en `CommandCenter.tsx` y `/dashboard/memberships`.
+- [x] Verificar `tsc` root/panel y `npm run compliance:check`.
+- [ ] Aplicar `supabase/v1_6_pack2.sql` en producción y desplegar panel/OTA.
