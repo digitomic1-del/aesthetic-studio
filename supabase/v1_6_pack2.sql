@@ -39,8 +39,8 @@ as $fn$
   select
     bs.owner,
     coalesce(bs.public_slug, p.slug) as slug,
-    coalesce(bs.business_name, p.business_name, 'Estudio') as business_name,
-    coalesce(bs.logo_url, p.logo_url) as logo_url,
+    coalesce(p.business_name, 'Estudio') as business_name,
+    p.logo_url as logo_url,
     coalesce(bs.deposit_percent, 30) as deposit_percent,
     coalesce(bs.deposit_mode, 'percent') as deposit_mode,
     coalesce(bs.refund_window_hours, 24) as refund_window_hours,
