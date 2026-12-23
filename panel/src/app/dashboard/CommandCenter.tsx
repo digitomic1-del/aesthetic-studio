@@ -1,9 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Laptop, Search, Smartphone, Users, Wallet, Gift, Clock3, MonitorSmartphone, X } from "lucide-react";
-import { extendMembershipDaysAction, freeOverrideAction, suspendMembershipAction, unlinkAppDeviceAction } from "@/lib/v14-actions";
+import { extendMembershipDaysAction, freeOverrideAction, resetMembershipDaysAction, suspendMembershipAction, unlinkAppDeviceAction } from "@/lib/v14-actions";
 
 export type MemberRow = {
   user_id: string; email: string; status: string; plan_code: string | null; plan_type: string | null;
@@ -165,6 +165,10 @@ export default function CommandCenter({ members, devices, kpis, nowIso }: { memb
                           const f = new FormData(); f.set("user_id", m.user_id);
                           run(() => freeOverrideAction(f), "Free override activado.");
                         }}>Free Override</button>
+                        <button className="btn-ghost text-xs py-1 px-2 text-amber-300" disabled={pending} onClick={() => {
+                          const f = new FormData(); f.set("user_id", m.user_id);
+                          run(() => resetMembershipDaysAction(f), "Días reiniciados — usuario bloqueado hasta nuevo pago.");
+                        }}>{pending ? "Reiniciando..." : "Reiniciar días"}</button>
                         <button className="btn-danger text-xs py-1 px-2" disabled={pending} onClick={() => {
                           const f = new FormData(); f.set("user_id", m.user_id);
                           run(() => suspendMembershipAction(f), "Acceso suspendido.");

@@ -1,6 +1,6 @@
 "use server";
 
-﻿import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper } from "@/lib/auth-profile";
 import { revalidatePath } from "next/cache";
 
@@ -21,9 +21,9 @@ export async function listAppMemberships() {
 export async function setAppMembershipStatusAction(formData: FormData) {
   await requireDeveloper();
   const admin = createAdminClient();
-  const userId = String(formData.get("user_id") || "");
+  const userId = String(formData.get("user_id") || "").trim();
   const status = String(formData.get("status") || "") as AppMembershipStatus;
-  if (!userId) return;
+  if (!userId) throw new Error("Usuario requerido");
   const allowed = ["pending_payment", "active", "expired", "disabled", "free_override"];
   if (!allowed.includes(status)) throw new Error("Estado inválido");
   const patch: any = { status, updated_at: new Date().toISOString() };
@@ -35,9 +35,53 @@ export async function setAppMembershipStatusAction(formData: FormData) {
     }
   }
   if (status === "pending_payment" || status === "expired" || status === "disabled") {
-    if (status !== "disabled") patch.expires_at = status === "expired" ? new Date().toISOString() : null;
+    patch.expires_at = status === "expired" ? new Date().toISOString() : null;
   }
   const { error } = await admin.from("app_memberships").update(patch).eq("user_id", userId);
   if (error) throw new Error(error.message);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/memberships");
+}
+
+export async function resetMembershipDaysAction(formData: FormData) {
+  const state = await requireDeveloper();
+  const admin = createAdminClient();
+  const userId = String(formData.get("user_id") || "").trim();
+  if (!userId) throw new Error("Usuario requerido");
+
+  const { data: appRow, error: appErr } = await admin
+    .from("apps")
+    .select("id,owner_id")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (appErr) throw new Error(appErr.message);
+  if (!appRow?.owner_id || appRow.owner_id !== state.profile?.id) {
+    throw new Error("No autorizado");
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data: updated, error } = await admin
+    .from("app_memberships")
+    .update({
+      status: "pending_payment",
+      expires_at: null,
+      trial_ends_at: null,
+      next_billing_at: null,
+      auto_renews: false,
+      updated_at: nowIso,
+    })
+    .eq("user_id", userId)
+    .select("user_id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!updated?.user_id) throw new Error("Membresía no encontrada");
+
+  await admin
+    .from("panel_profiles")
+    .update({ access_status: "pending_payment", subscription_end: null, updated_at: nowIso })
+    .eq("id", userId);
+
+  revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }

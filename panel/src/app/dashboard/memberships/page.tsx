@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper, formatARS, fmtDateShort } from "@/lib/auth-profile";
 import { saveMembershipConfigAction, updateUserAccessAction } from "@/lib/membership-actions";
 import { setAppMembershipStatusAction } from "@/lib/app-membership-admin";
+import ResetMembershipDaysButton from "./ResetMembershipDaysButton";
 
 export default async function MembershipsPage() {
   await requireDeveloper();
@@ -65,6 +66,7 @@ export default async function MembershipsPage() {
                   <div className="flex flex-wrap gap-2">
                     <form action={setAppMembershipStatusAction}><input type="hidden" name="user_id" value={u.user_id} /><input type="hidden" name="status" value="active" /><input type="hidden" name="days" value={String(cfg.billing_cycle_days)} /><button className="btn-ghost text-xs">Activar</button></form>
                     <form action={setAppMembershipStatusAction}><input type="hidden" name="user_id" value={u.user_id} /><input type="hidden" name="status" value="free_override" /><input type="hidden" name="days" value="36500" /><button className="btn-ghost text-xs">Free override</button></form>
+                    <ResetMembershipDaysButton userId={u.user_id} />
                     <form action={setAppMembershipStatusAction}><input type="hidden" name="user_id" value={u.user_id} /><input type="hidden" name="status" value="pending_payment" /><button className="btn-ghost text-xs">Pendiente</button></form>
                     <form action={setAppMembershipStatusAction}><input type="hidden" name="user_id" value={u.user_id} /><input type="hidden" name="status" value="disabled" /><button className="btn-ghost text-xs text-red-300">Inhabilitar</button></form>
                   </div>

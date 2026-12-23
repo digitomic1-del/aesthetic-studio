@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -74,6 +74,49 @@ export async function suspendMembershipAction(formData: FormData) {
   if (error) throw new Error(error.message);
   await admin.from("panel_profiles").update({ access_status: "disabled", updated_at: now }).eq("id", userId);
   void member;
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/memberships");
+}
+
+export async function resetMembershipDaysAction(formData: FormData) {
+  const state = await ensureDev();
+  const userId = String(formData.get("user_id") || "").trim();
+  if (!userId) throw new Error("Usuario requerido");
+  const admin = createAdminClient();
+
+  const { data: appRow, error: appErr } = await admin
+    .from("apps")
+    .select("id,owner_id")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (appErr) throw new Error(appErr.message);
+  if (!appRow?.owner_id || appRow.owner_id !== state.profile?.id) {
+    throw new Error("No autorizado");
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data: updated, error } = await admin
+    .from("app_memberships")
+    .update({
+      status: "pending_payment",
+      expires_at: null,
+      trial_ends_at: null,
+      next_billing_at: null,
+      auto_renews: false,
+      updated_at: nowIso,
+    })
+    .eq("user_id", userId)
+    .select("user_id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!updated?.user_id) throw new Error("Membresía no encontrada");
+
+  await admin
+    .from("panel_profiles")
+    .update({ access_status: "pending_payment", subscription_end: null, updated_at: nowIso })
+    .eq("id", userId);
+
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
@@ -165,7 +208,7 @@ export async function saveMonetizationAction(formData: FormData) {
     sponsor_title: String(formData.get("sponsor_title") || "").trim().slice(0, 80),
     sponsor_rubro: String(formData.get("sponsor_rubro") || "").trim().slice(0, 80),
     sponsor_cta_type: String(formData.get("sponsor_cta_type") || "whatsapp").trim(),
-    sponsor_cta_text: String(formData.get("sponsor_cta_text") || "Ver cat?logo").trim().slice(0, 60),
+    sponsor_cta_text: String(formData.get("sponsor_cta_text") || "Ver catálogo").trim().slice(0, 60),
     sponsor_url: sponsorUrl,
     referral_enabled: formData.get("referral_enabled") === "on",
     referral_reward_days: rewardDays,
@@ -176,7 +219,7 @@ export async function saveMonetizationAction(formData: FormData) {
   };
   const { data: saved, error } = await admin.from("apps").update(patch).eq("id", app.id).select("id").maybeSingle();
   if (error) throw new Error(error.message);
-  if (!saved?.id) throw new Error("No se pudo confirmar el guardado de monetizaci?n.");
+  if (!saved?.id) throw new Error("No se pudo confirmar el guardado de monetización.");
   clearBookingProfileCacheAll();
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/monetization");
