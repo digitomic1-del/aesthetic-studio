@@ -29,12 +29,21 @@ export async function GET(req: NextRequest) {
   const prof = Array.isArray(rows) ? rows[0] : null;
   if (!prof?.owner) return NextResponse.json({ error: "enlace_invalido" }, { status: 404 });
 
-  const [{ data: services }, { data: apps, error: appsError }, { data: staffRows }] = await Promise.all([
+  const [{ data: services }, { data: staffRows }, { data: appByOwner }, { data: appByMembership }] = await Promise.all([
     admin.from("public_services").select("id,local_id,name,description,price,duration_minutes").eq("owner", prof.owner).eq("active", true).order("name"),
-    admin.from("apps").select("*").order("created_at", { ascending: true }).limit(1).maybeSingle(),
     admin.rpc("get_public_booking_staff", { p_slug: slug }),
+    admin.from("apps").select("*").eq("owner_id", prof.owner).order("created_at", { ascending: true }).limit(1).maybeSingle(),
+    admin.from("app_memberships").select("app_id").eq("user_id", prof.owner).maybeSingle(),
   ]);
-  if (appsError) console.error("[booking-profile] apps read error", appsError.message);
+  let apps: any = appByOwner || null;
+  if (!apps && (appByMembership as any)?.app_id) {
+    const { data: byId } = await admin.from("apps").select("*").eq("id", (appByMembership as any).app_id).maybeSingle();
+    apps = byId || null;
+  }
+  if (!apps) {
+    const { data: fallback } = await admin.from("apps").select("*").order("created_at", { ascending: true }).limit(1).maybeSingle();
+    apps = fallback || null;
+  }
 
   const sponsorUrl = normalizeSponsorUrl(apps?.sponsor_url);
   const data = {

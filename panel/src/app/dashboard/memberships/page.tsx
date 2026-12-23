@@ -9,12 +9,22 @@ export default async function MembershipsPage() {
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
   const admin = createAdminClient();
-  const [{ data: config }, { data: users }, { data: payments }, { data: appMembers }] = await Promise.all([
-    admin.from("panel_membership_config").select("*").eq("id", 1).maybeSingle(),
-    admin.from("panel_profiles").select("id,email,role,access_status,payment_type,subscription_end,created_at").order("created_at", { ascending: false }).limit(200),
-    admin.from("panel_payment_logs").select("*").order("created_at", { ascending: false }).limit(100),
-    admin.from("app_memberships").select("id,user_id,email,status,plan_type,amount_paid,currency,mp_payment_id,mp_preapproval_id,paid_at,expires_at,updated_at,created_at").order("updated_at", { ascending: false }).limit(500),
-  ]);
+  let config: any = null;
+  let users: any[] = [];
+  let payments: any[] = [];
+  let appMembers: any[] = [];
+  try {
+    const res = await Promise.all([
+      admin.from("panel_membership_config").select("*").eq("id", 1).maybeSingle(),
+      admin.from("panel_profiles").select("id,email,role,access_status,payment_type,subscription_end,created_at").order("created_at", { ascending: false }).limit(200),
+      admin.from("panel_payment_logs").select("*").order("created_at", { ascending: false }).limit(100),
+      admin.from("app_memberships").select("id,user_id,email,status,plan_type,amount_paid,currency,mp_payment_id,mp_preapproval_id,paid_at,expires_at,updated_at,created_at").order("updated_at", { ascending: false }).limit(500),
+    ]);
+    config = (res[0] as any).data || null;
+    users = (res[1] as any).data || [];
+    payments = (res[2] as any).data || [];
+    appMembers = (res[3] as any).data || [];
+  } catch (e) { console.error("[memberships] load error", e); }
   const cfg = {
     price: Number(config?.price ?? 15000),
     currency: config?.currency ?? "ARS",

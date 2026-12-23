@@ -10,7 +10,11 @@ export default async function MonetizationPage() {
   if (!user) redirect("/login");
   if (!profile || profile.role !== "developer") redirect("/dashboard/billing");
   const admin = createAdminClient();
-  const { data: apps } = await admin.from("apps").select("*").order("created_at", { ascending: true }).limit(1).maybeSingle();
+  let apps: any = null;
+  try {
+    const res = await admin.from("apps").select("*").order("created_at", { ascending: true }).limit(1).maybeSingle();
+    apps = (res as any)?.data || null;
+  } catch (e) { console.error("[monetization] load error", e); }
   const a: any = apps || {};
   const initial = {
     sponsor_enabled: Boolean(a.sponsor_enabled),

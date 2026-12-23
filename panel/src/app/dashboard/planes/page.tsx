@@ -10,11 +10,19 @@ export default async function PlanesPage() {
   if (!user) redirect("/login");
   if (!profile || profile.role !== "developer") redirect("/dashboard/billing");
   const admin = createAdminClient();
-  const [{ data: plans }, { data: apps }, { data: cfg }] = await Promise.all([
-    admin.from("app_plans").select("*").order("sort_order", { ascending: true }),
-    admin.from("apps").select("free_trial_enabled,free_trial_days").order("created_at", { ascending: true }).limit(1).maybeSingle(),
-    admin.from("panel_membership_config").select("trial_days").eq("id", 1).maybeSingle(),
-  ]);
+  let plans: any[] = [];
+  let apps: any = null;
+  let cfg: any = null;
+  try {
+    const res = await Promise.all([
+      admin.from("app_plans").select("*").order("sort_order", { ascending: true }),
+      admin.from("apps").select("free_trial_enabled,free_trial_days").order("created_at", { ascending: true }).limit(1).maybeSingle(),
+      admin.from("panel_membership_config").select("trial_days").eq("id", 1).maybeSingle(),
+    ]);
+    plans = (res[0] as any).data || [];
+    apps = (res[1] as any).data || null;
+    cfg = (res[2] as any).data || null;
+  } catch (e) { console.error("[planes] load error", e); }
   const trialEnabled = Boolean((apps as any)?.free_trial_enabled);
   const trialDays = Number((apps as any)?.free_trial_days ?? (cfg as any)?.trial_days ?? 7);
 

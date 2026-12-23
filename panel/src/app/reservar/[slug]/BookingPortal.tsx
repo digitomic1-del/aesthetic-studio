@@ -373,11 +373,11 @@ export default function BookingPortal({ slug }: { slug: string }) {
           <section className="rounded-2xl border border-accent/30 bg-accent/10 p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="text-[11px] uppercase tracking-widest text-accent font-semibold">Sponsor exclusivo</div>
-              <div className="text-lg font-semibold mt-1">{sponsor.title}</div>
-              <div className="text-xs text-muted mt-1">Exclusividad de rubro{sponsor.rubro ? `: ${sponsor.rubro}` : ""}</div>
+              <div className="text-lg font-semibold mt-1">{sponsor.title || "Sponsor exclusivo"}</div>
+              <div className="text-xs text-muted mt-1">{sponsor.rubro || "Sponsor Oficial · Exclusividad de rubro"}</div>
             </div>
             <a className="btn-primary" href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
-              {sponsor.cta_text || "Ver catálogo"} <ExternalLink size={14} />
+              {sponsor.cta_text || "Visitar enlace"} <ExternalLink size={14} />
             </a>
           </section>
           );
@@ -454,7 +454,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
               <label className="block"><div className="label">Celular (WhatsApp)</div><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="381 4123456" inputMode="tel" /></label>
             </div>
             <label className="block">
-              <div className="label">Correo electr?nico (para recibir tu comprobante autom?tico)</div>
+              <div className="label">Correo electrónico (para recibir tu comprobante automático)</div>
               <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" inputMode="email" autoComplete="email" />
             </label>
             <label className="block"><div className="label">Notas (opcional)</div><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Detalles para el estudio" /></label>
@@ -527,6 +527,15 @@ export default function BookingPortal({ slug }: { slug: string }) {
               })}
               {appointments.length === 0 && !manageFeedback ? <p className="text-sm text-muted">Ingresá tu celular para ver tus turnos.</p> : null}
             </div>
+
+            {sponsor ? (
+              <div className="rounded-xl border border-accent/20 bg-accent/5 p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.24em]" style={{ color: "var(--accent)" }}>Sponsor exclusivo</div>
+                <div className="mt-2 text-base font-semibold">{sponsor.title || "Sponsor exclusivo"}</div>
+                <div className="mt-1 text-sm text-muted">{sponsor.rubro || "Sponsor Oficial · Exclusividad de rubro"}</div>
+                <a className="btn-primary mt-3 inline-flex" href={sponsor.url} target="_blank" rel="noopener noreferrer">{sponsor.cta_text || "Visitar enlace"}</a>
+              </div>
+            ) : null}
           </section>
         )}
       </div>
