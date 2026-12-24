@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper } from "@/lib/auth-profile";
+import { getAppIdsForOwner, getPrimaryApp } from "@/lib/primary-app";
 
 async function ensureDev() {
   const state = await requireDeveloper();
@@ -274,10 +275,9 @@ function normalizeSponsorUrl(raw: string) {
 export async function saveMonetizationAction(formData: FormData) {
   await ensureDev();
   const admin = createAdminClient();
-  const { data: apps, error: appErr } = await admin.from("apps").select("id").order("created_at", { ascending: true }).limit(1);
-  if (appErr) throw new Error(appErr.message);
-  const app = firstApp(apps as any[] | null);
+  const app = await getPrimaryApp(admin);
   if (!app?.id) throw new Error("No hay app configurada");
+  const targetIds = await getAppIdsForOwner(admin, app);
   const rewardType = String(formData.get("referral_reward_type") || "days").trim();
   const rewardDays = rewardType === "percent" ? 0 : Math.max(0, Math.floor(Number(formData.get("referral_reward_days") || 0)));
   const rewardPercent = rewardType === "percent" ? Math.max(0, Math.min(100, Number(formData.get("referral_reward_percent") || 0))) : 0;
@@ -298,9 +298,10 @@ export async function saveMonetizationAction(formData: FormData) {
     booking_fee_percent: Math.max(0, Math.min(50, Number(formData.get("booking_fee_percent") || 0))),
     updated_at: new Date().toISOString(),
   };
-  const { data: saved, error } = await admin.from("apps").update(patch).eq("id", app.id).select("id").maybeSingle();
+  const { data: saved, error } = await admin.from("apps").update(patch).in("id", targetIds).select("id");
   if (error) throw new Error(error.message);
-  if (!saved?.id) throw new Error("No se pudo confirmar el guardado de monetización.");
+  const savedIds = new Set((saved || []).map((row: any) => String(row.id)));
+  if (!savedIds.has(String(app.id))) throw new Error("No se pudo confirmar el guardado de monetización.");
   clearBookingProfileCacheAll();
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/monetization");

@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMyProfile } from "@/lib/auth-profile";
+import { getPrimaryApp } from "@/lib/primary-app";
 import SponsorEditor from "./SponsorEditor";
 import SponsorClicksCard from "./SponsorClicksCard";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function MonetizationPage() {
   const { user, profile } = await getMyProfile();
@@ -13,8 +15,7 @@ export default async function MonetizationPage() {
   const admin = createAdminClient();
   let apps: any = null;
   try {
-    const res = await admin.from("apps").select("*").order("created_at", { ascending: true }).limit(1).maybeSingle();
-    apps = (res as any)?.data || null;
+    apps = await getPrimaryApp(admin);
   } catch (e) { console.error("[monetization] load error", e); }
   const a: any = apps || {};
   const initial = {
