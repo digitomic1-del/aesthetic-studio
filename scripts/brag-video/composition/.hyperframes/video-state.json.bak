@@ -1,0 +1,387 @@
+{
+  "version": 1,
+  "historyId": "ea70d36e-18bb-403d-96a4-77df23259399",
+  "currentRevision": "e5b16fdd-50b5-4570-ad34-98c3626a510e",
+  "pendingChanges": false,
+  "files": {
+    "AGENTS.md": {
+      "hash": "7aceedd0bf70429a92b51b3574c17287dd1fad5cf5f820bf4bf2807ba6f44fd8",
+      "content": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\7a\\7aceedd0bf70429a92b51b3574c17287dd1fad5cf5f820bf4bf2807ba6f44fd8"
+    },
+    "CLAUDE.md": {
+      "hash": "90a2f8510f7b1bd050abdcb843fd702e4618d17ee3209b92e0406c9c5330b1bc",
+      "content": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\90\\90a2f8510f7b1bd050abdcb843fd702e4618d17ee3209b92e0406c9c5330b1bc"
+    },
+    "hyperframes.json": {
+      "hash": "53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50",
+      "content": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\53\\53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50"
+    },
+    "index.html": {
+      "hash": "3e4063fcfe4365aed505626ca0c9371eb29d43cff60b2e75a65dca8b6ac0afb6",
+      "content": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\3e\\3e4063fcfe4365aed505626ca0c9371eb29d43cff60b2e75a65dca8b6ac0afb6"
+    },
+    "meta.json": {
+      "hash": "7db91f87b541ecc10d5818367934fc65d089a452fa88a9cb5f7279cb709f224e",
+      "content": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\7d\\7db91f87b541ecc10d5818367934fc65d089a452fa88a9cb5f7279cb709f224e"
+    },
+    "package.json": {
+      "hash": "b527968b3eee5c0c21075e0b85c4b2ee0411904118cfc3d90e4129c7ff9e2307",
+      "content": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\b5\\b527968b3eee5c0c21075e0b85c4b2ee0411904118cfc3d90e4129c7ff9e2307"
+    },
+    "audio/bed.wav": {
+      "hash": "1466b9e25c4de2321bded4a5617cd1943e7d199686fb04cb5b3888baaf8d9a5b",
+      "content": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\14\\1466b9e25c4de2321bded4a5617cd1943e7d199686fb04cb5b3888baaf8d9a5b"
+    }
+  },
+  "revisions": {
+    "cbcf18dd-2545-41f2-9573-a4612bcf4128": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1798078935051,
+      "endedAt": 1798078935340,
+      "files": {
+        "audio/bed.wav": {
+          "before": null,
+          "after": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\14\\1466b9e25c4de2321bded4a5617cd1943e7d199686fb04cb5b3888baaf8d9a5b"
+        },
+        "index.html": {
+          "before": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\bc\\bc7ff2e743d8c95e30ff5c0cc87ad41e44151942473924011cdad94a9a5e35fe",
+          "after": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\fd\\fdfa7e4395951bd7476b3760be96a0de4da0b78bb0cfd333ec7e24ef813daa13"
+        }
+      }
+    },
+    "b4e1cc71-c16b-4729-a3d9-0e43c1199697": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1798079770976,
+      "endedAt": 1798079770993,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\fd\\fdfa7e4395951bd7476b3760be96a0de4da0b78bb0cfd333ec7e24ef813daa13",
+          "after": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\19\\196c786b788f5ae493baaa5ee771232add6a2d7a67f58f0653b73636b3167c56"
+        }
+      }
+    },
+    "3ad79177-b230-457a-8269-5dcb13a9cca9": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1798080216223,
+      "endedAt": 1798080216233,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\19\\196c786b788f5ae493baaa5ee771232add6a2d7a67f58f0653b73636b3167c56",
+          "after": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\c5\\c501739c6cfbc6f983a02760de0458e4668abf4d9ec1842cf53b51c4b132b921"
+        }
+      }
+    },
+    "e5b16fdd-50b5-4570-ad34-98c3626a510e": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1798080663539,
+      "endedAt": 1798080663559,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\c5\\c501739c6cfbc6f983a02760de0458e4668abf4d9ec1842cf53b51c4b132b921",
+          "after": "C:\\Users\\W10 GPT\\.cache\\hyperframes\\history\\ea70d36e-18bb-403d-96a4-77df23259399\\blobs\\3e\\3e4063fcfe4365aed505626ca0c9371eb29d43cff60b2e75a65dca8b6ac0afb6"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "e5b16fdd-50b5-4570-ad34-98c3626a510e",
+      "id": "6d46082a-20d7-4340-b330-7d43f73f4c65"
+    },
+    "revisions": {
+      "cbcf18dd-2545-41f2-9573-a4612bcf4128": [
+        {
+          "id": "c59d5b04-baa4-4e39-9ad7-4bc217031b53",
+          "scope": "project",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "faces": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1798078966164,
+          "contentHash": "9bc2fda69f22e0145dd27911d45f28af71b196cd1a3e2ebb2f64c4e942a685f7",
+          "revision": "cbcf18dd-2545-41f2-9573-a4612bcf4128",
+          "inputFingerprint": "5930916884cf3f0372001d97654011b0bbee959347b26e39c27a9503215ab9cb",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "6fbda232-1ab0-490b-9b77-b13be1d3ea4b"
+        },
+        {
+          "id": "525f93d6-7cb7-4261-bb82-d97dc415ec7b",
+          "scope": "project",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "faces": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1798079367283,
+          "contentHash": "9bc2fda69f22e0145dd27911d45f28af71b196cd1a3e2ebb2f64c4e942a685f7",
+          "revision": "cbcf18dd-2545-41f2-9573-a4612bcf4128",
+          "inputFingerprint": "5930916884cf3f0372001d97654011b0bbee959347b26e39c27a9503215ab9cb",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "6fbda232-1ab0-490b-9b77-b13be1d3ea4b"
+        }
+      ],
+      "b4e1cc71-c16b-4729-a3d9-0e43c1199697": [
+        {
+          "id": "8a3df1f9-e75b-4f2d-934b-17c410a3afd4",
+          "scope": "project",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "faces": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1798079805739,
+          "contentHash": "b59f55b55ee68b43c860ab6081146ab1ccba1512b6f0f9ce6ab3ee23624dc127",
+          "revision": "b4e1cc71-c16b-4729-a3d9-0e43c1199697",
+          "inputFingerprint": "f75fb9791e09fe7f46afd8e8a7bb137a4360381043cafcc10f3fe4fd81a9f1b9",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "6fbda232-1ab0-490b-9b77-b13be1d3ea4b"
+        }
+      ],
+      "3ad79177-b230-457a-8269-5dcb13a9cca9": [
+        {
+          "id": "78c40dc1-229c-4cff-9797-13fa5b7b5ece",
+          "scope": "project",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "faces": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1798080250956,
+          "contentHash": "2499fff5b024e002ab2a7679dcf27265e7bb0de0dffcd30c877ea597df8ad94b",
+          "revision": "3ad79177-b230-457a-8269-5dcb13a9cca9",
+          "inputFingerprint": "798473e78329815ec1fffe4d7fd855dd93b8f0d15e0b45fce2d80d05881e1b2b",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "6fbda232-1ab0-490b-9b77-b13be1d3ea4b"
+        }
+      ],
+      "e5b16fdd-50b5-4570-ad34-98c3626a510e": [
+        {
+          "id": "6d46082a-20d7-4340-b330-7d43f73f4c65",
+          "scope": "project",
+          "report": "C:\\Users\\W10 GPT\\proyectos\\estudio-unas\\scripts\\brag-video\\composition\\.hyperframes\\artifacts\\checks\\6d46082a-20d7-4340-b330-7d43f73f4c65.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "faces": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1798080696537,
+          "contentHash": "811ff78bbb88c713fe16875eaf1f8c90dd0f42a0a8b80683633e4e8b00896e3f",
+          "revision": "e5b16fdd-50b5-4570-ad34-98c3626a510e",
+          "inputFingerprint": "85721731a717c9dbc120d7e7eb18c75aaff45c0baa36c12d4859d6cf5b20f8fa",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "7557b8a2-16d7-4ce7-95e3-98f6eb84b10e",
+        "scope": "project",
+        "report": "C:\\Users\\W10 GPT\\proyectos\\estudio-unas\\scripts\\brag-video\\composition\\.hyperframes\\artifacts\\checks\\7557b8a2-16d7-4ce7-95e3-98f6eb84b10e.json",
+        "metadata": {
+          "ok": true,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "faces": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1798077693526,
+        "contentHash": "a9b871439b03020bb58841fc3d3dda1116b8abca8859fe08928473a5f70d9a1b",
+        "revision": null,
+        "inputFingerprint": "86305100dc58a9267cc4f8c801c0e1a4a2c3df024a51fe075f14adb949759a1b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "6fbda232-1ab0-490b-9b77-b13be1d3ea4b",
+      "completedAt": 1798081352671,
+      "output": "C:\\Users\\W10 GPT\\Desktop\\Aesthetic_Studio_Brag.mp4",
+      "status": "completed",
+      "revision": "e5b16fdd-50b5-4570-ad34-98c3626a510e"
+    },
+    "retainedRevisions": [
+      "e5b16fdd-50b5-4570-ad34-98c3626a510e"
+    ]
+  },
+  "pendingArtifactCleanup": [
+    {
+      "path": "C:\\Users\\W10 GPT\\proyectos\\estudio-unas\\scripts\\brag-video\\composition\\.hyperframes\\artifacts\\checks\\c59d5b04-baa4-4e39-9ad7-4bc217031b53.json",
+      "hash": "9bc2fda69f22e0145dd27911d45f28af71b196cd1a3e2ebb2f64c4e942a685f7",
+      "revision": "cbcf18dd-2545-41f2-9573-a4612bcf4128",
+      "id": "c59d5b04-baa4-4e39-9ad7-4bc217031b53",
+      "kind": "checks"
+    },
+    {
+      "path": "C:\\Users\\W10 GPT\\proyectos\\estudio-unas\\scripts\\brag-video\\composition\\.hyperframes\\artifacts\\checks\\525f93d6-7cb7-4261-bb82-d97dc415ec7b.json",
+      "hash": "9bc2fda69f22e0145dd27911d45f28af71b196cd1a3e2ebb2f64c4e942a685f7",
+      "revision": "cbcf18dd-2545-41f2-9573-a4612bcf4128",
+      "id": "525f93d6-7cb7-4261-bb82-d97dc415ec7b",
+      "kind": "checks"
+    },
+    {
+      "path": "C:\\Users\\W10 GPT\\proyectos\\estudio-unas\\scripts\\brag-video\\composition\\.hyperframes\\artifacts\\checks\\8a3df1f9-e75b-4f2d-934b-17c410a3afd4.json",
+      "hash": "b59f55b55ee68b43c860ab6081146ab1ccba1512b6f0f9ce6ab3ee23624dc127",
+      "revision": "b4e1cc71-c16b-4729-a3d9-0e43c1199697",
+      "id": "8a3df1f9-e75b-4f2d-934b-17c410a3afd4",
+      "kind": "checks"
+    },
+    {
+      "path": "C:\\Users\\W10 GPT\\proyectos\\estudio-unas\\scripts\\brag-video\\composition\\.hyperframes\\artifacts\\checks\\78c40dc1-229c-4cff-9797-13fa5b7b5ece.json",
+      "hash": "2499fff5b024e002ab2a7679dcf27265e7bb0de0dffcd30c877ea597df8ad94b",
+      "revision": "3ad79177-b230-457a-8269-5dcb13a9cca9",
+      "id": "78c40dc1-229c-4cff-9797-13fa5b7b5ece",
+      "kind": "checks"
+    }
+  ]
+}

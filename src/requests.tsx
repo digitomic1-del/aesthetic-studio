@@ -14,13 +14,13 @@ import { AuthCtx } from './auth';
 
 import { SITE_URL, SUPABASE_URL } from './config';
 
-const PANEL_URL = 'https://panel-five-ecru.vercel.app';
-
 import { S, DataCtx, Btn, Sheet } from './ui';
 
 import { Client, JobItem, StaffMember, listClients, listJobs, listServices, listStaff, saveClient, createJob, updateJob, getJobServiceIds, findScheduleConflict } from './db';
 
 import { enableReminders, scheduleJobReminders } from './notifications';
+
+const PANEL_URL = 'https://panel-five-ecru.vercel.app';
 
 
 
@@ -459,9 +459,19 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
   const accept = async (r: Req, chosen?: StaffMember | null) => {
 
-    const owner = profile?.id;
+    let owner = profile?.id || session?.user?.id || null;
+    if (!owner) {
+      const { data } = await supabase.auth.getSession();
+      owner = data.session?.user?.id || null;
+    }
 
     if (!owner || busyId) return;
+    try {
+      const { ensureSupabaseSession } = await import('./cloud');
+      await ensureSupabaseSession();
+      const { ensureDbOwner } = await import('./db');
+      await ensureDbOwner(owner);
+    } catch {}
 
     setBusyId(r.id);
 

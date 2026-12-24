@@ -1,0 +1,26 @@
+[0.0-4.6]  acaba de terminar toplicación, pero todavía estás perdiendo horas creando un video para mostrarla.
+[4.6-9.0]  Y si te digerá que puedes utilizar inteligencia artificial para generar un video promocional de tu proyecto,
+[9.0-13.4]  con animaciones música y motion graphics y al final del video te dejo el resultado.
+[13.4-18.4]  Día, o un ser recomendándote skills para mejorar tu flujo de trabajo con plau o cualquier otra gente de ella.
+[18.4-22.9]  Hoy te traigo Bragg, un esquil de código abierto que convierte tus proyectos en video de presentación.
+[22.9-26.7]  Y lo interesante es que no necesitas editar el video manualmente de descer.
+[26.7-32.2]  Bragg utiliza tu agente de ella para entender que hace toplicación y identificar sus características más interesantes
+[32.2-34.3]  y preparar una historia para presentarla.
+[34.3-38.9]  Después utiliza una herramienta llamada Hyperframes que se encarga de construir las animaciones,
+[38.9-42.0]  sin colonizar los elementos visuales y renderizar el video.
+[42.0-43.5]  Pero vamos a poner la prueba.
+[43.5-47.9]  Aquí tengo una aplicación que acabo de construir y quiero crear un video para compartirla en redes sociales.
+[47.9-52.4]  En lugar de abrir un editor de video voy a utilizar el comando Bragg directamente desde Cloudcode.
+[52.4-57.5]  Como puede ver, el agente prepara una propuesta destacando las funcionalidades más importantes de nuestra aplicación.
+[57.5-63.2]  Después utiliza Hyperframes para crear la composición visual, agregar animaciones y acompañarla como música.
+[63.2-64.8]  Y aquí tenemos al resultado.
+[64.8-69.4]  Un video promocional con transiciones elementos animados y una presentación de nuestra aplicación.
+[69.4-71.6]  Pero aquí viene algo todavía más interesante.
+[71.6-74.6]  También podemos indicarle qué estilo queremos utilizando pramos.
+[74.6-81.6]  Por ejemplo, podemos pedirle un video minimalista con animaciones suaves, una estética similar a los comerciales de Apple y un enfoque en las funcionalidades principales.
+[81.7-86.1]  Incluso podemos activar una narración generada por IA, si queremos que el video tenga voz.
+[86.1-90.9]  Y al finalizar obtenemos un archivo MP4 listo para revisar, editar o compartir.
+[90.9-96.2]  Porque construir una aplicación con inteligencia artificial es una cosa, pero saber cómo presentarla también importa.
+[96.2-99.4]  Te dejo la skill y las instrucciones de instalación en la descripción.
+[99.4-101.6]  Guarda este video y sigue para el día 12.
+[101.6-104.2]  Y como te prometí, aquí tienes el resultado.

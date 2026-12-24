@@ -44,6 +44,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
   const signal = signalTick >= 0 ? getTelemetrySignal() : null;
 
   const syncStaffCloud = async (owner: string) => {
+    try { const { ensureSupabaseSession } = await import('../cloud'); await ensureSupabaseSession(); } catch {}
     const local = await listStaff();
     const pending = local.filter((s) => !s.synced);
     if (pending.length) {
@@ -72,14 +73,20 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
   }, []);
 
   useEffect(() => {
-    const owner = auth.profile?.id;
-    if (!owner) return;
-    const syncTimer = setTimeout(() => { void syncStaffCloud(owner).catch(() => {}); }, 0);
-    const ch = supabase.channel(`settings-staff-${owner}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_staff', filter: `owner=eq.${owner}` }, () => { void syncStaffCloud(owner).catch(() => {}); })
-      .subscribe();
-    return () => { clearTimeout(syncTimer); void supabase.removeChannel(ch); };
-  }, [auth.profile?.id]);
+    let alive = true;
+    let ch: any = null;
+    (async () => {
+      const owner = auth.profile?.id || auth.session?.user?.id || (await supabase.auth.getSession()).data.session?.user?.id || null;
+      if (!alive || !owner) return;
+      const { ensureDbOwner } = await import('../db');
+      await ensureDbOwner(owner).catch(() => {});
+      void syncStaffCloud(owner).catch(() => {});
+      ch = supabase.channel(`settings-staff-${owner}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_staff', filter: `owner=eq.${owner}` }, () => { void syncStaffCloud(owner).catch(() => {}); })
+        .subscribe();
+    })();
+    return () => { alive = false; if (ch) void supabase.removeChannel(ch); };
+  }, [auth.profile?.id, auth.session?.user?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -248,18 +255,21 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
             setStaffBusy(true);
             try {
               const pct = Math.max(0, Math.min(100, Number(staffCommission.replace(',', '.') || 0)));
+              const owner = auth.profile?.id || auth.session?.user?.id || (await supabase.auth.getSession()).data.session?.user?.id || null;
+              const { ensureDbOwner } = await import('../db');
+              if (owner) await ensureDbOwner(owner);
               const id = await saveStaff({ name: staffName.trim(), role_label: staffRole.trim(), commission_percent: pct, is_active: true });
-              if (auth.profile?.id) {
-                await supabase.from('studio_staff').upsert({ id, owner: auth.profile.id, name: staffName.trim(), role_label: staffRole.trim() || null, commission_percent: pct, is_active: true }, { onConflict: 'id' });
+              if (owner) {
+                const { error } = await supabase.from('studio_staff').upsert({ id, owner, name: staffName.trim(), role_label: staffRole.trim() || null, commission_percent: pct, is_active: true }, { onConflict: 'id' });
+                if (error) throw error;
                 await markStaffSynced(id, id);
               }
               setStaffName(''); setStaffRole(''); setStaffCommission('0');
               setStaff(await listStaff());
             } catch (e: any) {
-              Alert.alert('No se pudo guardar', e?.message || 'Intentá de nuevo.');
+              Alert.alert('No se pudo guardar', e?.message || 'Intent\u00e1 de nuevo.');
             } finally { setStaffBusy(false); }
-          }} />
-        </View>
+          }} />        </View>
       </View>
       <View style={S.card}>
         <Text style={S.title}>Referidos</Text>

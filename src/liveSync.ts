@@ -41,17 +41,15 @@ export function useLiveAppSync({ userId, onData, onMembership, onServices, onApp
     if (!userId) return;
     void refreshAll("mount");
 
-    const onVis = () => { if (typeof document !== "undefined" && document.visibilityState === "visible") void refreshAll("visible"); };
-    const onFocus = () => { void refreshAll("focus"); };
-    const sub = AppState.addEventListener("change", (s) => { if (s === "active") void refreshAll("active"); });
-    const timer = setInterval(() => { void refreshAll("poll"); }, 60000);
-    if (Platform.OS === "web" && typeof window !== "undefined") {
-      window.addEventListener("focus", onFocus);
-      document.addEventListener("visibilitychange", onVis);
-    }
-
+    const HIDDEN_SUSPEND_MS = 3 * 60 * 1000;
     let channel: any = null;
-    if (cloudConfigured) {
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let suspendTimer: ReturnType<typeof setTimeout> | null = null;
+    let hiddenSince: number | null = null;
+    let suspended = false;
+
+    const connect = () => {
+      if (!cloudConfigured || channel) return;
       channel = supabase.channel(`live-app-${userId}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "apps" }, () => { cbRef.current.onData?.(); })
         .on("postgres_changes", { event: "*", schema: "public", table: "app_memberships", filter: `user_id=eq.${userId}` }, () => { cbRef.current.onMembership?.(); cbRef.current.onData?.(); })
@@ -59,16 +57,87 @@ export function useLiveAppSync({ userId, onData, onMembership, onServices, onApp
         .on("postgres_changes", { event: "*", schema: "public", table: "public_services", filter: `owner=eq.${userId}` }, () => { cbRef.current.onServices?.(); cbRef.current.onData?.(); })
         .on("postgres_changes", { event: "*", schema: "public", table: "appointment_requests", filter: `owner=eq.${userId}` }, () => { cbRef.current.onAppointments?.(); cbRef.current.onData?.(); })
         .subscribe();
+      suspended = false;
+    };
+
+    const disconnect = () => {
+      if (channel) {
+        const current = channel;
+        channel = null;
+        void supabase.removeChannel(current);
+      }
+      suspended = true;
+    };
+
+    const startPoll = () => {
+      if (pollTimer) return;
+      pollTimer = setInterval(() => { void refreshAll("poll"); }, 60000);
+    };
+
+    const stopPoll = () => {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+
+    const suspendIfStillHidden = () => {
+      suspendTimer = null;
+      if (hiddenSince === null || Date.now() - hiddenSince < HIDDEN_SUSPEND_MS) return;
+      disconnect();
+      stopPoll();
+      if (__DEV__) console.log("[live-sync] realtime suspended after background");
+    };
+
+    const goHidden = () => {
+      if (hiddenSince !== null) return;
+      hiddenSince = Date.now();
+      if (suspendTimer) clearTimeout(suspendTimer);
+      suspendTimer = setTimeout(suspendIfStillHidden, HIDDEN_SUSPEND_MS);
+    };
+
+    const goActive = (reason: string) => {
+      const wasHidden = hiddenSince !== null;
+      const wasSuspended = suspended;
+      hiddenSince = null;
+      if (suspendTimer) {
+        clearTimeout(suspendTimer);
+        suspendTimer = null;
+      }
+      if (wasSuspended) {
+        connect();
+        startPoll();
+      }
+      if (wasHidden || wasSuspended) void refreshAll(reason);
+    };
+
+    const onVis = () => {
+      if (typeof document === "undefined") return;
+      if (document.visibilityState === "visible") goActive("visible");
+      else goHidden();
+    };
+    const onFocus = () => { void refreshAll("focus"); };
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") goActive("active");
+      else goHidden();
+    });
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      window.addEventListener("focus", onFocus);
+      document.addEventListener("visibilitychange", onVis);
     }
+
+    connect();
+    startPoll();
 
     return () => {
       sub.remove();
-      clearInterval(timer);
+      stopPoll();
+      if (suspendTimer) clearTimeout(suspendTimer);
       if (Platform.OS === "web" && typeof window !== "undefined") {
         window.removeEventListener("focus", onFocus);
         document.removeEventListener("visibilitychange", onVis);
       }
-      if (channel) void supabase.removeChannel(channel);
+      disconnect();
     };
   }, [userId, refreshAll]);
 }

@@ -161,8 +161,33 @@ export function currentDbOwner(): string | null {
   return currentOwner;
 }
 
+async function resolveOwnerFallback(): Promise<string | null> {
+  try {
+    const mod = await import('./cloud');
+    const { data } = await mod.supabase.auth.getSession();
+    return data.session?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function ensureDbOwner(uid?: string | null): Promise<string> {
+  const wanted = uid || currentOwner || await resolveOwnerFallback();
+  if (!wanted) throw new Error('no_authenticated_user');
+  if (currentOwner !== wanted || !dbp) {
+    await setDbOwner(wanted);
+  }
+  return wanted;
+}
+
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
-  return switchChain.then(() => {
+  return switchChain.then(async () => {
+    if (!currentOwner) {
+      const recovered = await resolveOwnerFallback();
+      if (recovered) {
+        await setDbOwner(recovered);
+      }
+    }
     if (!currentOwner) throw new Error('no_authenticated_user');
     if (!dbp) dbp = openAndMigrate(ownerDbName);
     return dbp;

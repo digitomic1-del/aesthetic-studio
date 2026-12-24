@@ -44,6 +44,28 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { storage: new EncryptedStorage(), autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
 });
 
+export async function ensureSupabaseSession(): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const session = data.session;
+    if (!session?.access_token || !session?.refresh_token) return session?.user?.id ?? null;
+    await supabase.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token }).catch(() => undefined);
+    return session.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveOwnerId(fallback?: string | null): Promise<string | null> {
+  if (fallback) return fallback;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 AppState.addEventListener('change', (s) => {
   if (!cloudConfigured) return;
   if (s === 'active') supabase.auth.startAutoRefresh();

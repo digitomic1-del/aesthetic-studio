@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, TextInput, Alert, Image, ScrollView } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, TextInput, Alert, Image } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Search, Plus, Phone, Camera, Image as ImageIcon } from 'lucide-react-native';
 import { C } from '../theme';
@@ -39,14 +39,34 @@ function ClientForm({ client, visible, onClose }: { client: Client | null; visib
   );
 }
 
+const PHOTO_MAX_WIDTH = 800;
+const PHOTO_JPEG_QUALITY = 0.7;
+
+async function compressTechPhoto(uri: string): Promise<Blob> {
+  const { ImageManipulator, SaveFormat } = await import('expo-image-manipulator');
+  const context = ImageManipulator.manipulate(uri, { maxWidth: PHOTO_MAX_WIDTH });
+  let image = await context.renderAsync();
+  if (image.width > PHOTO_MAX_WIDTH) {
+    image = await context.resize({ width: PHOTO_MAX_WIDTH }).renderAsync();
+  }
+  const result = await image.saveAsync({ compress: PHOTO_JPEG_QUALITY, format: SaveFormat.JPEG });
+  const res = await fetch(result.uri);
+  return await res.blob();
+}
+
 async function uploadTechPhoto(owner: string, clientId: number, photo: string | null, tag: 'before' | 'after'): Promise<string | null> {
   if (!photo) return null;
   if (photo.startsWith('http')) return photo;
   const uri = photo.includes('/') ? photo : photoUri(photo);
-  const res = await fetch(uri);
-  const blob = await res.blob();
+  let blob: Blob;
+  try {
+    blob = await compressTechPhoto(uri);
+  } catch {
+    const res = await fetch(uri);
+    blob = await res.blob();
+  }
   const path = `${owner}/client_${clientId}_${Date.now()}_${tag}.jpg`;
-  const { error } = await supabase.storage.from('client-session-photos').upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+  const { error } = await supabase.storage.from('client-session-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
   if (error) throw error;
   return path;
 }
