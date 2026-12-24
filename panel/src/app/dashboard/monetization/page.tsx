@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMyProfile } from "@/lib/auth-profile";
 import SponsorEditor from "./SponsorEditor";
+import SponsorClicksCard from "./SponsorClicksCard";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ export default async function MonetizationPage() {
         <h1 className="text-2xl font-semibold mt-1">Monetización · Sponsors & Referidos</h1>
         <p className="text-sm text-muted">Espacio patrocinado exclusivo, recompensas por referidos y comisión opcional por seña.</p>
       </div>
+      <SponsorClicksCard clicks={Number(a.sponsor_clicks || 0)} />
       <div className="card p-6">
         <SponsorEditor initial={initial} />
       </div>

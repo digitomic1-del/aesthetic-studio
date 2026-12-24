@@ -3,6 +3,7 @@ import { requireDeveloper, formatARS, fmtDateShort } from "@/lib/auth-profile";
 import { saveMembershipConfigAction, updateUserAccessAction } from "@/lib/membership-actions";
 import { setAppMembershipStatusAction } from "@/lib/app-membership-admin";
 import ResetMembershipDaysButton from "./ResetMembershipDaysButton";
+import CommandCenter from "../CommandCenter";
 
 export default async function MembershipsPage() {
   await requireDeveloper();
@@ -13,17 +14,42 @@ export default async function MembershipsPage() {
   let users: any[] = [];
   let payments: any[] = [];
   let appMembers: any[] = [];
+  let ccDevices: any[] = [];
+  let ccProfiles: any[] = [];
+  let ccBooking: any[] = [];
+  let ccRequests: any[] = [];
+  let ccCatalog: any[] = [];
+  let ccAudit: any[] = [];
+  let ccManualPayments: any[] = [];
+  let ccApp: any = null;
   try {
-    const res = await Promise.all([
+    const pick = (r: PromiseSettledResult<any>, fallback: any) => r.status === "fulfilled" ? ((r.value as any)?.data ?? fallback) : fallback;
+    const res = await Promise.allSettled([
       admin.from("panel_membership_config").select("*").eq("id", 1).maybeSingle(),
       admin.from("panel_profiles").select("id,email,role,access_status,payment_type,subscription_end,created_at").order("created_at", { ascending: false }).limit(200),
       admin.from("panel_payment_logs").select("*").order("created_at", { ascending: false }).limit(100),
       admin.from("app_memberships").select("id,user_id,email,status,plan_type,amount_paid,currency,mp_payment_id,mp_preapproval_id,paid_at,expires_at,updated_at,created_at").order("updated_at", { ascending: false }).limit(500),
+      admin.from("app_devices").select("id,user_id,device_id,device_kind,label,platform,last_seen_at").order("last_seen_at", { ascending: false }).limit(500),
+      admin.from("profiles").select("id,slug,phone,created_at").limit(500),
+      admin.from("booking_settings").select("owner,public_slug,mp_access_token,mp_user_id,updated_at").limit(500),
+      admin.from("appointment_requests").select("owner,created_at").order("created_at", { ascending: false }).limit(500),
+      admin.from("catalog_items").select("owner,created_at").order("created_at", { ascending: false }).limit(500),
+      admin.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(100),
+      admin.from("manual_subscription_payments").select("*").order("created_at", { ascending: false }).limit(200),
+      admin.from("apps").select("id,sponsor_clicks").order("created_at", { ascending: true }).limit(1).maybeSingle(),
     ]);
-    config = (res[0] as any).data || null;
-    users = (res[1] as any).data || [];
-    payments = (res[2] as any).data || [];
-    appMembers = (res[3] as any).data || [];
+    config = pick(res[0], null);
+    users = pick(res[1], []);
+    payments = pick(res[2], []);
+    appMembers = pick(res[3], []);
+    ccDevices = pick(res[4], []);
+    ccProfiles = pick(res[5], []);
+    ccBooking = pick(res[6], []);
+    ccRequests = pick(res[7], []);
+    ccCatalog = pick(res[8], []);
+    ccAudit = pick(res[9], []);
+    ccManualPayments = pick(res[10], []);
+    ccApp = pick(res[11], null);
   } catch (e) { console.error("[memberships] load error", e); }
   const cfg = {
     price: Number(config?.price ?? 15000),
@@ -34,12 +60,77 @@ export default async function MembershipsPage() {
     allow_recurring_subscription: config?.allow_recurring_subscription ?? true,
   };
 
+  const sevenDaysAgo = now - 7 * 86400000;
+  const profileById = new Map<string, any>(ccProfiles.map((p: any) => [p.id, p]));
+  const bookingByOwner = new Map<string, any>(ccBooking.map((b: any) => [b.owner, b]));
+  const lastActivity = new Map<string, number>();
+  const trackActivity = (owner: string, iso: string | null) => {
+    if (!owner || !iso) return;
+    const t = new Date(iso).getTime();
+    if (Number.isFinite(t) && t > (lastActivity.get(owner) ?? 0)) lastActivity.set(owner, t);
+  };
+  for (const r of ccRequests) trackActivity(r.owner, r.created_at);
+  for (const c of ccCatalog) trackActivity(c.owner, c.created_at);
+  for (const b of ccBooking) trackActivity(b.owner, b.updated_at);
+  for (const d of ccDevices) trackActivity(d.user_id, d.last_seen_at);
+  for (const p of ccProfiles) trackActivity(p.id, p.created_at);
+
+  const ccMembers = appMembers.map((m: any) => {
+    const prof = profileById.get(m.user_id);
+    const bs = bookingByOwner.get(m.user_id);
+    const act = lastActivity.get(m.user_id) ?? 0;
+    return {
+      user_id: m.user_id,
+      email: m.email || "",
+      status: m.status,
+      plan_code: (m as any).plan_code || m.plan_type || null,
+      plan_type: m.plan_type,
+      amount_paid: m.amount_paid ? Number(m.amount_paid) : null,
+      expires_at: m.expires_at,
+      auto_renews: Boolean((m as any).auto_renews),
+      referral_code: (m as any).referral_code || null,
+      health: {
+        booking: Boolean(prof?.slug || bs?.public_slug),
+        mp: Boolean(bs?.mp_access_token || bs?.mp_user_id),
+        recent: act >= sevenDaysAgo,
+        phone: prof?.phone || null,
+        last_activity: act ? new Date(act).toISOString() : null,
+      },
+    };
+  });
+  const ccKpis = {
+    revenue: appMembers.filter((m: any) => ["active", "free_override"].includes(m.status) && Number(m.amount_paid || 0) > 0)
+      .reduce((a: number, m: any) => a + Number(m.amount_paid || 0), 0),
+    manualRevenue: ccManualPayments.reduce((a: number, p: any) => a + Number(p.amount_ars || 0), 0),
+    totalRevenue: appMembers.filter((m: any) => ["active", "free_override"].includes(m.status) && Number(m.amount_paid || 0) > 0)
+      .reduce((a: number, m: any) => a + Number(m.amount_paid || 0), 0)
+      + ccManualPayments.reduce((a: number, p: any) => a + Number(p.amount_ars || 0), 0),
+    active: appMembers.filter((m: any) => ["active", "free_override"].includes(m.status) && (!m.expires_at || new Date(m.expires_at).getTime() > now)).length,
+    trial: appMembers.filter((m: any) => (m.status === "trial" || m.status === "pending_payment") && (m as any).trial_ends_at && new Date((m as any).trial_ends_at).getTime() > now).length,
+    pendingExpired: appMembers.filter((m: any) => m.status === "pending_payment" || m.status === "expired" || m.status === "disabled" || (m.expires_at && new Date(m.expires_at).getTime() < now)).length,
+    dueSoon: appMembers.filter((m: any) => m.expires_at && new Date(m.expires_at).getTime() > now && new Date(m.expires_at).getTime() <= now + 3 * 86400000).length,
+    inactiveStudios: ccProfiles.filter((p: any) => new Date(p.created_at).getTime() < sevenDaysAgo && (lastActivity.get(p.id) ?? 0) < sevenDaysAgo).length,
+    mobile: ccDevices.filter((d: any) => d.device_kind !== "pc").length,
+    pc: ccDevices.filter((d: any) => d.device_kind === "pc").length,
+    sponsorClicks: Number(ccApp?.sponsor_clicks || 0),
+  };
+
   return (
     <div className="p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Membresias y Pagos</h1>
         <p className="text-sm text-muted">Configuracion global, control de acceso de la app y registro de pagos.</p>
       </div>
+
+      <CommandCenter
+        members={ccMembers}
+        devices={ccDevices}
+        kpis={ccKpis}
+        nowIso={new Date(now).toISOString()}
+        auditLogs={ccAudit}
+        manualPayments={ccManualPayments}
+        sponsorClicks={Number(ccApp?.sponsor_clicks || 0)}
+      />
 
       <div className="card p-5">
         <div className="font-medium mb-4">Configurar Precio de Membresia</div>

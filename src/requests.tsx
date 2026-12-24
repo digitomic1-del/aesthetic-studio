@@ -555,13 +555,19 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
 
       const acceptedReq: Req = { ...r, ...(staffPayload || {}), status: 'accepted', approval_status: 'approved', manage_token: typeof manageToken === 'string' ? manageToken : r.manage_token };
 
-      await registerLocal(acceptedReq, chosen);
+      try {
+        await registerLocal(acceptedReq, chosen);
+      } catch (localErr) {
+        console.warn('[accept] registro local omitido', localErr);
+      }
 
-      if (await enableReminders()) await scheduleJobReminders(await listJobs());
-
-      bump();
-
-      await refresh();
+      try {
+        if (await enableReminders()) await scheduleJobReminders(await listJobs());
+        bump();
+        await refresh();
+      } catch (localErr) {
+        console.warn('[accept] recordatorios locales omitidos', localErr);
+      }
 
       setListOpen(false);
 

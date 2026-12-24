@@ -1,0 +1,174 @@
+[2026-12-24 08:24:52] preparadas 100 composiciones y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:24:52] #001 INICIO aesthetic_studio_001.mp4 | Nude & Rose Gold Editorial | Rose Lo-Fi 96 BPM
+[2026-12-24 08:25:15] preparadas 100 composiciones y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:25:15] #001 INICIO aesthetic_studio_001.mp4 | Nude & Rose Gold Editorial | Rose Lo-Fi 96 BPM
+[2026-12-24 08:31:15] #001 OK (359.5s, 7050727 bytes)
+[2026-12-24 08:31:15] TANDA COMPLETA: 1/100 videos validos
+[2026-12-24 08:31:43] preparadas 100 composiciones y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:31:43] #002 INICIO aesthetic_studio_002.mp4 | Clean Minimal Beauty | Luxury Pulse 108 BPM
+[2026-12-24 08:38:30] #002 OK (406.4s, 2222257 bytes)
+[2026-12-24 08:38:30] TANDA COMPLETA: 2/100 videos validos
+[2026-12-24 08:41:35] preparadas 100 composiciones (half=True) y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:41:35] #003 INICIO aesthetic_studio_003.mp4 | Vibrant Magenta & Pearl | Minimal Glass 88 BPM
+[2026-12-24 08:45:07] #003 OK (211.6s, 3037701 bytes)
+[2026-12-24 08:45:08] TANDA COMPLETA: 3/100 videos validos
+[2026-12-24 08:45:31] preparadas 100 composiciones (half=True) y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:45:31] #004 INICIO aesthetic_studio_004.mp4 | Dark Luxury SaaS | Matcha Groove 112 BPM
+[2026-12-24 08:48:44] #004 OK (193.1s, 2374439 bytes)
+[2026-12-24 08:48:45] TANDA COMPLETA: 4/100 videos validos
+[2026-12-24 08:48:56] preparadas 100 composiciones (half=True) y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:48:56] #005 INICIO aesthetic_studio_005.mp4 | Matcha & Champagne | Magenta Drive 120 BPM
+[2026-12-24 08:51:34] #005 OK (157.9s, 2327714 bytes)
+[2026-12-24 08:51:35] TANDA COMPLETA: 5/100 videos validos
+[2026-12-24 08:53:03] preparadas 100 composiciones (half=False) y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:53:03] CAPTURA inicio 6..6
+[2026-12-24 08:53:04] ERROR captura: ilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at file:///C:/Users/W10%20GPT/proyectos/estudio-unas/scripts/brag-video/batch100/capture_scenes.mjs:8:19
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    'C:\\Users\\W10 GPT\\proyectos\\estudio-unas\\scripts\\brag-video\\batch100\\capture_scenes.mjs'
+  ]
+}
+
+Node.js v24.21.0
+
+[2026-12-24 08:53:44] preparadas 100 composiciones (half=False) y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:53:44] CAPTURA inicio 6..6
+[2026-12-24 08:54:22] ERROR captura: olatedWorld.waitForFunction (file:///C:/Users/W10%20GPT/AppData/Local/npm-cache/_npx/0f794165391170d5/node_modules/puppeteer-core/lib/puppeteer/api/Realm.js:49:26)
+    at CdpFrame.waitForFunction (file:///C:/Users/W10%20GPT/AppData/Local/npm-cache/_npx/0f794165391170d5/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:585:43)
+    at CdpFrame.<anonymous> (file:///C:/Users/W10%20GPT/AppData/Local/npm-cache/_npx/0f794165391170d5/node_modules/puppeteer-core/lib/puppeteer/util/decorators.js:101:27)
+    at CdpPage.waitForFunction (file:///C:/Users/W10%20GPT/AppData/Local/npm-cache/_npx/0f794165391170d5/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:1519:33)
+    at file:///C:/Users/W10%20GPT/proyectos/estudio-unas/scripts/brag-video/batch100/capture_scenes.mjs:32:16
+
+Node.js v24.21.0
+
+[2026-12-24 08:54:59] preparadas 100 composiciones (half=False) y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:54:59] CAPTURA inicio 6..6
+[2026-12-24 08:55:19] CAPTURA lista (19.1s)
+[2026-12-24 08:56:10] #006 OK (51.5s, 3636963 bytes)
+[2026-12-24 08:56:11] TANDA FAST: 6/100 videos validos
+[2026-12-24 08:56:19] preparadas 100 composiciones (half=False) y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:56:19] CAPTURA inicio 7..7
+[2026-12-24 08:56:36] CAPTURA lista (17.4s)
+[2026-12-24 08:57:07] #007 OK (31.5s, 16383204 bytes)
+[2026-12-24 08:57:09] TANDA FAST: 7/100 videos validos
+[2026-12-24 08:57:17] preparadas 100 composiciones (half=False) y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:57:17] CAPTURA inicio 8..8
+[2026-12-24 08:57:36] CAPTURA lista (19.4s)
+[2026-12-24 08:58:21] #008 OK (44.9s, 8077689 bytes)
+[2026-12-24 08:58:22] TANDA FAST: 8/100 videos validos
+[2026-12-24 08:59:30] preparadas 100 composiciones (half=False) y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 08:59:30] CAPTURA inicio 1..10
+[2026-12-24 09:00:50] CAPTURA lista (79.9s)
+[2026-12-24 09:01:43] #001 OK (53.2s, 3717566 bytes)
+[2026-12-24 09:02:35] #002 OK (51.4s, 3039134 bytes)
+[2026-12-24 09:03:29] #003 OK (54.3s, 3602581 bytes)
+[2026-12-24 09:04:19] #004 OK (49.7s, 3475076 bytes)
+[2026-12-24 09:05:14] #005 OK (55.4s, 3264774 bytes)
+[2026-12-24 09:05:14] #006 OK existente (omitido)
+[2026-12-24 09:05:15] #007 OK existente (omitido)
+[2026-12-24 09:05:15] #008 OK existente (omitido)
+[2026-12-24 09:06:07] #009 OK (52.2s, 3424951 bytes)
+[2026-12-24 09:07:02] #010 OK (54.5s, 3420381 bytes)
+[2026-12-24 09:07:03] TANDA FAST: 10/100 videos validos
+[2026-12-24 09:07:15] preparadas 100 composiciones (half=False) y catalogo_100_videos.csv en C:\Users\W10 GPT\Desktop\Aesthetic_Studio_100_Videos
+[2026-12-24 09:07:15] CAPTURA inicio 11..100
+[2026-12-24 09:24:43] CAPTURA lista (1048.0s)
+[2026-12-24 09:25:57] #011 OK (74.5s, 3922593 bytes)
+[2026-12-24 09:27:00] #012 OK (62.6s, 3401370 bytes)
+[2026-12-24 09:28:04] #013 OK (63.9s, 3488785 bytes)
+[2026-12-24 09:29:12] #014 OK (68.5s, 3062461 bytes)
+[2026-12-24 09:30:18] #015 OK (65.8s, 3328312 bytes)
+[2026-12-24 09:31:23] #016 OK (65.5s, 3395971 bytes)
+[2026-12-24 09:32:24] #017 OK (60.8s, 3522843 bytes)
+[2026-12-24 09:33:32] #018 OK (67.3s, 3453663 bytes)
+[2026-12-24 09:34:31] #019 OK (59.6s, 2992820 bytes)
+[2026-12-24 09:35:33] #020 OK (62.2s, 3541628 bytes)
+[2026-12-24 09:36:35] #021 OK (61.5s, 3372141 bytes)
+[2026-12-24 09:37:45] #022 OK (69.8s, 3509387 bytes)
+[2026-12-24 09:38:58] #023 OK (73.1s, 3584481 bytes)
+[2026-12-24 09:40:04] #024 OK (66.0s, 3373788 bytes)
+[2026-12-24 09:41:07] #025 OK (63.1s, 3117446 bytes)
+[2026-12-24 09:42:13] #026 OK (66.2s, 2993048 bytes)
+[2026-12-24 09:43:17] #027 OK (63.9s, 3599459 bytes)
+[2026-12-24 09:44:22] #028 OK (64.9s, 3473891 bytes)
+[2026-12-24 09:45:24] #029 OK (61.9s, 3304020 bytes)
+[2026-12-24 09:46:27] #030 OK (63.0s, 3319454 bytes)
+[2026-12-24 09:47:33] #031 OK (65.8s, 3864959 bytes)
+[2026-12-24 09:48:39] #032 OK (66.6s, 3345901 bytes)
+[2026-12-24 09:49:48] #033 OK (68.8s, 3154932 bytes)
+[2026-12-24 09:50:57] #034 OK (68.8s, 3545616 bytes)
+[2026-12-24 09:51:59] #035 OK (62.3s, 3276348 bytes)
+[2026-12-24 09:53:03] #036 OK (63.6s, 3372477 bytes)
+[2026-12-24 09:54:09] #037 OK (65.7s, 3476989 bytes)
+[2026-12-24 09:55:15] #038 OK (66.2s, 3118430 bytes)
+[2026-12-24 09:56:20] #039 OK (65.5s, 3474879 bytes)
+[2026-12-24 09:57:25] #040 OK (64.9s, 3491343 bytes)
+[2026-12-24 09:58:34] #041 OK (69.0s, 3838923 bytes)
+[2026-12-24 09:59:42] #042 OK (68.2s, 3367056 bytes)
+[2026-12-24 10:00:45] #043 OK (62.7s, 3526972 bytes)
+[2026-12-24 10:01:49] #044 OK (64.0s, 3371714 bytes)
+[2026-12-24 10:02:52] #045 OK (62.7s, 2903470 bytes)
+[2026-12-24 10:03:58] #046 OK (66.4s, 3339180 bytes)
+[2026-12-24 10:05:05] #047 OK (66.4s, 3482489 bytes)
+[2026-12-24 10:06:08] #048 OK (63.1s, 3497705 bytes)
+[2026-12-24 10:07:12] #049 OK (64.0s, 3344840 bytes)
+[2026-12-24 10:08:16] #050 OK (64.7s, 3041701 bytes)
+[2026-12-24 10:09:27] #051 OK (70.5s, 3745125 bytes)
+[2026-12-24 10:10:33] #052 OK (66.6s, 3033183 bytes)
+[2026-12-24 10:11:44] #053 OK (70.9s, 3644311 bytes)
+[2026-12-24 10:12:54] #054 OK (70.1s, 3475076 bytes)
+[2026-12-24 10:14:01] #055 OK (66.4s, 3264774 bytes)
+[2026-12-24 10:14:57] #056 OK (56.3s, 3303977 bytes)
+[2026-12-24 10:15:51] #057 OK (54.1s, 3149262 bytes)
+[2026-12-24 10:16:47] #058 OK (55.9s, 3596449 bytes)
+[2026-12-24 10:17:45] #059 OK (57.4s, 3424951 bytes)
+[2026-12-24 10:18:42] #060 OK (57.4s, 3420381 bytes)
+[2026-12-24 10:19:44] #061 OK (62.1s, 3922593 bytes)
+[2026-12-24 10:20:38] #062 OK (53.8s, 3300271 bytes)
+[2026-12-24 10:21:34] #063 OK (56.0s, 3445147 bytes)
+[2026-12-24 10:22:31] #064 OK (57.2s, 3076792 bytes)
+[2026-12-24 10:23:30] #065 OK (58.7s, 3328312 bytes)
+[2026-12-24 10:24:27] #066 OK (56.9s, 3395971 bytes)
+[2026-12-24 10:25:28] #067 OK (61.7s, 3416476 bytes)
+[2026-12-24 10:26:26] #068 OK (57.6s, 3402396 bytes)
+[2026-12-24 10:27:22] #069 OK (55.9s, 3008275 bytes)
+[2026-12-24 10:28:21] #070 OK (58.6s, 3541628 bytes)
+[2026-12-24 10:29:24] #071 OK (63.2s, 3372141 bytes)
+[2026-12-24 10:30:25] #072 OK (61.0s, 3509387 bytes)
+[2026-12-24 10:31:27] #073 OK (62.5s, 3576922 bytes)
+[2026-12-24 10:32:26] #074 OK (58.6s, 3434096 bytes)
+[2026-12-24 10:33:25] #075 OK (59.2s, 3213229 bytes)
+[2026-12-24 10:34:18] #076 OK (52.9s, 2993048 bytes)
+[2026-12-24 10:35:19] #077 OK (60.9s, 3599459 bytes)
+[2026-12-24 10:36:16] #078 OK (57.2s, 3527684 bytes)
+[2026-12-24 10:37:13] #079 OK (57.2s, 3366036 bytes)
+[2026-12-24 10:38:13] #080 OK (59.5s, 3396039 bytes)
+[2026-12-24 10:39:21] #081 OK (68.2s, 3746950 bytes)
+[2026-12-24 10:40:21] #082 OK (60.6s, 3345901 bytes)
+[2026-12-24 10:41:14] #083 OK (53.0s, 3154932 bytes)
+[2026-12-24 10:42:13] #084 OK (58.5s, 3429790 bytes)
+[2026-12-24 10:43:07] #085 OK (54.5s, 3218805 bytes)
+[2026-12-24 10:44:08] #086 OK (60.1s, 3271994 bytes)
+[2026-12-24 10:45:08] #087 OK (60.2s, 3476989 bytes)
+[2026-12-24 10:46:07] #088 OK (59.1s, 3118430 bytes)
+[2026-12-24 10:47:08] #089 OK (60.9s, 3414096 bytes)
+[2026-12-24 10:48:10] #090 OK (62.8s, 3451675 bytes)
+[2026-12-24 10:49:16] #091 OK (65.1s, 3947291 bytes)
+[2026-12-24 10:50:11] #092 OK (55.8s, 3439362 bytes)
+[2026-12-24 10:51:12] #093 OK (60.2s, 3526972 bytes)
+[2026-12-24 10:52:12] #094 OK (60.1s, 3371714 bytes)
+[2026-12-24 10:53:10] #095 OK (58.5s, 2892101 bytes)
+[2026-12-24 10:54:12] #096 OK (61.8s, 3432596 bytes)
+[2026-12-24 10:55:15] #097 OK (63.1s, 3558321 bytes)
+[2026-12-24 10:56:15] #098 OK (59.7s, 3497705 bytes)
+[2026-12-24 10:57:12] #099 OK (57.2s, 3344840 bytes)
+[2026-12-24 10:58:10] #100 OK (57.6s, 3031833 bytes)
+[2026-12-24 10:58:28] TANDA FAST: 100/100 videos validos

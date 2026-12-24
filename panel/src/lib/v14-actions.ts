@@ -7,7 +7,7 @@ import { requireDeveloper } from "@/lib/auth-profile";
 async function ensureDev() {
   const state = await requireDeveloper();
   if (!state.profile) throw new Error("No autenticado");
-  return state;
+  return state as typeof state & { profile: NonNullable<typeof state.profile> };
 }
 
 function firstApp(rows: any[] | null) {
@@ -27,8 +27,86 @@ function normalizeUrl(value: string) {
   }
 }
 
+async function writeAuditLog(adminId: string, targetUserId: string | null, actionType: string, details: Record<string, unknown>) {
+  try {
+    const admin = createAdminClient();
+    await admin.from("admin_audit_logs").insert({
+      admin_user_id: adminId,
+      target_user_id: targetUserId,
+      action_type: actionType,
+      details,
+    });
+  } catch (e) {
+    console.warn("[audit] no se pudo registrar", actionType, e);
+  }
+}
+
+export async function recordManualPaymentAction(formData: FormData) {
+  const state = await ensureDev();
+  const adminId = state.profile.id;
+  const userId = String(formData.get("user_id") || "").trim();
+  const planCode = String(formData.get("plan_code") || "manual").trim().slice(0, 40) || "manual";
+  const days = Math.floor(Number(formData.get("days") || 30));
+  const amount = Number(formData.get("amount_ars") || 0);
+  const method = String(formData.get("payment_method") || "").trim();
+  const notes = String(formData.get("notes") || "").trim().slice(0, 400) || null;
+  if (!userId) throw new Error("Usuario requerido");
+  if (!Number.isFinite(days) || days < 1 || days > 3650) throw new Error("Días inválidos");
+  if (!Number.isFinite(amount) || amount < 0) throw new Error("Monto inválido");
+  if (!["transferencia", "efectivo", "cortesia"].includes(method)) throw new Error("Medio de pago inválido");
+
+  const admin = createAdminClient();
+  const { data: member } = await admin.from("app_memberships").select("expires_at,status").eq("user_id", userId).maybeSingle();
+  const now = new Date();
+  const base = (member as any)?.expires_at && new Date((member as any).expires_at).getTime() > now.getTime() ? new Date((member as any).expires_at) : now;
+  const expiresAt = new Date(base.getTime() + days * 86400000).toISOString();
+
+  const { error: payErr } = await admin.from("manual_subscription_payments").insert({
+    user_id: userId,
+    plan_code: planCode,
+    days_granted: days,
+    amount_ars: amount,
+    payment_method: method,
+    notes,
+    recorded_by: adminId,
+  });
+  if (payErr) throw new Error(payErr.message);
+
+  const { error: memErr } = await admin.from("app_memberships").update({
+    status: "active",
+    expires_at: expiresAt,
+    paid_at: now.toISOString(),
+    updated_at: now.toISOString(),
+  }).eq("user_id", userId);
+  if (memErr) throw new Error(memErr.message);
+
+  await admin.from("panel_profiles").update({
+    access_status: "active_paid",
+    payment_type: "manual",
+    subscription_end: expiresAt,
+    updated_at: now.toISOString(),
+  }).eq("id", userId);
+
+  await writeAuditLog(adminId, userId, "manual_payment", { plan_code: planCode, days_granted: days, amount_ars: amount, payment_method: method, expires_at: expiresAt });
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/memberships");
+}
+
+export async function resetSponsorClicksAction() {
+  const state = await ensureDev();
+  const admin = createAdminClient();
+  const { data: app, error } = await admin.from("apps").select("id").order("created_at", { ascending: true }).limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!app?.id) throw new Error("No hay app configurada");
+  const { error: updErr } = await admin.from("apps").update({ sponsor_clicks: 0, updated_at: new Date().toISOString() }).eq("id", app.id);
+  if (updErr) throw new Error(updErr.message);
+  await writeAuditLog(state.profile.id, null, "reset_sponsor_clicks", { app_id: app.id });
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/monetization");
+}
+
 export async function extendMembershipDaysAction(formData: FormData) {
-  await ensureDev();
+  const state = await ensureDev();
   const userId = String(formData.get("user_id") || "").trim();
   const days = Number(formData.get("days") || 0);
   if (!userId || !Number.isFinite(days) || days <= 0) throw new Error("Datos inválidos");
@@ -46,12 +124,13 @@ export async function extendMembershipDaysAction(formData: FormData) {
   }).eq("user_id", userId);
   if (error) throw new Error(error.message);
   await admin.from("panel_profiles").update({ access_status: "active_paid", subscription_end: expiresAt, updated_at: now.toISOString() }).eq("id", userId);
+  await writeAuditLog(state.profile.id, userId, "extend_membership_days", { days, expires_at: expiresAt });
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
 
 export async function freeOverrideAction(formData: FormData) {
-  await ensureDev();
+  const state = await ensureDev();
   const userId = String(formData.get("user_id") || "").trim();
   if (!userId) throw new Error("Usuario requerido");
   const admin = createAdminClient();
@@ -59,12 +138,13 @@ export async function freeOverrideAction(formData: FormData) {
   const { error } = await admin.from("app_memberships").update({ status: "free_override", auto_renews: false, updated_at: now }).eq("user_id", userId);
   if (error) throw new Error(error.message);
   await admin.from("panel_profiles").update({ access_status: "free_override", payment_type: "manual", updated_at: now }).eq("id", userId);
+  await writeAuditLog(state.profile.id, userId, "free_override", {});
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
 
 export async function suspendMembershipAction(formData: FormData) {
-  await ensureDev();
+  const state = await ensureDev();
   const userId = String(formData.get("user_id") || "").trim();
   if (!userId) throw new Error("Usuario requerido");
   const admin = createAdminClient();
@@ -73,7 +153,7 @@ export async function suspendMembershipAction(formData: FormData) {
   const { error } = await admin.from("app_memberships").update({ status: "disabled", auto_renews: false, updated_at: now }).eq("user_id", userId);
   if (error) throw new Error(error.message);
   await admin.from("panel_profiles").update({ access_status: "disabled", updated_at: now }).eq("id", userId);
-  void member;
+  await writeAuditLog(state.profile.id, userId, "suspend_membership", { had_preapproval: Boolean(member?.mp_preapproval_id) });
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
@@ -117,6 +197,7 @@ export async function resetMembershipDaysAction(formData: FormData) {
     .update({ access_status: "pending_payment", subscription_end: null, updated_at: nowIso })
     .eq("id", userId);
 
+  await writeAuditLog(state.profile.id, userId, "reset_membership_days", {});
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }

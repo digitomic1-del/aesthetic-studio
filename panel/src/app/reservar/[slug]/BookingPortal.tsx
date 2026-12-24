@@ -30,6 +30,15 @@ const PROFILE_TTL_MS = 60_000;
 const profileCache = new Map<string, { ts: number; data: ProfileResponse }>();
 const DOUBLE_BOOKING_MESSAGE = "Ese horario acaba de ser reservado por otra persona, elegí otro disponible";
 
+function trackSponsorClick(slug: string) {
+  void fetch("/api/booking/track-sponsor", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug }),
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
 function fmtDate(iso: string | null | undefined) {
   if (!iso) return "-";
   try { return new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
@@ -376,7 +385,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
               <div className="text-lg font-semibold mt-1">{sponsor.title || "Sponsor exclusivo"}</div>
               <div className="text-xs text-muted mt-1">{sponsor.rubro || "Sponsor Oficial · Exclusividad de rubro"}</div>
             </div>
-            <a className="btn-primary" href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+            <a className="btn-primary" href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); trackSponsorClick(slug); }}>
               {sponsor.cta_text || "Visitar enlace"} <ExternalLink size={14} />
             </a>
           </section>
@@ -533,7 +542,7 @@ export default function BookingPortal({ slug }: { slug: string }) {
                 <div className="text-[11px] font-semibold uppercase tracking-[0.24em]" style={{ color: "var(--accent)" }}>Sponsor exclusivo</div>
                 <div className="mt-2 text-base font-semibold">{sponsor.title || "Sponsor exclusivo"}</div>
                 <div className="mt-1 text-sm text-muted">{sponsor.rubro || "Sponsor Oficial · Exclusividad de rubro"}</div>
-                <a className="btn-primary mt-3 inline-flex" href={sponsor.url} target="_blank" rel="noopener noreferrer">{sponsor.cta_text || "Visitar enlace"}</a>
+                <a className="btn-primary mt-3 inline-flex" href={sponsor.url} target="_blank" rel="noopener noreferrer" onClick={() => trackSponsorClick(slug)}>{sponsor.cta_text || "Visitar enlace"}</a>
               </div>
             ) : null}
           </section>

@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="es" data-resolution="portrait" data-fps="30">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #181416;
+        --glow: #3A2A30;
+        --card: #241E21;
+        --border: #4A3B3F;
+        --text: #F6EDE4;
+        --sub: #D4C3B8;
+        --accent: #E2A9B4;
+        --accent-dark: #C88A97;
+        --teal: #9DBFD6;
+        --ok: #8FC7AD;
+        --ink: #181416;
+        --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ground); color: var(--text); font-family: var(--font-display); }
+      #root {
+        position: relative; width: 1080px; height: 1920px; overflow: hidden;
+        background: radial-gradient(circle at 22% 4%, var(--glow) 0, var(--ground) 52%), var(--ground);
+      }
+      #root::after {
+        content: ""; position: absolute; inset: 0; pointer-events: none;
+        background: radial-gradient(circle at 86% 92%, var(--glow) 0, transparent 42%);
+        opacity: 0.65;
+      }
+      .clip { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+      .scene { display: flex; flex-direction: column; justify-content: center; padding: 150px 150px 300px 150px; }
+      .center { text-align: center; align-items: center; }
+      .eyebrow { font-size: 28px; letter-spacing: 5px; color: var(--accent); font-weight: 750; text-transform: uppercase; }
+      .wordmark { font-size: 92px; font-weight: 800; letter-spacing: 6px; line-height: 1.02; margin-top: 30px; }
+      .wordmark span, .accent { color: var(--accent); }
+      .headline { font-size: 66px; font-weight: 780; letter-spacing: -2px; line-height: 1.13; margin-top: 30px; }
+      .lead { font-size: 33px; color: var(--sub); line-height: 1.45; margin-top: 30px; }
+      .hook-tag { margin-top: 42px; padding: 18px 28px; border-radius: 999px; background: rgba(255,255,255,0.06); border: 2px solid var(--border); font-size: 26px; color: var(--teal); }
+      .mockup-wrap { position: relative; width: 640px; margin: 46px auto 0; perspective: 1400px; }
+      .mockup-shadow { position: absolute; left: 28px; right: 28px; top: 60px; height: 580px; border-radius: 60px; background: radial-gradient(ellipse at center, rgba(0,0,0,0.55), transparent 72%); }
+      .mockup {
+        position: relative; overflow: hidden; border-radius: 54px; padding: 34px 32px 30px;
+        background: linear-gradient(155deg, var(--card), var(--ground));
+        border: 3px solid var(--border);
+        box-shadow: 0 12px 28px rgba(0,0,0,0.35), 0 44px 110px rgba(0,0,0,0.45), inset 0 2px 2px rgba(255,255,255,0.1);
+        transform-style: preserve-3d;
+      }
+      .mockup-android { border-radius: 40px; border-width: 4px; }
+      .mockup-glass {
+        position: absolute; left: -40%; top: -30%; width: 90%; height: 120%; pointer-events: none;
+        background: linear-gradient(112deg, rgba(255,255,255,0.13), rgba(255,255,255,0.02) 45%, transparent 70%);
+        transform: rotate(12deg);
+      }
+      .island { width: 150px; height: 28px; border-radius: 999px; background: #08080A; margin: -8px auto 18px; }
+      .punch { width: 22px; height: 22px; border-radius: 50%; background: #08080A; margin: -8px auto 18px; }
+      .phone-top { display: flex; justify-content: space-between; align-items: center; font-size: 25px; color: var(--sub); margin-bottom: 18px; }
+      .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ok); display: inline-block; margin-right: 8px; }
+      .row { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; border-top: 2px solid var(--border); }
+      .row-title { font-size: 29px; font-weight: 680; }
+      .row-sub { font-size: 25px; color: var(--sub); margin-top: 5px; }
+      .row-time { font-size: 26px; color: var(--accent); font-weight: 750; }
+      .step { display: flex; align-items: center; gap: 20px; padding: 20px 24px; margin-top: 16px; border-radius: 22px; background: rgba(255,255,255,0.045); border: 2px solid var(--border); }
+      .step-num { font-size: 30px; font-weight: 820; color: var(--accent); width: 44px; }
+      .step-text { font-size: 30px; font-weight: 660; }
+      .pill {
+        display: inline-block; margin-top: 26px; padding: 17px 30px; border-radius: 999px;
+        background: linear-gradient(135deg, var(--accent-dark), var(--accent));
+        color: var(--ink); font-size: 25px; font-weight: 780;
+        box-shadow: 0 14px 36px rgba(0,0,0,0.28);
+      }
+      .caption { position: absolute; left: 110px; right: 110px; bottom: 210px; text-align: center; }
+      .caption-box {
+        display: inline-block; padding: 20px 30px; border-radius: 26px;
+        background: rgba(0,0,0,0.42); border: 2px solid var(--border);
+        font-size: 40px; font-weight: 800; line-height: 1.25;
+      }
+      .caption-box .w { display: inline-block; margin: 0 6px; color: var(--text); transform-origin: center bottom; }
+      .notif {
+        position: absolute; left: 80px; right: 80px; top: 0; display: flex; align-items: center; gap: 20px;
+        padding: 22px 26px; border: 2px solid var(--border); border-radius: 30px;
+        background: linear-gradient(150deg, var(--card), var(--ground));
+        box-shadow: 0 26px 60px rgba(0,0,0,0.45);
+      }
+      .notif-android { border-radius: 22px; }
+      .notif-icon {
+        width: 58px; height: 58px; border-radius: 18px; flex: none;
+        display: flex; align-items: center; justify-content: center;
+        background: linear-gradient(135deg, var(--accent-dark), var(--accent));
+        color: var(--ink); font-size: 26px; font-weight: 850;
+      }
+      .notif-app { font-size: 21px; letter-spacing: 1px; color: var(--sub); font-weight: 700; }
+      .notif-text { font-size: 26px; font-weight: 720; margin-top: 4px; }
+      .quote { font-size: 42px; font-weight: 750; line-height: 1.35; margin-top: 34px; font-style: italic; color: var(--text); }
+      .url { font-size: 30px; color: var(--teal); margin-top: 36px; letter-spacing: 1px; font-weight: 700; }
+      .bar { position: absolute; left: 110px; right: 110px; bottom: 110px; height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; }
+      #bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent-dark), var(--accent)); }
+    
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="45" data-width="1080" data-height="1920">
+      
+
+      <div id="s1" class="clip scene" data-start="0.000" data-duration="5.000" data-track-index="0">
+        <div class="eyebrow rise">SEÑA AUTOMÁTICA</div>
+        <div class="headline rise">Cobra la seña<br />antes de abrir.</div>
+        <div class="lead rise">Mercado Pago confirma y reembolsa con 1 toque.</div>
+        <div class="hook-tag">Seña acreditada $8.000 · Mercado Pago</div>
+        
+      </div>
+
+      <div id="s2" class="clip scene" data-start="5.000" data-duration="3.600" data-track-index="0">
+        <div class="eyebrow rise">08 · ALERTAS DE STOCK</div>
+        <div class="headline rise">Tu stock avisa<br />antes de faltar.</div>
+        <div class="lead rise">Umbral mínimo por producto y alerta en pantalla cuando queda poco.</div>
+        
+          <div class="mockup-wrap rise">
+            <div class="mockup-shadow"></div>
+            <div class="mockup mockup-android">
+              <div class="mockup-glass"></div>
+              <div class="punch"></div>
+              <div class="phone-top"><span><span class="dot"></span>Android · 08 · ALERTAS DE STOCK</span><span>Hoy</span></div>
+              <div class="phone-body"><div class="step"><div class="step-num">1</div><div class="step-text">Cargar producto</div></div><div class="step"><div class="step-num">2</div><div class="step-text">Definir mínimo</div></div><div class="step"><div class="step-num">3</div><div class="step-text">Recibir alerta</div></div></div>
+              <div class="pill">ORGANIZÁ TUS FICHAS TÉCNICAS</div>
+            </div>
+          </div>
+        
+          <div class="notif notif-android" id="notif-1">
+            <div class="notif-icon">AS</div>
+            <div class="notif-copy"><div class="notif-app">AESTHETIC STUDIO · ahora</div><div class="notif-text">Reposición registrada · +5 und.</div></div>
+          </div>
+      </div>
+
+      <div id="s3" class="clip scene center" data-start="8.600" data-duration="4.100" data-track-index="0">
+        <div class="eyebrow rise">08 · ALERTAS DE STOCK</div>
+        <div class="headline rise">«Me avisa antes de que me quede sin base.»</div>
+        
+        <div class="caption rise"><div class="caption-box"><span class="w">base</span><span class="w">coat</span><span class="w">ni</span><span class="w">material</span></div></div>
+        
+      </div>
+
+      <div id="s4" class="clip scene" data-start="12.700" data-duration="3.900" data-track-index="0">
+        <div class="eyebrow rise">08 · ALERTAS DE STOCK</div>
+        <div class="headline rise">Cobra la seña<br />antes de abrir.</div>
+        <div class="lead rise">Umbral mínimo por producto y alerta en pantalla cuando queda poco.</div>
+        <div class="caption rise"><div class="caption-box"><span class="w">en</span><span class="w">pleno</span><span class="w">turno</span></div></div>
+        
+          <div class="notif notif-android" id="notif-3">
+            <div class="notif-icon">AS</div>
+            <div class="notif-copy"><div class="notif-app">AESTHETIC STUDIO · ahora</div><div class="notif-text">Reposición registrada · +5 und.</div></div>
+          </div>
+      </div>
+
+      <div id="s5" class="clip scene" data-start="16.600" data-duration="4.300" data-track-index="0">
+        <div class="eyebrow rise">08 · ALERTAS DE STOCK</div>
+        <div class="headline rise">Tu stock avisa<br />antes de faltar.</div>
+        <div class="lead rise">Umbral mínimo por producto y alerta en pantalla cuando queda poco.</div>
+        
+          <div class="mockup-wrap rise">
+            <div class="mockup-shadow"></div>
+            <div class="mockup mockup-android">
+              <div class="mockup-glass"></div>
+              <div class="punch"></div>
+              <div class="phone-top"><span><span class="dot"></span>Android · 08 · ALERTAS DE STOCK</span><span>Hoy</span></div>
+              <div class="phone-body"><div class="row"><div><div class="row-title">Base Coat</div><div class="row-sub">2 und.</div></div><div class="row-time">Mínimo 3</div></div><div class="row"><div><div class="row-title">Top Gloss</div><div class="row-sub">6 und.</div></div><div class="row-time">OK</div></div></div>
+              <div class="pill">EMPEZÁ CON 1 TURNO SALVADO</div>
+            </div>
+          </div>
+        
+      </div>
+
+      <div id="s6" class="clip scene center" data-start="20.900" data-duration="3.700" data-track-index="0">
+        <div class="eyebrow rise">EN LA PRÁCTICA</div>
+        <div class="headline rise">«Me avisa antes de que me quede sin base.»</div>
+        
+        <div class="caption rise"><div class="caption-box"><span class="w">para</span><span class="w">que</span><span class="w">nunca</span><span class="w">falte</span></div></div>
+        
+          <div class="notif notif-android" id="notif-5">
+            <div class="notif-icon">AS</div>
+            <div class="notif-copy"><div class="notif-app">AESTHETIC STUDIO · ahora</div><div class="notif-text">Reposición registrada · +5 und.</div></div>
+          </div>
+      </div>
+
+      <div id="s7" class="clip scene" data-start="24.600" data-duration="4.200" data-track-index="0">
+        <div class="eyebrow rise">08 · ALERTAS DE STOCK</div>
+        <div class="headline rise">Tu stock avisa<br />antes de faltar.</div>
+        <div class="lead rise">Umbral mínimo por producto y alerta en pantalla cuando queda poco.</div>
+        <div class="caption rise"><div class="caption-box"><span class="w">base</span><span class="w">coat</span><span class="w">ni</span><span class="w">material</span></div></div>
+        
+      </div>
+
+      <div id="s8" class="clip scene" data-start="28.800" data-duration="3.800" data-track-index="0">
+        <div class="eyebrow rise">08 · ALERTAS DE STOCK</div>
+        <div class="headline rise">Tu stock avisa<br />antes de faltar.</div>
+        <div class="lead rise">Umbral mínimo por producto y alerta en pantalla cuando queda poco.</div>
+        
+          <div class="mockup-wrap rise">
+            <div class="mockup-shadow"></div>
+            <div class="mockup mockup-android">
+              <div class="mockup-glass"></div>
+              <div class="punch"></div>
+              <div class="phone-top"><span><span class="dot"></span>Android · 08 · ALERTAS DE STOCK</span><span>Hoy</span></div>
+              <div class="phone-body"><div class="step"><div class="step-num">1</div><div class="step-text">Cargar producto</div></div><div class="step"><div class="step-num">2</div><div class="step-text">Definir mínimo</div></div><div class="step"><div class="step-num">3</div><div class="step-text">Recibir alerta</div></div></div>
+              <div class="pill">ACTIVEÑO TU SEÑA AUTOMÁTICA</div>
+            </div>
+          </div>
+        
+          <div class="notif notif-android" id="notif-7">
+            <div class="notif-icon">AS</div>
+            <div class="notif-copy"><div class="notif-app">AESTHETIC STUDIO · ahora</div><div class="notif-text">Reposición registrada · +5 und.</div></div>
+          </div>
+      </div>
+
+      <div id="s9" class="clip scene center" data-start="32.600" data-duration="4.400" data-track-index="0">
+        <div class="eyebrow rise">EN LA PRÁCTICA</div>
+        <div class="headline rise">«Me avisa antes de que me quede sin base.»</div>
+        
+        <div class="caption rise"><div class="caption-box"><span class="w">alertas</span><span class="w">de</span><span class="w">stock</span><span class="w">mínimo</span></div></div>
+        
+      </div>
+
+      <div id="s10" class="clip scene center" data-start="37.000" data-duration="3.700" data-track-index="0">
+        <div class="eyebrow rise">EMPEZÁ HOY</div>
+        <div class="headline rise">TENÉ TU CAJA BAJO CONTROL</div>
+        <div class="lead rise">Efectivo, Transferencia y MP en un lugar</div>
+        <div class="wordmark rise">AESTHETIC<br /><span>STUDIO</span></div>
+        
+          <div class="notif notif-android" id="notif-9">
+            <div class="notif-icon">AS</div>
+            <div class="notif-copy"><div class="notif-app">AESTHETIC STUDIO · ahora</div><div class="notif-text">Reposición registrada · +5 und.</div></div>
+          </div>
+      </div>
+
+      <div id="s11" class="clip scene center" data-start="40.700" data-duration="4.300" data-track-index="0">
+        <div class="eyebrow rise">TU ESTUDIO, EN ORDEN</div>
+        <div class="headline rise"><span class="accent">TENÉ TU CAJA BAJO CONTROL</span></div>
+        <div class="lead rise">Efectivo, Transferencia y MP en un lugar</div>
+        <div class="url rise">aestheticstudio.pages.dev</div>
+        
+      </div>
+      <div class="bar"><div id="bar-fill"></div></div>
+      
+      <audio id="bed" src="audio/bed_3.wav" data-start="0" data-duration="45" data-volume="0.9" data-fade-in="0.6" data-fade-out="1.2"></audio>
+    </div>
+    <script>
+      (function () {
+        var boxes = document.querySelectorAll(".mockup");
+        boxes.forEach(function (b) {
+          var inner = document.createElement("div");
+          inner.className = "mockup-inner";
+          while (b.firstChild) inner.appendChild(b.firstChild);
+          b.appendChild(inner);
+        });
+      })();
+
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#bar-fill", { width: "0%" }, { width: "100%", duration: 45, ease: "none" }, 0);
+      const scenes = [
+        { id: "#s1", start: 0.000, end: 5.000 },
+        { id: "#s2", start: 5.000, end: 8.600 },
+        { id: "#s3", start: 8.600, end: 12.700 },
+        { id: "#s4", start: 12.700, end: 16.600 },
+        { id: "#s5", start: 16.600, end: 20.900 },
+        { id: "#s6", start: 20.900, end: 24.600 },
+        { id: "#s7", start: 24.600, end: 28.800 },
+        { id: "#s8", start: 28.800, end: 32.600 },
+        { id: "#s9", start: 32.600, end: 37.000 },
+        { id: "#s10", start: 37.000, end: 40.700 },
+        { id: "#s11", start: 40.700, end: 45.000 }
+      ];
+      scenes.forEach(function (s, idx) {
+        tl.fromTo(s.id + " .rise", { opacity: 0, y: 44 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: "power3.out" }, s.start + 0.12);
+        if (idx > 0) {
+          tl.fromTo(s.id, { opacity: 0, scale: 0.92 }, { opacity: 1, x: 0, y: 0, scale: 1, duration: 0.32, ease: "power2.out" }, s.start);
+        }
+        const mockup = document.querySelector(s.id + " .mockup-inner");
+        if (mockup) {
+          const tilt = (idx % 2 === 0) ? -1.8 : 1.8;
+          tl.fromTo(mockup, { scale: 0.96, rotateZ: tilt, y: 14 }, { scale: 1.035, rotateZ: -tilt, y: -14, duration: (s.end - s.start) - 0.3, ease: "none" }, s.start + 0.1);
+        }
+        const notif = document.querySelector(s.id + " .notif");
+        if (notif) {
+          tl.fromTo(notif, { y: -220, opacity: 0 }, { y: 66, opacity: 1, duration: 0.42, ease: "back.out(1.5)" }, s.start + 0.55);
+          tl.to(notif, { y: -140, opacity: 0, duration: 0.35, ease: "power2.in" }, s.end - 0.4);
+        }
+        const words = document.querySelectorAll(s.id + " .caption .w");
+        words.forEach(function (w, wi) {
+          const at = s.start + 0.35 + wi * 0.27;
+          if (at + 0.25 < s.end) {
+            tl.fromTo(w, { color: "var(--sub)", scale: 1 }, { color: "var(--accent)", scale: 1.08, duration: 0.12, ease: "power2.out" }, at);
+            tl.to(w, { color: "var(--text)", scale: 1, duration: 0.12 }, at + 0.18);
+          }
+        });
+        tl.to(s.id, { opacity: 0, duration: 0.3, ease: "power2.in" }, s.end - 0.3);
+      });
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

@@ -1,6 +1,14 @@
 import * as SQLite from 'expo-sqlite';
-import { File, Directory, Paths } from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  documentRootUri,
+  photosDirectory,
+  safeDeletePhotoFile,
+  safePersistPhoto,
+  safePhotoUri,
+  toSafeFile,
+  toSafeFileUri,
+} from './fileUri';
 
 export interface Client { id: number; name: string; phone: string; notes: string }
 export interface Supply { id: number; name: string; cost: number; uses_total: number; stock: number; min_stock: number }
@@ -112,20 +120,23 @@ function databaseName(uid: string): string {
 }
 
 async function claimLegacyDatabase(uid: string) {
-  const claimed = await AsyncStorage.getItem(LEGACY_CLAIM_KEY);
-  if (claimed && claimed !== uid) return;
-  if (!claimed) await AsyncStorage.setItem(LEGACY_CLAIM_KEY, uid);
-  const dir = String(SQLite.defaultDatabaseDirectory ?? '');
-  if (!dir) return;
-  const legacy = new File(dir, LEGACY_DB_NAME);
-  if (!legacy.exists) return;
-  const target = new File(dir, databaseName(uid));
-  if (target.exists) return;
-  await legacy.copy(target);
-  for (const suffix of ['-wal', '-shm']) {
-    const source = new File(dir, `${LEGACY_DB_NAME}${suffix}`);
-    if (source.exists) await source.copy(new File(dir, `${databaseName(uid)}${suffix}`));
-  }
+  try {
+    const claimed = await AsyncStorage.getItem(LEGACY_CLAIM_KEY);
+    if (claimed && claimed !== uid) return;
+    if (!claimed) await AsyncStorage.setItem(LEGACY_CLAIM_KEY, uid);
+    const root = toSafeFileUri(String(SQLite.defaultDatabaseDirectory ?? '')) || documentRootUri();
+    if (!root) return;
+    const legacy = toSafeFile(`${root}/${LEGACY_DB_NAME}`);
+    if (!legacy || !legacy.exists) return;
+    const target = toSafeFile(`${root}/${databaseName(uid)}`);
+    if (!target || target.exists) return;
+    legacy.copy(target);
+    for (const suffix of ['-wal', '-shm']) {
+      const source = toSafeFile(`${root}/${LEGACY_DB_NAME}${suffix}`);
+      const dest = toSafeFile(`${root}/${databaseName(uid)}${suffix}`);
+      if (source && dest && source.exists) source.copy(dest);
+    }
+  } catch {}
 }
 
 async function openAndMigrate(name: string): Promise<SQLite.SQLiteDatabase> {
@@ -233,26 +244,24 @@ export async function saveReminderHours(hours: number) {
 
 /* ---------- Fotos (almacenamiento interno) ---------- */
 export function photoUri(name: string): string {
-  return new File(Paths.document, 'photos', name).uri;
+  return safePhotoUri(name);
 }
-function persistPhoto(tmpUri: string): string {
-  const dir = new Directory(Paths.document, 'photos');
-  if (!dir.exists) dir.create();
-  const ext = (tmpUri.split('?')[0].split('.').pop() || 'jpg').toLowerCase();
-  const name = `job_${currentOwner ?? 'legacy'}_${Date.now()}.${ext}`;
-  new File(tmpUri).copy(new File(dir, name));
-  return name;
+function persistPhoto(tmpUri: string): string | null {
+  const clean = String(tmpUri || '').trim();
+  if (!clean || /^https?:\/\//i.test(clean)) return null;
+  if (!clean.includes('/') && !clean.includes('\\')) return clean;
+  const base = clean.split('?')[0];
+  const ext = (base.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const name = `job_${currentOwner ?? 'legacy'}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+  return safePersistPhoto(clean, name);
 }
 function deletePhotoFile(name: string) {
-  try {
-    const f = new File(Paths.document, 'photos', name);
-    if (f.exists) f.delete();
-  } catch {}
+  safeDeletePhotoFile(name);
 }
 function deleteOwnerPhotos() {
   try {
-    const dir = new Directory(Paths.document, 'photos');
-    if (!dir.exists) return;
+    const dir = photosDirectory();
+    if (!dir || !dir.exists) return;
     const prefix = `job_${currentOwner ?? 'legacy'}_`;
     for (const item of dir.list()) {
       if (item.name.startsWith(prefix)) item.delete();

@@ -22,7 +22,7 @@ import { DEV_TOOLS_ENABLED } from './src/buildFlags';
 import { useLiveAppSync } from './src/liveSync';
 import { supabase } from './src/cloud';
 
-type Sponsor = { title: string; rubro: string; cta_type: string; cta_text: string; url: string } | null;
+type Sponsor = { id: string; title: string; rubro: string; cta_type: string; cta_text: string; url: string } | null;
 function normalizeSponsorUrl(raw: string | null | undefined) {
   const v = String(raw || '').trim();
   if (!v) return '';
@@ -59,6 +59,7 @@ function SponsorBanner() {
       const enabled = Boolean((data as any)?.sponsor_enabled) && (data as any)?.sponsor_show_in_app !== false && !!url;
       if (!enabled) { setSponsor(null); return; }
       setSponsor({
+        id: String((data as any)?.id || ''),
         title: String((data as any)?.sponsor_title || 'Marca aliada'),
         rubro: String((data as any)?.sponsor_rubro || ''),
         cta_type: String((data as any)?.sponsor_cta_type || 'catalogo'),
@@ -87,6 +88,7 @@ function SponsorBanner() {
         onPress={async () => {
           const url = normalizeSponsorUrl(sponsor.url);
           if (!url) return;
+          if (sponsor.id) void supabase.rpc('track_sponsor_click', { p_app_id: sponsor.id });
           try {
             if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(url, '_blank', 'noopener,noreferrer');
             else await Linking.openURL(url);
