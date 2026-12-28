@@ -24,3 +24,12 @@
 - [x] Corregir tildes, ñ, signos y copy visible en Fases 1-3/app
 - [x] Verificar typecheck/lint/build panel + app y prueba SQL transaccional
 - [x] Deploy producción panel y respaldo TUC
+
+# AUDITORÍA CRÍTICA 2026-12-28 (post v2_4)
+- [x] Diagnosticar `not_authorized` real en producción y corregir `is_service_role_context()` (claims JWT nuevos)
+- [x] Aplicar migración `v2_5` idempotente: helper service_role, resolución SSOT de plan, límites DB reales, booking online plan-aware, grants
+- [x] Verificar por REST RPC service_role/anon y prueba de límites sin modificar datos reales
+- [x] Corregir panel: guardar límites de planes, mapeo legacy `monthly`, recompensa referidos, checkout sin sobrescribir membresía activa
+- [x] Corregir webhook MP: firma fail-closed, plan activo, monto/moneda/intento, consistencia external_reference/metadata
+- [x] Corregir app: `fase2.ts` a PANEL_URL, fail-closed, onboarding con auth; copy de límites y auditoría paywall/ban
+- [x] Verificar typecheck/lint/build panel + app, deploy producción, documentar ARCHITECTURE_LOG.md y sync TUC
