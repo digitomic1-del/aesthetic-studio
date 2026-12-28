@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { revalidatePath } from "next/cache";
 import { logMembershipEvent } from "@/lib/membership-events";
@@ -166,51 +166,6 @@ export async function suspendMembershipAction(formData: FormData) {
   revalidatePath("/dashboard/memberships");
 }
 
-export async function resetMembershipDaysAction(formData: FormData) {
-  const state = await ensureDev();
-  const userId = String(formData.get("user_id") || "").trim();
-  if (!userId) throw new Error("Usuario requerido");
-  const admin = createAdminClient();
-
-  const { data: appRow, error: appErr } = await admin
-    .from("apps")
-    .select("id,owner_id")
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (appErr) throw new Error(appErr.message);
-  if (!appRow?.owner_id || appRow.owner_id !== state.profile?.id) {
-    throw new Error("No autorizado");
-  }
-
-  const nowIso = new Date().toISOString();
-  const { data: updated, error } = await admin
-    .from("app_memberships")
-    .update({
-      status: "pending_payment",
-      expires_at: null,
-      trial_ends_at: null,
-      next_billing_at: null,
-      auto_renews: false,
-      updated_at: nowIso,
-    })
-    .eq("user_id", userId)
-    .select("user_id")
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!updated?.user_id) throw new Error("Membresía no encontrada");
-
-  await admin
-    .from("panel_profiles")
-    .update({ access_status: "pending_payment", subscription_end: null, updated_at: nowIso })
-    .eq("id", userId);
-
-  await writeAuditLog(state.profile.id, userId, "reset_membership_days", {});
-  const { data: m4 } = await admin.from("app_memberships").select("email,plan_code,plan_name").eq("user_id", userId).maybeSingle();
-  await logMembershipEvent({ userId, email: m4?.email, eventType: "admin_reset_days", status: "pending_payment", planCode: m4?.plan_code, planName: m4?.plan_name, source: "admin", actorUserId: state.profile.id, actorEmail: state.profile.email, note: "Acceso a 0 días / pending_payment (debe pagar)", metadata: { days: 0 } });
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/memberships");
-}
 
 export async function unlinkAppDeviceAction(formData: FormData) {
   await ensureDev();

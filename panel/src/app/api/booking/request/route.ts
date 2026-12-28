@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getOwnerMpToken, mpRequest } from "@/lib/mp";
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
   }
   const digits = normalizePhone(phone);
   const startsAtIso = toFutureIso(startsAtRaw);
-  if (startsAtRaw && !startsAtIso) return NextResponse.json({ error: "Elegí una fecha y horario futuros válidos." }, { status: 400 });
+  if (startsAtRaw && !startsAtIso) return NextResponse.json({ error: "Elegí una fecha y un horario futuros válidos." }, { status: 400 });
 
   const admin = createAdminClient();
   const { data: rows } = await admin.rpc("get_public_booking_profile", { p_slug: slug });
@@ -102,9 +102,9 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     if (!slot) return NextResponse.json({ error: "Ese horario ya no está disponible." }, { status: 409 });
     startsAtIsoResolved = toFutureIso((slot as any).starts_at);
-    if (!startsAtIsoResolved) return NextResponse.json({ error: "Elegí una fecha y horario futuros válidos." }, { status: 400 });
+    if (!startsAtIsoResolved) return NextResponse.json({ error: "Elegí una fecha y un horario futuros válidos." }, { status: 400 });
   }
-  if (!startsAtIsoResolved) return NextResponse.json({ error: "Elegí una fecha y horario futuros válidos." }, { status: 400 });
+  if (!startsAtIsoResolved) return NextResponse.json({ error: "Elegí una fecha y un horario futuros válidos." }, { status: 400 });
 
   const { data: conflict } = await admin.from("appointment_requests")
     .select("id")

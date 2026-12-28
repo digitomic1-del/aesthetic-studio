@@ -179,7 +179,7 @@ export async function loadFase2Context(admin: any, userId: string, membership: a
       renewal_failed: Boolean(membership?.renewal_failed_at),
       service_min_days: Math.max(1, Math.min(365, Number(cfg.service_min_days ?? 18))),
       service_max_days: Math.max(1, Math.min(365, Number(cfg.service_max_days ?? 21))),
-      service_message_template: String(cfg.service_message_template || "Hola {cliente}! ¿Querés reservar tu próximo turno? {link}"),
+      service_message_template: String(cfg.service_message_template || "¡Hola {cliente}! ¿Querés reservar tu próximo turno? {link}"),
       onboarding_enabled: cfg.onboarding_enabled !== false,
     },
     onboarding: {

@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper } from "@/lib/auth-profile";
@@ -85,9 +85,14 @@ export async function setAppMembershipStatusAction(formData: FormData) {
 
 export async function resetMembershipDaysAction(formData: FormData) {
   const state = await requireDeveloper();
+  const actor = state.profile;
+  if (!actor) throw new Error("No autenticado");
   const admin = createAdminClient();
   const userId = String(formData.get("user_id") || "").trim();
   if (!userId) throw new Error("Usuario requerido");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+    throw new Error("Usuario inválido");
+  }
 
   const { data: appRow, error: appErr } = await admin
     .from("apps")
@@ -96,31 +101,57 @@ export async function resetMembershipDaysAction(formData: FormData) {
     .limit(1)
     .maybeSingle();
   if (appErr) throw new Error(appErr.message);
-  if (!appRow?.owner_id || appRow.owner_id !== state.profile?.id) {
+  if (!appRow?.owner_id || appRow.owner_id !== actor.id) {
     throw new Error("No autorizado");
   }
 
-  const nowIso = new Date().toISOString();
-  const { data: updated, error } = await admin
+  const { data: before } = await admin
     .from("app_memberships")
-    .update({
-      status: "pending_payment",
-      expires_at: null,
-      trial_ends_at: null,
-      next_billing_at: null,
-      auto_renews: false,
-      updated_at: nowIso,
-    })
+    .select("email,plan_code,plan_name,billing_type,status,expires_at")
     .eq("user_id", userId)
-    .select("user_id")
     .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!updated?.user_id) throw new Error("Membresía no encontrada");
 
-  await admin
-    .from("panel_profiles")
-    .update({ access_status: "pending_payment", subscription_end: null, updated_at: nowIso })
-    .eq("id", userId);
+  const { data, error } = await admin.rpc("admin_reset_membership_days", { p_user_id: userId });
+  if (error) throw new Error(error.message);
+  const result = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; reason?: string; membership_id?: string; profile_updated?: boolean } | null;
+  if (!result?.ok) {
+    throw new Error(result?.reason === "membership_not_found" ? "Membresía no encontrada" : (result?.reason || "No se pudo reiniciar la membresía"));
+  }
+
+  const { error: auditErr } = await admin.from("admin_audit_logs").insert({
+    admin_user_id: actor.id,
+    target_user_id: userId,
+    action_type: "reset_membership_days",
+    details: {
+      membership_id: result.membership_id || null,
+      days: 0,
+      previous_status: before?.status || null,
+      previous_expires_at: before?.expires_at || null,
+      profile_updated: Boolean(result.profile_updated),
+    },
+  });
+  if (auditErr) console.warn("[audit] no se pudo registrar reset_membership_days", auditErr.message);
+
+  await logMembershipEvent({
+    userId,
+    email: before?.email,
+    eventType: "admin_reset_days",
+    status: "pending_payment",
+    planCode: before?.plan_code,
+    planName: before?.plan_name,
+    billingType: before?.billing_type,
+    source: "admin",
+    actorUserId: actor.id,
+    actorEmail: actor.email,
+    note: "Acceso a 0 días / pending_payment (debe pagar)",
+    metadata: {
+      days: 0,
+      membership_id: result.membership_id || null,
+      previous_status: before?.status || null,
+      previous_expires_at: before?.expires_at || null,
+      profile_updated: Boolean(result.profile_updated),
+    },
+  });
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");

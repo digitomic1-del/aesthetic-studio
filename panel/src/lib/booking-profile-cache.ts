@@ -1,4 +1,4 @@
-﻿type CacheEntry<T> = { ts: number; data: T };
+type CacheEntry<T> = { ts: number; data: T };
 const store = new Map<string, CacheEntry<unknown>>();
 
 export function getCached<T>(key: string, ttlMs: number): T | null {

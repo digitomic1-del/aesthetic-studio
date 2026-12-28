@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Laptop, Search, Smartphone, Users, Wallet, Gift, Clock3, MonitorSmartphone, X, MessageCircle, Download, ShieldCheck, MousePointerClick, Receipt, AlertTriangle, CheckCircle2 } from "lucide-react";
-import { extendMembershipDaysAction, freeOverrideAction, recordManualPaymentAction, resetMembershipDaysAction, suspendMembershipAction, unlinkAppDeviceAction } from "@/lib/v14-actions";
+import { extendMembershipDaysAction, freeOverrideAction, recordManualPaymentAction, suspendMembershipAction, unlinkAppDeviceAction } from "@/lib/v14-actions";
+import { resetMembershipDaysAction } from "@/lib/app-membership-admin";
 
 export type MemberHealth = {
   booking: boolean;
@@ -41,7 +42,7 @@ function statusTag(status: string, isExpired: boolean) {
   const s = status === "trial" && isExpired ? "expired" : status;
   if (s === "active" || s === "active_paid") return { label: "Activo", cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" };
   if (s === "trial") return { label: "Prueba gratis", cls: "border-sky-500/30 bg-sky-500/10 text-sky-300" };
-  if (s === "free_override") return { label: "CortesÃ­a", cls: "border-violet-500/30 bg-violet-500/10 text-violet-300" };
+  if (s === "free_override") return { label: "Cortesía", cls: "border-violet-500/30 bg-violet-500/10 text-violet-300" };
   if (s === "pending_payment") return { label: "Pendiente", cls: "border-amber-500/30 bg-amber-500/10 text-amber-300" };
   return { label: s === "disabled" ? "Suspendido" : "Vencido", cls: "border-red-500/30 bg-red-500/10 text-red-300" };
 }
@@ -68,12 +69,12 @@ function whatsappMessage(m: MemberRow, nowIso: string) {
   const name = (m.email || "").split("@")[0] || "Hola";
   const exp = m.expires_at ? fmtDate(m.expires_at) : null;
   if (m.status === "pending_payment" || m.status === "expired" || (m.expires_at && m.expires_at < nowIso)) {
-    return `Hola ${name}! Tu acceso al estudio estÃ¡ pendiente o vencido${exp ? ` (vencÃ­a el ${exp})` : ""}. Si ya hiciste el pago o querÃ©s activar tu prueba, avisame y lo resolvemos ahora.`;
+    return `¡Hola ${name}! Tu acceso al estudio está pendiente o vencido${exp ? ` (vencía el ${exp})` : ""}. Si ya hiciste el pago o querés activar tu prueba, avisame y lo resolvemos ahora.`;
   }
   if (m.status === "active" || m.status === "active_paid") {
-    return `Hola ${name}! Tu membresÃ­a estÃ¡ activa${exp ? ` hasta el ${exp}` : ""}. Si necesitÃ¡s ayuda con tu agenda o el link de turnos, escribime por acÃ¡.`;
+    return `¡Hola ${name}! Tu membresía está activa${exp ? ` hasta el ${exp}` : ""}. Si necesitás ayuda con tu agenda o el link de turnos, escribime por acá.`;
   }
-  return `Hola ${name}! Te escribo del estudio para coordinar el acceso y la configuraciÃ³n de tu app.`;
+  return `¡Hola ${name}! Te escribo del estudio para coordinar el acceso y la configuración de tu app.`;
 }
 
 export default function CommandCenter({ members, devices, kpis, nowIso, auditLogs = [], manualPayments = [], sponsorClicks = 0 }: {
@@ -99,7 +100,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
     setNotice("");
     startTransition(async () => {
       try { await action(); setNotice(okText); router.refresh(); }
-      catch (e: any) { setNotice(e?.message || "No se pudo completar la acciÃ³n."); }
+      catch (e: any) { setNotice(e?.message || "No se pudo completar la acción."); }
     });
   };
 
@@ -140,7 +141,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
     { label: "Por vencer (3d)", value: kpis.dueSoon ?? 0, icon: <Clock3 size={16} />, tone: "text-amber-300" },
     { label: "En riesgo", value: riskCount, icon: <AlertTriangle size={16} />, tone: "text-rose-300" },
     { label: "Estudios inactivos (7d)", value: kpis.inactiveStudios ?? 0, icon: <AlertTriangle size={16} />, tone: "text-amber-300" },
-    { label: "Dispositivos", value: `${kpis.mobile} cel Â· ${kpis.pc} PC`, icon: <MonitorSmartphone size={16} />, tone: "text-accent" },
+    { label: "Dispositivos", value: `${kpis.mobile} cel · ${kpis.pc} PC`, icon: <MonitorSmartphone size={16} />, tone: "text-accent" },
     { label: "Clics sponsor", value: clicks, icon: <MousePointerClick size={16} />, tone: "text-violet-300" },
   ];
 
@@ -173,7 +174,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
           <div className="flex flex-wrap gap-2">
             <button className={`btn-ghost text-xs ${view === "members" ? "text-accent" : ""}`} onClick={() => setView("members")}><Users size={13} /> Suscriptores</button>
             <button className={`btn-ghost text-xs ${view === "payments" ? "text-accent" : ""}`} onClick={() => setView("payments")}><Receipt size={13} /> Cobros manuales ({manualPayments.length})</button>
-            <button className={`btn-ghost text-xs ${view === "audit" ? "text-accent" : ""}`} onClick={() => setView("audit")}><ShieldCheck size={13} /> AuditorÃ­a ({auditLogs.length})</button>
+            <button className={`btn-ghost text-xs ${view === "audit" ? "text-accent" : ""}`} onClick={() => setView("audit")}><ShieldCheck size={13} /> Auditoría ({auditLogs.length})</button>
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="btn-ghost text-xs" onClick={exportMembers}><Download size={13} /> Exportar CSV</button>
@@ -185,8 +186,8 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-semibold">Usuarios y membresÃ­as</h2>
-                <p className="text-xs text-muted">SemÃ¡foro de salud: link de turnos, Mercado Pago y actividad de los Ãºltimos 7 dÃ­as.</p>
+                <h2 className="font-semibold">Usuarios y membresías</h2>
+                <p className="text-xs text-muted">Semáforo de salud: link de turnos, Mercado Pago y actividad de los últimos 7 días.</p>
               </div>
               <div className="flex flex-wrap gap-2 items-center">
                 <div className="relative">
@@ -200,7 +201,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
                   <option value="trial">Prueba gratis</option>
                   <option value="pending">Pendientes</option>
                   <option value="expired">Vencidos / Suspendidos</option>
-                  <option value="free_override">CortesÃ­a</option>
+                  <option value="free_override">Cortesía</option>
                 </select>
               </div>
             </div>
@@ -218,7 +219,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
                     <th className="text-left py-2 pr-3">Vence</th>
                     <th className="text-left py-2 pr-3">Dispositivos</th>
                     <th className="text-left py-2 pr-3">WhatsApp</th>
-                    <th className="text-left py-2">Acciones rÃ¡pidas</th>
+                    <th className="text-left py-2">Acciones rápidas</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -233,17 +234,17 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
                       <tr key={m.user_id} className="border-b border-white/5 align-top hover:bg-white/[0.02]">
                         <td className="py-3 pr-3">
                           <div className="font-medium">{m.email || m.user_id.slice(0, 8)}</div>
-                          <div className="text-[11px] text-muted">{m.user_id.slice(0, 8)}{m.referral_code ? ` Â· ref ${m.referral_code}` : ""}</div>
+                          <div className="text-[11px] text-muted">{m.user_id.slice(0, 8)}{m.referral_code ? ` · ref ${m.referral_code}` : ""}</div>
                         </td>
                         <td className="py-3 pr-3">
                           <div className="flex items-center gap-1.5" title="Link turnos / Mercado Pago / Actividad 7d">
                             <Dot ok={h?.booking} label="Link de turnos activo" />
                             <Dot ok={h?.mp} label="Mercado Pago OAuth vinculado" />
-                            <Dot ok={h?.recent} label="Actividad en los Ãºltimos 7 dÃ­as" />
+                            <Dot ok={h?.recent} label="Actividad en los últimos 7 días" />
                           </div>
                           <div className="text-[10px] text-muted mt-1">{h?.last_activity ? `Activo: ${fmtDate(h.last_activity)}` : "Sin actividad registrada"}</div>
                         </td>
-                        <td className="py-3 pr-3"><span className={`badge ${tag.cls}`}>{tag.label}</span>{m.auto_renews ? <div className="text-[10px] text-emerald-300 mt-1">dÃ©bito activo</div> : null}</td>
+                        <td className="py-3 pr-3"><span className={`badge ${tag.cls}`}>{tag.label}</span>{m.auto_renews ? <div className="text-[10px] text-emerald-300 mt-1">débito activo</div> : null}</td>
                         <td className="py-3 pr-3 text-muted">{(m.plan_code || m.plan_type || "-").toString()}{m.amount_paid ? <div className="text-xs">${Number(m.amount_paid).toLocaleString("es-AR")}</div> : null}</td>
                         <td className="py-3 pr-3 text-muted">{fmtDate(m.expires_at)}</td>
                         <td className="py-3 pr-3 relative">
@@ -267,7 +268,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
                           ) : null}
                         </td>
                         <td className="py-3 pr-3">
-                          {waHref ? <a className="btn-ghost text-xs py-1 text-emerald-300" href={waHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={13} /> Escribir</a> : <span className="text-[11px] text-muted">Sin telÃ©fono</span>}
+                          {waHref ? <a className="btn-ghost text-xs py-1 text-emerald-300" href={waHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={13} /> Escribir</a> : <span className="text-[11px] text-muted">Sin teléfono</span>}
                         </td>
                         <td className="py-3">
                           <div className="flex flex-wrap gap-1.5 items-center">
@@ -275,22 +276,22 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
                             {[7, 15, 30].map((d) => (
                               <button key={d} className="btn-ghost text-xs py-1 px-2" disabled={pending} onClick={() => {
                                 const f = new FormData(); f.set("user_id", m.user_id); f.set("days", String(d));
-                                run(() => extendMembershipDaysAction(f), `+${d} dÃ­as aplicados a ${m.email || m.user_id.slice(0, 8)}.`);
+                                run(() => extendMembershipDaysAction(f), `+${d} días aplicados a ${m.email || m.user_id.slice(0, 8)}.`);
                               }}>+{d}d</button>
                             ))}
-                            <input className="input w-14 text-xs py-1 px-2" type="number" min="1" placeholder="dÃ­as" value={days} onChange={(e) => setCustomDays((p) => ({ ...p, [m.user_id]: e.target.value }))} />
+                            <input className="input w-14 text-xs py-1 px-2" type="number" min="1" placeholder="días" value={days} onChange={(e) => setCustomDays((p) => ({ ...p, [m.user_id]: e.target.value }))} />
                             <button className="btn-ghost text-xs py-1 px-2" disabled={pending || !Number(days)} onClick={() => {
                               const f = new FormData(); f.set("user_id", m.user_id); f.set("days", days);
-                              run(() => extendMembershipDaysAction(f), `+${days} dÃ­as aplicados.`);
-                            }}>+X dÃ­as</button>
+                              run(() => extendMembershipDaysAction(f), `+${days} días aplicados.`);
+                            }}>+X días</button>
                             <button className="btn-ghost text-xs py-1 px-2 text-violet-300" disabled={pending} onClick={() => {
                               const f = new FormData(); f.set("user_id", m.user_id);
                               run(() => freeOverrideAction(f), "Free override activado.");
-                            }}>CortesÃ­a</button>
+                            }}>Cortesía</button>
                             <button className="btn-ghost text-xs py-1 px-2 text-amber-300" disabled={pending} onClick={() => {
                               const f = new FormData(); f.set("user_id", m.user_id);
-                              run(() => resetMembershipDaysAction(f), "DÃ­as reiniciados â€” usuario bloqueado hasta nuevo pago.");
-                            }}>{pending ? "Reiniciando..." : "Reiniciar dÃ­as"}</button>
+                              run(() => resetMembershipDaysAction(f), "Días reiniciados — usuario bloqueado hasta nuevo pago.");
+                            }}>{pending ? "Reiniciando..." : "Reiniciar días"}</button>
                             <button className="btn-danger text-xs py-1 px-2" disabled={pending} onClick={() => {
                               const f = new FormData(); f.set("user_id", m.user_id);
                               run(() => suspendMembershipAction(f), "Acceso suspendido.");
@@ -311,7 +312,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
           <div className="overflow-auto">
             <table className="w-full text-sm min-w-[780px]">
               <thead className="text-xs text-muted border-b">
-                <tr><th className="text-left py-2 pr-3">Fecha</th><th className="text-left py-2 pr-3">Usuario</th><th className="text-left py-2 pr-3">Plan</th><th className="text-left py-2 pr-3">DÃ­as</th><th className="text-left py-2 pr-3">Monto ARS</th><th className="text-left py-2 pr-3">Medio</th><th className="text-left py-2">Notas</th></tr>
+                <tr><th className="text-left py-2 pr-3">Fecha</th><th className="text-left py-2 pr-3">Usuario</th><th className="text-left py-2 pr-3">Plan</th><th className="text-left py-2 pr-3">Días</th><th className="text-left py-2 pr-3">Monto ARS</th><th className="text-left py-2 pr-3">Medio</th><th className="text-left py-2">Notas</th></tr>
               </thead>
               <tbody>
                 {manualPayments.map((p) => (
@@ -335,7 +336,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
           <div className="overflow-auto">
             <table className="w-full text-sm min-w-[700px]">
               <thead className="text-xs text-muted border-b">
-                <tr><th className="text-left py-2 pr-3">Fecha</th><th className="text-left py-2 pr-3">AcciÃ³n</th><th className="text-left py-2 pr-3">Administrador</th><th className="text-left py-2 pr-3">Destino</th><th className="text-left py-2">Detalles</th></tr>
+                <tr><th className="text-left py-2 pr-3">Fecha</th><th className="text-left py-2 pr-3">Acción</th><th className="text-left py-2 pr-3">Administrador</th><th className="text-left py-2 pr-3">Destino</th><th className="text-left py-2">Detalles</th></tr>
               </thead>
               <tbody>
                 {auditLogs.map((l) => (
@@ -347,7 +348,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
                     <td className="py-2 text-muted text-xs break-all">{l.details ? JSON.stringify(l.details) : "-"}</td>
                   </tr>
                 ))}
-                {auditLogs.length === 0 ? <tr><td colSpan={5} className="py-8 text-center text-muted">Sin eventos de auditorÃ­a.</td></tr> : null}
+                {auditLogs.length === 0 ? <tr><td colSpan={5} className="py-8 text-center text-muted">Sin eventos de auditoría.</td></tr> : null}
               </tbody>
             </table>
           </div>
@@ -363,14 +364,14 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
             </div>
             <p className="text-xs text-muted">{payTarget.email || payTarget.user_id.slice(0, 8)}</p>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block"><div className="label">DÃ­as a sumar</div><input className="input" type="number" min="1" max="3650" value={payDays} onChange={(e) => setPayDays(e.target.value)} /></label>
+              <label className="block"><div className="label">Días a sumar</div><input className="input" type="number" min="1" max="3650" value={payDays} onChange={(e) => setPayDays(e.target.value)} /></label>
               <label className="block"><div className="label">Monto (ARS)</div><input className="input" type="number" min="0" step="0.01" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block"><div className="label">Medio de pago</div><select className="input" value={payMethod} onChange={(e) => setPayMethod(e.target.value as any)}><option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option><option value="cortesia">CortesÃ­a</option></select></label>
-              <label className="block"><div className="label">Plan</div><select className="input" value={payPlan} onChange={(e) => setPayPlan(e.target.value)}><option value="inicial">Inicial</option><option value="estudio">Estudio</option><option value="clinica">ClÃ­nica</option><option value="manual">Manual</option></select></label>
+              <label className="block"><div className="label">Medio de pago</div><select className="input" value={payMethod} onChange={(e) => setPayMethod(e.target.value as any)}><option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option><option value="cortesia">Cortesía</option></select></label>
+              <label className="block"><div className="label">Plan</div><select className="input" value={payPlan} onChange={(e) => setPayPlan(e.target.value)}><option value="inicial">Inicial</option><option value="estudio">Estudio</option><option value="clinica">Clínica</option><option value="manual">Manual</option></select></label>
             </div>
-            <label className="block"><div className="label">Notas (opcional)</div><input className="input" placeholder="Referencia, comprobante, observaciÃ³n..." value={payNotes} onChange={(e) => setPayNotes(e.target.value)} /></label>
+            <label className="block"><div className="label">Notas (opcional)</div><input className="input" placeholder="Referencia, comprobante, observación..." value={payNotes} onChange={(e) => setPayNotes(e.target.value)} /></label>
             <div className="flex gap-2 justify-end">
               <button className="btn-ghost" onClick={() => setPayTarget(null)}>Cancelar</button>
               <button className="btn-primary" disabled={pending} onClick={() => {
@@ -381,7 +382,7 @@ export default function CommandCenter({ members, devices, kpis, nowIso, auditLog
                 f.set("amount_ars", payMethod === "cortesia" ? "0" : payAmount);
                 f.set("payment_method", payMethod);
                 f.set("notes", payNotes);
-                run(async () => { await recordManualPaymentAction(f); setPayTarget(null); }, "Cobro registrado y dÃ­as acreditados.");
+                run(async () => { await recordManualPaymentAction(f); setPayTarget(null); }, "Cobro registrado y días acreditados.");
               }}>{pending ? "Guardando..." : "Confirmar cobro"}</button>
             </div>
           </div>

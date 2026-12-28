@@ -622,7 +622,7 @@ function ServicesPanel() {
   };
   const remove = (r: { local_id: number; name: string }) => {
     if (!profile) return;
-    Alert.alert('Eliminar servicio', `Se eliminara "${r.name}" de la app y de la web de turnos.`, [
+    Alert.alert('Eliminar servicio', `Se eliminará "${r.name}" de la app y de la web de turnos.`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Eliminar', style: 'destructive', onPress: async () => {
         await deleteService(r.local_id);
@@ -636,7 +636,7 @@ function ServicesPanel() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8 }}>
-      <Text style={[S.sub, { marginBottom: 12 }]}>Estos servicios y precios se ven en tu link publico. Al editar/eliminar se actualiza la web de turnos.</Text>
+      <Text style={[S.sub, { marginBottom: 12 }]}>Estos servicios y precios se ven en tu link público. Al editar/eliminar se actualiza la web de turnos.</Text>
       <Btn title={busy ? 'Sincronizando...' : 'Sincronizar servicios y precios'} onPress={sync} style={{ marginBottom: 14 }} />
       {editingId ? (
         <View style={[S.card, { marginBottom: 12 }]}>
@@ -661,7 +661,7 @@ function ServicesPanel() {
           </View>
         </View>
       ))}
-      {!rows.length ? <Text style={S.sub}>Todavia no hay servicios publicados.</Text> : null}
+      {!rows.length ? <Text style={S.sub}>Todavía no hay servicios publicados.</Text> : null}
     </ScrollView>
   );
 }

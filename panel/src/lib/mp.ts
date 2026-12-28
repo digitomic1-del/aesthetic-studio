@@ -1,4 +1,4 @@
-﻿import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function getOwnerMpToken(owner: string): Promise<string | null> {
   const admin = createAdminClient();

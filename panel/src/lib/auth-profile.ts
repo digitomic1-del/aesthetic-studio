@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type Role = "developer" | "user";
-export type AccessStatus = "trial" | "active_paid" | "free_override" | "disabled";
+export type AccessStatus = "trial" | "active_paid" | "free_override" | "disabled" | "pending_payment" | "expired";
 export type PaymentType = "none" | "one_time" | "recurring" | "manual";
 
 export type Profile = {
@@ -81,6 +81,9 @@ export function computeAccess(profile: Profile | null, cfg: MembershipConfig | n
   }
   if (profile.access_status === "disabled") {
     return { profile, config: cfg, ok: false, reason: "disabled", daysLeft, hoursLeft };
+  }
+  if (profile.access_status === "pending_payment" || profile.access_status === "expired") {
+    return { profile, config: cfg, ok: false, reason: "expired", daysLeft: 0, hoursLeft: 0 };
   }
   if (profile.access_status === "active_paid") {
     if (!end || msLeft > 0) return { profile, config: cfg, ok: true, reason: "ok", daysLeft, hoursLeft };

@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAppSecurityConfig, getClientIp, isAllowedOrigin, logSecurityEvent, rateLimit } from "@/lib/security";
 import { getOwnerMpToken, mpRequest } from "@/lib/mp";

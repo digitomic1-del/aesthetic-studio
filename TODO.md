@@ -15,3 +15,12 @@
 - [x] F2-D: Cablear app (gating + modal upgrade, sponsors/proveedores, referidos, alertas vencimiento, clientas 18-21d, onboarding 3 pasos)
 - [x] F2-E: Cablear UI AppCommand Center (Planes, sponsors segmentados, días referido, métricas)
 - [x] F2-F: Verificar typecheck/lint/build App + Panel, actualizar ARCHITECTURE_LOG.md y ejecutar `scripts/sync-tuc.ps1`
+
+# FIX 2026-12-28: Reinicio de días + ortografía/UTF-8
+- [x] Auditar handlers reset y datos/SQL/RLS/triggers remotos
+- [x] Crear y aplicar `supabase/v2_4_fix_reset_membership_days.sql` (RPC atómica + CHECK panel_profiles)
+- [x] Centralizar `resetMembershipDaysAction` y eliminar duplicado en `v14-actions.ts`
+- [x] Reparar mojibake UTF-8 y eliminar BOM en panel/src y src
+- [x] Corregir tildes, ñ, signos y copy visible en Fases 1-3/app
+- [x] Verificar typecheck/lint/build panel + app y prueba SQL transaccional
+- [x] Deploy producción panel y respaldo TUC

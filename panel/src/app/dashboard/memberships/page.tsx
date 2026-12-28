@@ -1,4 +1,4 @@
-﻿import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper, formatARS, fmtDateShort } from "@/lib/auth-profile";
 import { saveMembershipConfigAction, updateUserAccessAction } from "@/lib/membership-actions";
 import { setAppMembershipStatusAction } from "@/lib/app-membership-admin";
@@ -137,8 +137,8 @@ export default async function MembershipsPage({ searchParams }: { searchParams?:
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Membresias y Pagos</h1>
-        <p className="text-sm text-muted">Configuracion global, control de acceso de la app y registro de pagos.</p>
+        <h1 className="text-2xl font-semibold">Membresías y Pagos</h1>
+        <p className="text-sm text-muted">Configuración global, control de acceso de la app y registro de pagos.</p>
       </div>
 
       <CommandCenter
@@ -164,7 +164,7 @@ export default async function MembershipsPage({ searchParams }: { searchParams?:
         <p className="text-xs text-muted mt-3">Los precios y duración se definen por plan en <a className="text-accent hover:underline" href="/dashboard/planes">Planes</a> (fuente única). Aquí solo se controla la configuración global y la prueba gratis.</p>
       </div>
 <div className="card p-5 overflow-auto">
-        <div className="font-medium mb-4">Usuarios de la App (membresia)</div>
+        <div className="font-medium mb-4">Usuarios de la App (membresía)</div>
         <table className="w-full text-sm min-w-[1100px]">
           <thead className="text-xs text-muted border-b">
             <tr><th className="text-left py-2 pr-3">Email</th><th className="text-left py-2 pr-3">Estado</th><th className="text-left py-2 pr-3">Monto</th><th className="text-left py-2 pr-3">Pago MP</th><th className="text-left py-2 pr-3">Vence</th><th className="text-left py-2">Acciones</th></tr>
@@ -191,7 +191,7 @@ export default async function MembershipsPage({ searchParams }: { searchParams?:
                 </td>
               </tr>
             );})}
-            {(!appMembers || appMembers.length === 0) && <tr><td colSpan={6} className="py-6 text-muted">Sin usuarios de app todavia. Se crean al registrarse/login.</td></tr>}
+            {(!appMembers || appMembers.length === 0) && <tr><td colSpan={6} className="py-6 text-muted">Sin usuarios de la app todavía. Se crean al registrarse o iniciar sesión.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -200,7 +200,7 @@ export default async function MembershipsPage({ searchParams }: { searchParams?:
         <div className="font-medium mb-4">Control Manual de Acceso por Usuario (panel)</div>
         <table className="w-full text-sm min-w-[980px]">
           <thead className="text-xs text-muted border-b">
-            <tr><th className="text-left py-2 pr-3">Email</th><th className="text-left py-2 pr-3">Rol</th><th className="text-left py-2 pr-3">Estado</th><th className="text-left py-2 pr-3">Pago</th><th className="text-left py-2 pr-3">Vence / dias</th><th className="text-left py-2">Acciones</th></tr>
+            <tr><th className="text-left py-2 pr-3">Email</th><th className="text-left py-2 pr-3">Rol</th><th className="text-left py-2 pr-3">Estado</th><th className="text-left py-2 pr-3">Pago</th><th className="text-left py-2 pr-3">Vence / días</th><th className="text-left py-2">Acciones</th></tr>
           </thead>
           <tbody>
             {(users || []).map((u: any) => {
@@ -216,9 +216,9 @@ export default async function MembershipsPage({ searchParams }: { searchParams?:
                 <td className="py-2">
                   <div className="flex flex-wrap gap-2">
                     <form action={updateUserAccessAction}><input type="hidden" name="user_id" value={u.id} /><input type="hidden" name="access_status" value="active_paid" /><input type="hidden" name="extend_days" value="30" /><button className="btn-ghost text-xs">Activar 0 días (pagar)</button></form>
-                    <form action={updateUserAccessAction}><input type="hidden" name="user_id" value={u.id} /><input type="hidden" name="access_status" value="free_override" /><input type="hidden" name="payment_type" value="manual" /><button className="btn-ghost text-xs">Uso sin membresia</button></form>
+                    <form action={updateUserAccessAction}><input type="hidden" name="user_id" value={u.id} /><input type="hidden" name="access_status" value="free_override" /><input type="hidden" name="payment_type" value="manual" /><button className="btn-ghost text-xs">Uso sin membresía</button></form>
                     <form action={updateUserAccessAction}><input type="hidden" name="user_id" value={u.id} /><input type="hidden" name="access_status" value="disabled" /><button className="btn-ghost text-xs text-red-300">Inhabilitar app</button></form>
-                    <form action={updateUserAccessAction}><input type="hidden" name="user_id" value={u.id} /><input type="hidden" name="extend_days" value="30" /><button className="btn-ghost text-xs">+30 dias</button></form>
+                    <form action={updateUserAccessAction}><input type="hidden" name="user_id" value={u.id} /><input type="hidden" name="extend_days" value="30" /><button className="btn-ghost text-xs">+30 días</button></form>
                   </div>
                 </td>
               </tr>
@@ -278,7 +278,7 @@ export default async function MembershipsPage({ searchParams }: { searchParams?:
         <div className="font-medium mb-4">Registro de Pagos y Vigencias</div>
         <table className="w-full text-sm min-w-[860px]">
           <thead className="text-xs text-muted border-b">
-            <tr><th className="text-left py-2 pr-3">Fecha</th><th className="text-left py-2 pr-3">Usuario</th><th className="text-left py-2 pr-3">Tipo</th><th className="text-left py-2 pr-3">Monto</th><th className="text-left py-2 pr-3">Estado</th><th className="text-left py-2 pr-3">Valido hasta</th><th className="text-left py-2">ID MP</th></tr>
+            <tr><th className="text-left py-2 pr-3">Fecha</th><th className="text-left py-2 pr-3">Usuario</th><th className="text-left py-2 pr-3">Tipo</th><th className="text-left py-2 pr-3">Monto</th><th className="text-left py-2 pr-3">Estado</th><th className="text-left py-2 pr-3">Válido hasta</th><th className="text-left py-2">ID MP</th></tr>
           </thead>
           <tbody>
             {(payments || []).map((p: any) => (
@@ -310,7 +310,7 @@ function StatusBadge({ status, end, now }: { status: string; end: string | null;
   const cls = s === "active_paid" || s === "active" || s === "free_override" ? "border-emerald-500/30 text-emerald-300 bg-emerald-500/10"
     : s === "trial" || s === "pending_payment" ? "border-amber-500/30 text-amber-300 bg-amber-500/10"
     : "border-red-500/30 text-red-300 bg-red-500/10";
-  const label = s === "active_paid" || s === "active" ? "Activo" : s === "free_override" ? "Cortesia" : s === "trial" ? "En Prueba" : s === "pending_payment" ? "Pendiente" : s === "disabled" ? "Bloqueado" : "Vencido";
+  const label = s === "active_paid" || s === "active" ? "Activo" : s === "free_override" ? "Cortesía" : s === "trial" ? "En Prueba" : s === "pending_payment" ? "Pendiente" : s === "disabled" ? "Bloqueado" : "Vencido";
   return <span className={`badge ${cls}`}>{label}</span>;
 }
 

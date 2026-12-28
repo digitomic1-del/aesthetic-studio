@@ -316,17 +316,17 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       </View>
       {isRealDev ? (<>
       <View style={S.card}>
-        <Text style={S.title}>Diagnostico y mejora continua</Text>
+        <Text style={S.title}>Diagnóstico y mejora continua</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 8 }}>
-          <Text style={[S.sub, { flex: 1, marginRight: 12 }]}>Enviar errores y sugerencias anonimas al panel (solo dev).</Text>
+          <Text style={[S.sub, { flex: 1, marginRight: 12 }]}>Enviar errores y sugerencias anónimas al panel (solo dev).</Text>
           <Switch value={diag} onValueChange={(v) => { setDiag(v); void setTelemetryEnabled(v); }} />
         </View>
-        <Btn kind="ghost" title="Enviar reporte de prueba" onPress={async () => { if (!diag) return Alert.alert('Diagnostico desactivado', 'Activa el envio de diagnosticos para probar.'); await reportEvent('test', 'Reporte de prueba enviado desde Ajustes.'); refreshSignal(); Alert.alert('Enviado', 'El panel lo recibira en su proximo chequeo.'); }} />
+        <Btn kind="ghost" title="Enviar reporte de prueba" onPress={async () => { if (!diag) return Alert.alert('Diagnóstico desactivado', 'Activá el envío de diagnósticos para probar.'); await reportEvent('test', 'Reporte de prueba enviado desde Ajustes.'); refreshSignal(); Alert.alert('Enviado', 'El panel lo recibirá en su próximo chequeo.'); }} />
         <View style={{ marginTop: 10, padding: 10, borderWidth: 1, borderColor: C.border, borderRadius: 10, backgroundColor: C.bg }}>
-          <Text style={[S.small, { fontWeight: '600', marginBottom: 4 }]}>Senal (verificacion)</Text>
+          <Text style={[S.small, { fontWeight: '600', marginBottom: 4 }]}>Señal (verificación)</Text>
           <Text style={S.small} selectable>Canal: {signal?.topic ?? 'aesthetic-studio-diag-9d6e2c7b4a1f'}</Text>
-          <Text style={S.small}>Ultimo intento: {signal?.at ? new Date(signal.at).toLocaleString() : 'sin envios todavia'}</Text>
-          <Text style={S.small}>Estado: {signal ? (signal.ok === null ? 'enviando...' : signal.ok ? 'enviado OK' : 'fallo (sin red)') : 'sin envios todavia'}</Text>
+          <Text style={S.small}>Último intento: {signal?.at ? new Date(signal.at).toLocaleString() : 'sin envíos todavía'}</Text>
+          <Text style={S.small}>Estado: {signal ? (signal.ok === null ? 'enviando...' : signal.ok ? 'enviado OK' : 'falló (sin red)') : 'sin envíos todavía'}</Text>
         </View>
       </View>
       <View style={S.card}>

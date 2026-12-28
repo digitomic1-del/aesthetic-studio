@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, type ChangeEvent } from "react";
 import { CheckCircle2, Download, Laptop, MonitorSmartphone, ShieldCheck, Smartphone } from "lucide-react";

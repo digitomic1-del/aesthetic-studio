@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { Activity, Bot, CreditCard, LayoutDashboard, LogOut, Monitor, Package, Smartphone, Layers, Shield, Sparkles, BadgeDollarSign, Tags } from "lucide-react";
 import { getVisibleApps } from "@/lib/app-data";
 import { signOut } from "@/lib/actions";

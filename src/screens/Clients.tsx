@@ -393,7 +393,7 @@ export default function Clients() {
               </>
             ) : tab === 'paquetes' ? (
               <>
-                <Text style={[S.h2, { marginVertical: 8 }]}>Paquetes &amp; sesiones prepago</Text>
+                <Text style={[S.h2, { marginVertical: 8 }]}>Paquetes y sesiones prepago</Text>
                 <View style={S.card}>
                   <Field label="Nombre del paquete" value={pkgName} onChangeText={setPkgName} placeholder="Ej: Pack 6 sesiones" />
                   <Field label="Servicio (opcional)" value={pkgService} onChangeText={setPkgService} placeholder="Ej: gelish, extensiones..." />

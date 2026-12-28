@@ -7,7 +7,7 @@ export function pcCommandsEnabled() {
 
 export async function sendVoiceCommandToPC(transcribedText: string, actionType = "voice_task") {
   const text = String(transcribedText || "").trim();
-  if (!text) throw new Error("Texto vacio");
+  if (!text) throw new Error("Texto vacío");
   if (!APPCOMMAND_API_KEY) throw new Error("Falta APPCOMMAND_API_KEY");
   const deviceId = getDeviceId() || "unknown-device";
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/device_send_pc_command`, {

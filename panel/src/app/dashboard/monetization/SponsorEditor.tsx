@@ -25,7 +25,7 @@ export default function SponsorEditor({ initial }: { initial: Form }) {
   const [msg, setMsg] = useState<{ok:boolean;text:string}|null>(null);
   const [pending, startTransition] = useTransition();
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((p) => ({ ...p, [k]: v }));
-  const ctaText = form.sponsor_cta_text || (form.sponsor_cta_type === "whatsapp" ? "WhatsApp" : form.sponsor_cta_type === "instagram" ? "Instagram" : "Ver cat?logo");
+  const ctaText = form.sponsor_cta_text || (form.sponsor_cta_type === "whatsapp" ? "WhatsApp" : form.sponsor_cta_type === "instagram" ? "Instagram" : "Ver catálogo");
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -34,9 +34,9 @@ export default function SponsorEditor({ initial }: { initial: Form }) {
     startTransition(async () => {
       try {
         await saveMonetizationAction(fd);
-        setMsg({ ok: true, text: "Monetizaci?n guardada correctamente." });
+        setMsg({ ok: true, text: "Monetización guardada correctamente." });
       } catch (err: any) {
-        setMsg({ ok: false, text: err?.message || "No se pudo guardar monetizaci?n." });
+        setMsg({ ok: false, text: err?.message || "No se pudo guardar monetización." });
       }
     });
   };
@@ -86,7 +86,8 @@ export default function SponsorEditor({ initial }: { initial: Form }) {
           </label>
           <input type="hidden" name="booking_fee_enabled" value={form.booking_fee_enabled ? "on" : ""} />
         </div>
-        <button className="btn-primary">Guardar monetización</button>
+        <button className="btn-primary" disabled={pending}>{pending ? "Guardando..." : "Guardar monetización"}</button>
+        {msg ? <p className={`text-xs ${msg.ok ? "text-emerald-300" : "text-red-300"}`}>{msg.text}</p> : null}
       </div>
 
       <div className="space-y-4">

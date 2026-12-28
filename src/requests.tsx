@@ -172,7 +172,7 @@ function confirmationMessage(r: Req, business: string, staffName?: string | null
   const portal = r.public_slug ? `${PANEL_URL}/reservar/${r.public_slug}` : '';
   const manage = r.manage_token ? `${SITE_URL}/?gestion=${r.manage_token}` : portal;
   return [
-    `Hola ${r.client_name}!`,
+    `¡Hola ${r.client_name}!`,
     `Tu turno en ${business} qued\u00f3 confirmado.`,
     '',
     `D\u00eda: ${DAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()}`,
@@ -183,7 +183,7 @@ function confirmationMessage(r: Req, business: string, staffName?: string | null
     '',
     manage ? `Pod\u00e9s ver o gestionar tu turno ac\u00e1: ${manage}` : 'Si necesit\u00e1s reprogramar, avisanos con tiempo.',
     '',
-    'Gracias por elegirnos, te esperamos!',
+    '¡Gracias por elegirnos, te esperamos!',
   ].filter(Boolean).join('\n');
 }
 
@@ -245,7 +245,7 @@ function ReqCard({ r, staff, onAccept, onReject, busy }: { r: Req; staff: StaffM
 
       <Text style={[S.sub, { marginTop: 6 }]}>Servicios: {r.services.join(', ')}</Text>
 
-      {r.catalog_title ? <Text style={S.sub}>Diseno: {r.catalog_title}</Text> : null}
+      {r.catalog_title ? <Text style={S.sub}>Diseño: {r.catalog_title}</Text> : null}
 
       {r.notes ? <Text style={S.sub}>Comentarios: {r.notes}</Text> : null}
 

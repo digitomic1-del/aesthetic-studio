@@ -1,4 +1,4 @@
-﻿export function normalizePhone(value: string | null | undefined) {
+export function normalizePhone(value: string | null | undefined) {
   return String(value || "").replace(/\D/g, "");
 }
 

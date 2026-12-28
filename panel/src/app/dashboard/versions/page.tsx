@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { getAccessState, getPreviewMode } from "@/lib/auth-profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 

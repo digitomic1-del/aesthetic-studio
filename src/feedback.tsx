@@ -17,7 +17,7 @@ export function FeedbackButton() {
 
   const send = async () => {
     const msg = text.trim();
-    if (msg.length < 3) return Alert.alert('Falta el mensaje', 'Escribi tu error, cambio o idea.');
+    if (msg.length < 3) return Alert.alert('Falta el mensaje', 'Escribí tu error, cambio o idea.');
     const canTelemetry = telemetryEnabled();
     const canPc = pcCommandsEnabled();
     if (!canTelemetry && !canPc) return Alert.alert('No disponible', 'Configurá diagnóstico o la conexión de AppCommand.');
@@ -41,7 +41,7 @@ export function FeedbackButton() {
     setText('');
     setOpen(false);
     const where = [sentPc ? 'PC' : '', sentPanel ? 'panel' : ''].filter(Boolean).join(' y ');
-    Alert.alert('Enviado', `Se envio a ${where}.`);
+    Alert.alert('Enviado', `Se envió a ${where}.`);
   };
 
   return (
@@ -51,10 +51,10 @@ export function FeedbackButton() {
         <MessageCircle size={24} color="#fff" />
       </TouchableOpacity>
       <Sheet visible={open} title="Contanos un error o mejora" onClose={() => setOpen(false)} footer={<Btn title={busy ? 'Enviando...' : (pcCommandsEnabled() ? 'Enviar a PC / panel' : 'Enviar al panel')} onPress={send} />}>
-        <Text style={[S.sub, { marginBottom: 10 }]}>Escribi el mensaje y podras corregirlo antes de enviarlo.</Text>
+        <Text style={[S.sub, { marginBottom: 10 }]}>Escribí el mensaje y podrás corregirlo antes de enviarlo.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 }}>
           <Chip label="Error" active={kind === 'error'} onPress={() => setKind('error')} />
-          <Chip label="Mejora o funcion nueva" active={kind === 'suggestion'} onPress={() => setKind('suggestion')} />
+          <Chip label="Mejora o función nueva" active={kind === 'suggestion'} onPress={() => setKind('suggestion')} />
         </View>
         <TextInput value={text} onChangeText={setText} multiline placeholder="Describe el problema..." placeholderTextColor={C.sub} style={[S.input, { minHeight: 110, textAlignVertical: 'top' }]} />
       </Sheet>

@@ -1,4 +1,4 @@
-﻿import BookingPortal from "./BookingPortal";
+import BookingPortal from "./BookingPortal";
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
