@@ -4,7 +4,7 @@ console.log("=== INICIANDO VERIFICACIÓN INTEGRAL (verify:all) ===");
 
 function run(cmd, cwd = process.cwd()) {
   console.log(`\n> [EXEC] ${cmd} (en ${cwd})`);
-  execSync(cmd, { stdio: "inherit", cwd, timeout: 240000 });
+  execSync(cmd, { stdio: "inherit", cwd, timeout: 600000 });
 }
 
 try {

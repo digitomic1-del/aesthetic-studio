@@ -33,3 +33,9 @@
 - [x] Corregir webhook MP: firma fail-closed, plan activo, monto/moneda/intento, consistencia external_reference/metadata
 - [x] Corregir app: `fase2.ts` a PANEL_URL, fail-closed, onboarding con auth; copy de límites y auditoría paywall/ban
 - [x] Verificar typecheck/lint/build panel + app, deploy producción, documentar ARCHITECTURE_LOG.md y sync TUC
+
+# FASE 7: Rentabilidad Real, Ciclo Completo de Suscripciones y OTA (V3.0)
+- [x] F7-1: Rentabilidad neta por turno/servicio, congelamiento de precios históricos y liquidación de comisiones (`advanced_reports`)
+- [x] F7-2: Ciclo completo de suscripciones Mercado Pago (actualización de precios en preapprovals, prevención doble cobro, gracia, autogestión)
+- [x] F7-3: Protocolo de extensibilidad (`ROADMAP_FASES.md` + `AGENTS.md`)
+- [x] F7-4: Publicación OTA / Web / APK (`npm run verify:all` exitoso, commit, push, sync TUC)
