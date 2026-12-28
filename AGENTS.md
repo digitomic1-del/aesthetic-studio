@@ -104,3 +104,5 @@ Estas reglas aplican a **toda sesión futura** en este repositorio (App Expo/RN,
 - **Mercado Pago:** checkout y webhook deben ser plan-aware (`plan_code/plan_id`), validar monto/moneda/credenciales, manejar one-time y débito automático, registrar errores reales (nunca silenciosos), acreditar acceso por `duration_days` del plan y extender vigencia en upgrades/renovaciones. Sin webhooks/credenciales/URLs reales configuradas no se declara cobro E2E cerrado.
 - **Historial/auditoría:** toda alta, inicio de trial, activación/reset admin, pago aprobado/rechazado/pendiente, cambio/upgrade de plan y expiración relevante debe quedar registrada con fecha/hora, origen y detalle.
 - **Release gate:** antes de cerrar una tarea ejecutar verificación técnica (typecheck/lint/build) y smoke E2E del flujo tocado; actualizar `ARCHITECTURE_LOG.md` con decisiones, SQL/acciones/config externa pendiente.
+
+- **Historial de Fases (ROADMAP_FASES.md):** Consultar siempre ROADMAP_FASES.md junto con ARCHITECTURE_LOG.md al iniciar nuevas mejoras (Fase 4+) para construir sobre las capacidades ya creadas.
