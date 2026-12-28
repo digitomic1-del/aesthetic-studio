@@ -1,9 +1,36 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMembershipConfig, computeAccess } from "@/lib/auth-profile";
-import { getAppSecurityConfig, getClientIp, isAllowedOrigin, isVersionAllowed, logSecurityEvent, rateLimit } from "@/lib/security";
+import { getAppSecurityConfig, getClientIp, isAllowedOrigin, isVersionAllowed, logSecurityEvent, rateLimit, rateLimitDistributed } from "@/lib/security";
+import { logMembershipEvent } from "@/lib/membership-events";
+import { loadFase2Context, normalizeReferralCode } from "@/lib/fase2";
 
 export const runtime = "nodejs";
+
+async function getTrialConfig(admin: any) {
+  try {
+    const [{ data: app }, { data: cfg }] = await Promise.all([
+      admin.from("apps").select("free_trial_enabled,free_trial_days").order("created_at", { ascending: true }).limit(1).maybeSingle(),
+      admin.from("panel_membership_config").select("trial_days").eq("id", 1).maybeSingle(),
+    ]);
+    const enabled = Boolean((app as any)?.free_trial_enabled);
+    const daysRaw = Number((app as any)?.free_trial_days ?? (cfg as any)?.trial_days ?? 0);
+    const days = Number.isFinite(daysRaw) ? Math.max(0, Math.min(365, Math.floor(daysRaw))) : 0;
+    return { enabled, days };
+  } catch {
+    return { enabled: false, days: 0 };
+  }
+}
+
+function makeTrialPatch(email: string, source: string, trial: { enabled: boolean; days: number }) {
+  const now = new Date();
+  const base: any = { email, source, updated_at: now.toISOString(), plan_type: "monthly" };
+  if (trial.enabled && trial.days > 0) {
+    const ends = new Date(now.getTime() + trial.days * 86400000).toISOString();
+    return { ...base, status: "trial", expires_at: ends, trial_ends_at: ends, paid_at: null, auto_renews: false };
+  }
+  return { ...base, status: "pending_payment", expires_at: null, trial_ends_at: null, auto_renews: false };
+}
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -31,10 +58,23 @@ export async function POST(req: Request) {
   const email = String(user.email || "").toLowerCase();
 
   const cfgSec = await getAppSecurityConfig();
+  const rlUser = await rateLimitDistributed(`app-access:user:${user.id}:`, cfgSec.rate_limit_access_per_min, 60);
+  if (!rlUser.ok) {
+    await logSecurityEvent({ source: "app", route: "/api/app/access", method: "POST", ip, userAgent: req.headers.get("user-agent"), userId: user.id, email, reason: "rate_limited", severity: "warn", metadata: { scope: "user", retry_after_ms: rlUser.retryAfterMs } });
+    return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(Math.ceil((rlUser.retryAfterMs || 60000) / 1000)) } });
+  }
   if (cfgSec.kill_switch_enabled) {
     return NextResponse.json({ ok: false, blocked: true, reason: "kill_switch", message: cfgSec.kill_switch_message }, { status: 403 });
   }
   const ver = String(body?.app_version || req.headers.get("x-app-version") || "");
+  if (cfgSec.mandatory_min_version && !isVersionAllowed(ver, cfgSec.mandatory_min_version)) {
+    return NextResponse.json({
+      ok: false, blocked: true, reason: "update_required",
+      min_supported_version: cfgSec.mandatory_min_version,
+      update_url: cfgSec.mandatory_update_url,
+      message: cfgSec.mandatory_update_message || "Necesitás actualizar la app para continuar.",
+    }, { status: 426 });
+  }
   if (!isVersionAllowed(ver, cfgSec.min_supported_version)) {
     return NextResponse.json({ ok: false, blocked: true, reason: "version_blocked", min_supported_version: cfgSec.min_supported_version }, { status: 426 });
   }
@@ -45,9 +85,11 @@ export async function POST(req: Request) {
   const ownerEmail = "digitomic1@gmail.com";
 
   if (!profile && email === ownerEmail) {
+    const { payload: fase2 } = await loadFase2Context(admin, user.id, null);
     return NextResponse.json({
       ok: true, blocked: false, role: "developer", mode: "developer", reason: "owner",
       access: "free_override", access_status: "free_override", app: "aesthetic-studio", email,
+      fase2,
     });
   }
 
@@ -67,22 +109,97 @@ export async function POST(req: Request) {
     const { data: m } = await admin.from("app_memberships").select("*").eq("user_id", user.id).maybeSingle();
     membership = m || null;
     if (!membership) {
-      const { data: createdM } = await admin.from("app_memberships").upsert({ user_id: user.id, email, status: "pending_payment", plan_type: "monthly", source: "app_access" }, { onConflict: "user_id" }).select("*").single();
-      membership = createdM || null;
+      const trial = await getTrialConfig(admin);
+      const row = { user_id: user.id, ...makeTrialPatch(email, "app_access", trial) };
+      const { data: createdM } = await admin.from("app_memberships").upsert(row, { onConflict: "user_id" }).select("*").single();
+      membership = createdM || row;
+      await logMembershipEvent({
+        userId: user.id,
+        email,
+        eventType: row.status === "trial" ? "trial_started" : "signup",
+        status: row.status,
+        planCode: row.plan_type || "monthly",
+        source: "app_access",
+        note: row.status === "trial" ? "Trial iniciado automáticamente por configuración global" : "Usuario creado sin trial (pending_payment)",
+        metadata: { trial_days: trial.days, trial_enabled: trial.enabled, expires_at: row.expires_at || null },
+        dedupeKey: `app_access:${user.id}:${row.status}`,
+      });
     } else if (membership.status === "active" && membership.expires_at && new Date(membership.expires_at).getTime() <= Date.now()) {
       await admin.from("app_memberships").update({ status: "expired", updated_at: new Date().toISOString() }).eq("user_id", user.id);
       membership.status = "expired";
+      await logMembershipEvent({ userId: user.id, email, eventType: "access_expired", status: "expired", planCode: membership.plan_code, planName: membership.plan_name, source: "app_access", metadata: { previous_status: "active", expires_at: membership.expires_at } });
+    } else if (membership.status === "trial" && membership.expires_at && new Date(membership.expires_at).getTime() <= Date.now()) {
+      await admin.from("app_memberships").update({ status: "expired", updated_at: new Date().toISOString() }).eq("user_id", user.id);
+      membership.status = "expired";
+      await logMembershipEvent({ userId: user.id, email, eventType: "access_expired", status: "expired", planCode: membership.plan_code, planName: membership.plan_name, source: "app_access", metadata: { previous_status: "trial", expires_at: membership.expires_at } });
     }
   } catch {
     // keep panel-only fallback if table missing
   }
 
+  const referralCode = normalizeReferralCode(body?.referral_code || body?.referralCode || null);
+  if (referralCode) {
+    try {
+      const { data: refRes, error: refErr } = await admin.rpc("record_app_referral_signup", {
+        p_referred_user_id: user.id,
+        p_code: referralCode,
+      });
+      const r = Array.isArray(refRes) ? refRes[0] : refRes;
+      if (refErr || (r && r.ok === false)) {
+        console.warn("[fase2] referral attribution skipped", refErr?.message || r?.reason || "unknown");
+      }
+    } catch (e: any) {
+      console.warn("[fase2] referral attribution unavailable", e?.message || e);
+    }
+  }
+
+  const { payload: fase2 } = await loadFase2Context(admin, user.id, membership);
+
   if (!isDev && membership) {
-    const ok = membership.status === "active" || membership.status === "free_override";
-    const blocked = !ok;
-    const reason = membership.status || "pending_payment";
+    const ok = membership.status === "active" || membership.status === "free_override" || (membership.status === "trial" && !!membership.expires_at && new Date(membership.expires_at).getTime() > Date.now());
+    let deviceLimit = Number(membership.max_devices || 1) || 1;
+    let deviceCount = 0;
+    let deviceBlocked = false;
+    let deviceReason: string | null = null;
+    if (deviceId) {
+      let devRes: any = null;
+      try {
+        devRes = await admin.rpc("register_app_device", {
+          p_device_id: deviceId,
+          p_device_kind: String(body?.device_kind || "mobile"),
+          p_label: String(body?.device_label || "").slice(0, 80) || null,
+          p_platform: String(body?.platform || req.headers.get("x-platform") || "").slice(0, 40) || null,
+          p_app_version: ver || null,
+          p_user_id: user.id,
+        });
+      } catch (e: any) {
+        devRes = { data: null, error: { message: String(e?.message || "rpc_unavailable") } };
+        await logSecurityEvent({ source: "app", route: "/api/app/access", method: "POST", ip, userId: user.id, email, reason: "register_device_rpc_error", severity: "warn", metadata: { error: devRes.error.message } });
+      }
+      const d = Array.isArray(devRes?.data) ? devRes.data[0] : null;
+      if (d) {
+        deviceLimit = Number(d.max_devices || 1) || 1;
+        deviceCount = Number(d.current_count || 0) || 0;
+      }
+      if (ok && d && d.ok === false) {
+        deviceBlocked = true;
+        deviceReason = String(d.reason || "device_blocked");
+        await logSecurityEvent({ source: "app", route: "/api/app/access", method: "POST", ip, userId: user.id, email, reason: deviceReason, severity: "warn", metadata: { device_id: deviceId, max_devices: deviceLimit, current_count: deviceCount } });
+      }
+    }
+    const effectiveOk = ok && !deviceBlocked;
+    const blocked = !effectiveOk;
+    const reason = deviceBlocked ? String(deviceReason) : (membership.status || "pending_payment");
+    const allow = effectiveOk;
+    if (allow) {
+      await admin.from("app_memberships").update({
+        last_verified_at: new Date().toISOString(),
+        last_verified_device_id: deviceId || null,
+        verified_app_version: ver || null,
+      }).eq("user_id", user.id);
+    }
     return NextResponse.json({
-      ok,
+      ok: allow,
       blocked,
       role: "user",
       mode: "user",
@@ -92,10 +209,18 @@ export async function POST(req: Request) {
       subscription_end: membership.expires_at || null,
       days_left: membership.expires_at ? Math.max(0, Math.ceil((new Date(membership.expires_at).getTime() - Date.now()) / 86400000)) : 0,
       hours_left: membership.expires_at ? Math.max(0, Math.ceil((new Date(membership.expires_at).getTime() - Date.now()) / 3600000)) : 0,
+      offline_grace_hours: cfgSec.offline_grace_hours,
+      last_verified_at: allow ? new Date().toISOString() : null,
+      max_devices: deviceLimit,
+      device_count: deviceCount,
       app: "aesthetic-studio",
       email,
       membership_id: membership.id,
-      message: ok ? "active" : (reason === "disabled" ? "disabled" : "pending_payment"),
+      plan_code: membership.plan_code || null,
+      plan_name: membership.plan_name || null,
+      capabilities: fase2.capabilities,
+      fase2,
+      message: allow ? "active" : (deviceBlocked ? "device_limit_reached" : (reason === "disabled" ? "disabled" : "pending_payment")),
     });
   }
 
@@ -111,8 +236,12 @@ export async function POST(req: Request) {
     subscription_end: profile?.subscription_end || null,
     days_left: access.daysLeft,
     hours_left: access.hoursLeft,
+    offline_grace_hours: cfgSec.offline_grace_hours,
+    update_url: cfgSec.mandatory_update_url,
     app: "aesthetic-studio",
     email,
+    capabilities: fase2.capabilities,
+    fase2,
     message: isDev ? "developer" : (access.ok ? "active" : (access.reason === "disabled" ? "disabled" : "expired")),
   });
 }

@@ -28,7 +28,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
             </div>
             <div>
               <label className="label">Pregunta / instrucción</label>
-              <textarea name="prompt" className="input min-h-[140px]" placeholder='Ej: "¿Qué dispositivos llevan más de 7 días sin abrir la app?" o "Resume los errores de la versión 1.2 y sugiere fix"' required />
+              <textarea name="prompt" className="input min-h-[140px]" placeholder='Ej: "¿Qué dispositivos llevan más de 14 días sin abrir la app?" o "Resumí los errores de la versión 1.2 y sugerí fix"' required />
             </div>
             <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="include_crashes" defaultChecked /> Incluir crashes recientes como contexto</label>
             <button className="btn-primary" type="submit">Analizar</button>

@@ -1,0 +1,5733 @@
+{
+  "version": 1,
+  "count": 100,
+  "items": [
+    {
+      "id": "video_001",
+      "n": 1,
+      "category": "agenda",
+      "title": "Agenda del día en un vistazo",
+      "goal": "Mostrá cómo abrir la agenda y ver los turnos del día con claridad.",
+      "hook": "Agenda del día en un vistazo en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 1200
+        },
+        {
+          "type": "move",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 400
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": -120
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Agenda del día en un vistazo",
+        "Mostrá cómo abrir la agenda y ver los turnos del día con claridad.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_002",
+      "n": 2,
+      "category": "agenda",
+      "title": "Crear un turno nuevo",
+      "goal": "Flujo completo para agendar una clienta desde cero.",
+      "hook": "Crear un turno nuevo en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 1000
+        },
+        {
+          "type": "tap",
+          "x": 860,
+          "y": 520
+        },
+        {
+          "type": "wait",
+          "ms": 1000
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1280
+        },
+        {
+          "type": "wait",
+          "ms": 200
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Camila Torres"
+        },
+        {
+          "type": "wait",
+          "ms": 300
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1415
+        },
+        {
+          "type": "wait",
+          "ms": 200
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "Kapping gel"
+        },
+        {
+          "type": "wait",
+          "ms": 300
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1550
+        },
+        {
+          "type": "wait",
+          "ms": 200
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "15/04 15:00"
+        },
+        {
+          "type": "wait",
+          "ms": 400
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1715
+        },
+        {
+          "type": "wait",
+          "ms": 1200
+        },
+        {
+          "type": "scroll",
+          "dy": 350
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        }
+      ],
+      "captions": [
+        "Crear un turno nuevo",
+        "Flujo completo para agendar una clienta desde cero.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_003",
+      "n": 3,
+      "category": "agenda",
+      "title": "Reprogramar un turno",
+      "goal": "Mover un turno a otro horario sin perder datos.",
+      "hook": "Reprogramar un turno en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "wait",
+          "ms": 200
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 1000
+        },
+        {
+          "type": "tap",
+          "x": 860,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1280
+        },
+        {
+          "type": "wait",
+          "ms": 200
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Sofia Rios"
+        },
+        {
+          "type": "wait",
+          "ms": 300
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1415
+        },
+        {
+          "type": "wait",
+          "ms": 200
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "wait",
+          "ms": 300
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1715
+        },
+        {
+          "type": "wait",
+          "ms": 1000
+        }
+      ],
+      "captions": [
+        "Reprogramar un turno",
+        "Mover un turno a otro horario sin perder datos.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_004",
+      "n": 4,
+      "category": "agenda",
+      "title": "Cancelar turno con confirmación",
+      "goal": "Cancelar un turno y dejar la agenda ordenada.",
+      "hook": "Cancelar turno con confirmación en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 680
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 520
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Nadia Vega"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "Kapping gel"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "15/04 15:00"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Cancelar turno con confirmación",
+        "Cancelar un turno y dejar la agenda ordenada.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_005",
+      "n": 5,
+      "category": "agenda",
+      "title": "Filtrar agenda por fecha",
+      "goal": "Buscar turnos en otra fecha rápidamente.",
+      "hook": "Filtrar agenda por fecha en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 740
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 520
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Pilar Soto"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "Kapping gel"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "15/04 15:00"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Filtrar agenda por fecha",
+        "Buscar turnos en otra fecha rápidamente.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_006",
+      "n": 6,
+      "category": "agenda",
+      "title": "Evitar solapamiento de horarios",
+      "goal": "Mostrar validación de horario ocupado.",
+      "hook": "Evitar solapamiento de horarios en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 520
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Mora Luna"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "Kapping gel"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "15/04 15:00"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Evitar solapamiento de horarios",
+        "Mostrar validación de horario ocupado.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_007",
+      "n": 7,
+      "category": "agenda",
+      "title": "Turno con servicio y duración",
+      "goal": "Seleccionar servicio y ver duración estimada.",
+      "hook": "Turno con servicio y duración en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 860
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 520
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Abril Rey"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "Kapping gel"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "15/04 15:00"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Turno con servicio y duración",
+        "Seleccionar servicio y ver duración estimada.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_008",
+      "n": 8,
+      "category": "agenda",
+      "title": "Ver detalle de turno",
+      "goal": "Abrir un turno y revisar sus datos.",
+      "hook": "Ver detalle de turno en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 920
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 520
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Lara Gil"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "Kapping gel"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "15/04 15:00"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Ver detalle de turno",
+        "Abrir un turno y revisar sus datos.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_009",
+      "n": 9,
+      "category": "agenda",
+      "title": "Agenda semanal rápida",
+      "goal": "Recorrer días para planificar la semana.",
+      "hook": "Agenda semanal rápida en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 980
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 520
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Flor Paz"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "Kapping gel"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "15/04 15:00"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Agenda semanal rápida",
+        "Recorrer días para planificar la semana.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_010",
+      "n": 10,
+      "category": "agenda",
+      "title": "Marcar turno como realizado",
+      "goal": "Cerrar un turno completado.",
+      "hook": "Marcar turno como realizado en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 1040
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 520
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Caro Ruiz"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "Kapping gel"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "15/04 15:00"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Marcar turno como realizado",
+        "Cerrar un turno completado.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_011",
+      "n": 11,
+      "category": "clientas",
+      "title": "Alta de nueva clienta",
+      "goal": "Registrar una clienta con datos básicos.",
+      "hook": "Alta de nueva clienta en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "clientas",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Camila Torres"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Alta de nueva clienta",
+        "Registrar una clienta con datos básicos.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_012",
+      "n": 12,
+      "category": "clientas",
+      "title": "Buscar clienta existente",
+      "goal": "Encontrar una clienta por nombre en segundos.",
+      "hook": "Buscar clienta existente en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "clientas",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 560
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Julieta Mora"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Buscar clienta existente",
+        "Encontrar una clienta por nombre en segundos.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_013",
+      "n": 13,
+      "category": "clientas",
+      "title": "Historial de visitas",
+      "goal": "Consultar historial de servicios de una clienta.",
+      "hook": "Historial de visitas en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "clientas",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 620
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Rocío Díaz"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Historial de visitas",
+        "Consultar historial de servicios de una clienta.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_014",
+      "n": 14,
+      "category": "clientas",
+      "title": "Editar datos de clienta",
+      "goal": "Actualizar teléfono o nota de una clienta.",
+      "hook": "Editar datos de clienta en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "clientas",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 680
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Nadia Vega"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Editar datos de clienta",
+        "Actualizar teléfono o nota de una clienta.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_015",
+      "n": 15,
+      "category": "clientas",
+      "title": "Ficha rápida antes del turno",
+      "goal": "Abrir ficha para preparar el servicio.",
+      "hook": "Ficha rápida antes del turno en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "clientas",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 740
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Pilar Soto"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Ficha rápida antes del turno",
+        "Abrir ficha para preparar el servicio.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_016",
+      "n": 16,
+      "category": "clientas",
+      "title": "Clientas frecuentes",
+      "goal": "Identificar clientas recurrentes.",
+      "hook": "Clientas frecuentes en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "clientas",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Mora Luna"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Clientas frecuentes",
+        "Identificar clientas recurrentes.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_017",
+      "n": 17,
+      "category": "clientas",
+      "title": "Nota personalizada por clienta",
+      "goal": "Guardar preferencia de diseño/color.",
+      "hook": "Nota personalizada por clienta en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "clientas",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 860
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Abril Rey"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Nota personalizada por clienta",
+        "Guardar preferencia de diseño/color.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_018",
+      "n": 18,
+      "category": "clientas",
+      "title": "Evitar duplicados",
+      "goal": "Buscar antes de crear una clienta nueva.",
+      "hook": "Evitar duplicados en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "clientas",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 920
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Lara Gil"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Evitar duplicados",
+        "Buscar antes de crear una clienta nueva.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_019",
+      "n": 19,
+      "category": "clientas",
+      "title": "Contacto rápido",
+      "goal": "Ver teléfono de la clienta para confirmar turno.",
+      "hook": "Contacto rápido en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "clientas",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 980
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Flor Paz"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Contacto rápido",
+        "Ver teléfono de la clienta para confirmar turno.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_020",
+      "n": 20,
+      "category": "clientas",
+      "title": "Ordenar cartera de clientas",
+      "goal": "Revisar lista de clientas de forma ordenada.",
+      "hook": "Ordenar cartera de clientas en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "clientas",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 1040
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 430
+        },
+        {
+          "type": "type",
+          "target": "#clientSearch",
+          "text": "Mica"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Caro Ruiz"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "11 5555 9999"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Ordenar cartera de clientas",
+        "Revisar lista de clientas de forma ordenada.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_021",
+      "n": 21,
+      "category": "servicios",
+      "title": "Crear servicio nuevo",
+      "goal": "Agregar un servicio con precio y duración.",
+      "hook": "Crear servicio nuevo en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Camila Torres"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "$22.000"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "120 min"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Crear servicio nuevo",
+        "Agregar un servicio con precio y duración.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_022",
+      "n": 22,
+      "category": "servicios",
+      "title": "Editar precio de servicio",
+      "goal": "Actualizar precio sin perder historial.",
+      "hook": "Editar precio de servicio en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 560
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Julieta Mora"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "$22.000"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "120 min"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Editar precio de servicio",
+        "Actualizar precio sin perder historial.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_023",
+      "n": 23,
+      "category": "servicios",
+      "title": "Definir duración por servicio",
+      "goal": "Configurar tiempo realista por servicio.",
+      "hook": "Definir duración por servicio en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 620
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Rocío Díaz"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "$22.000"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "120 min"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Definir duración por servicio",
+        "Configurar tiempo realista por servicio.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_024",
+      "n": 24,
+      "category": "servicios",
+      "title": "Lista de servicios clara",
+      "goal": "Mostrar catálogo interno de servicios.",
+      "hook": "Lista de servicios clara en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 680
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Nadia Vega"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "$22.000"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "120 min"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Lista de servicios clara",
+        "Mostrar catálogo interno de servicios.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_025",
+      "n": 25,
+      "category": "servicios",
+      "title": "Servicio promocional",
+      "goal": "Crear servicio destacado para campaña.",
+      "hook": "Servicio promocional en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 740
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Pilar Soto"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "$22.000"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "120 min"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Servicio promocional",
+        "Crear servicio destacado para campaña.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_026",
+      "n": 26,
+      "category": "servicios",
+      "title": "Desactivar servicio",
+      "goal": "Ocultar un servicio que ya no ofrecés.",
+      "hook": "Desactivar servicio en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Mora Luna"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "$22.000"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "120 min"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Desactivar servicio",
+        "Ocultar un servicio que ya no ofrecés.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_027",
+      "n": 27,
+      "category": "servicios",
+      "title": "Seleccionar servicio al agendar",
+      "goal": "Usar catálogo al crear turno.",
+      "hook": "Seleccionar servicio al agendar en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 860
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Abril Rey"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "$22.000"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "120 min"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Seleccionar servicio al agendar",
+        "Usar catálogo al crear turno.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_028",
+      "n": 28,
+      "category": "servicios",
+      "title": "Evitar errores de precio",
+      "goal": "Confirmar precio antes de guardar.",
+      "hook": "Evitar errores de precio en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 920
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Lara Gil"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "$22.000"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "120 min"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Evitar errores de precio",
+        "Confirmar precio antes de guardar.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_029",
+      "n": 29,
+      "category": "servicios",
+      "title": "Servicios más usados",
+      "goal": "Revisar servicios frecuentes.",
+      "hook": "Servicios más usados en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 980
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Flor Paz"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "$22.000"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "120 min"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Servicios más usados",
+        "Revisar servicios frecuentes.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_030",
+      "n": 30,
+      "category": "servicios",
+      "title": "Renombrar servicio",
+      "goal": "Mejorar nombre para que se entienda mejor.",
+      "hook": "Renombrar servicio en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 1040
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "tap",
+          "x": 820,
+          "y": 260
+        },
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "type",
+          "target": "#fClient",
+          "text": "Caro Ruiz"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 980
+        },
+        {
+          "type": "type",
+          "target": "#fService",
+          "text": "$22.000"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1130
+        },
+        {
+          "type": "type",
+          "target": "#fDate",
+          "text": "120 min"
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 1455
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Renombrar servicio",
+        "Mejorar nombre para que se entienda mejor.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_031",
+      "n": 31,
+      "category": "caja",
+      "title": "Registrar un cobro",
+      "goal": "Cargar un ingreso en caja.",
+      "hook": "Registrar un cobro en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "balance",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Registrar un cobro",
+        "Cargar un ingreso en caja.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_032",
+      "n": 32,
+      "category": "caja",
+      "title": "Registrar un gasto",
+      "goal": "Cargar un egreso de insumos.",
+      "hook": "Registrar un gasto en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "balance",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 560
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Registrar un gasto",
+        "Cargar un egreso de insumos.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_033",
+      "n": 33,
+      "category": "caja",
+      "title": "Ver balance del día",
+      "goal": "Consultar ingreso, egreso y neto.",
+      "hook": "Ver balance del día en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "balance",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 620
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Ver balance del día",
+        "Consultar ingreso, egreso y neto.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_034",
+      "n": 34,
+      "category": "caja",
+      "title": "Control de caja semanal",
+      "goal": "Revisar movimiento de la semana.",
+      "hook": "Control de caja semanal en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "balance",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 680
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Control de caja semanal",
+        "Revisar movimiento de la semana.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_035",
+      "n": 35,
+      "category": "caja",
+      "title": "Ticket promedio",
+      "goal": "Ver cuánto sale en promedio por servicio.",
+      "hook": "Ticket promedio en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "balance",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 740
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Ticket promedio",
+        "Ver cuánto sale en promedio por servicio.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_036",
+      "n": 36,
+      "category": "caja",
+      "title": "Evitar faltantes",
+      "goal": "Registrar cada movimiento al momento.",
+      "hook": "Evitar faltantes en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "balance",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Evitar faltantes",
+        "Registrar cada movimiento al momento.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_037",
+      "n": 37,
+      "category": "caja",
+      "title": "Filtrar movimientos",
+      "goal": "Encontrar un cobro o gasto específico.",
+      "hook": "Filtrar movimientos en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "balance",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 860
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Filtrar movimientos",
+        "Encontrar un cobro o gasto específico.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_038",
+      "n": 38,
+      "category": "caja",
+      "title": "Cierre de jornada",
+      "goal": "Revisar caja al final del día.",
+      "hook": "Cierre de jornada en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "balance",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 920
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Cierre de jornada",
+        "Revisar caja al final del día.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_039",
+      "n": 39,
+      "category": "caja",
+      "title": "Ingreso por seña",
+      "goal": "Registrar seña y saldo.",
+      "hook": "Ingreso por seña en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "balance",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 980
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Ingreso por seña",
+        "Registrar seña y saldo.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_040",
+      "n": 40,
+      "category": "caja",
+      "title": "Resumen mensual simple",
+      "goal": "Ver desempeño del mes.",
+      "hook": "Resumen mensual simple en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "balance",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 1040
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 260
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Resumen mensual simple",
+        "Ver desempeño del mes.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_041",
+      "n": 41,
+      "category": "reservas",
+      "title": "Activar reservas online",
+      "goal": "Mostrar configuración de reservas públicas.",
+      "hook": "Activar reservas online en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "booking",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "tap",
+          "x": 260,
+          "y": 760
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Activar reservas online",
+        "Mostrar configuración de reservas públicas.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_042",
+      "n": 42,
+      "category": "reservas",
+      "title": "Compartir link de reservas",
+      "goal": "Copiar/enviar link para clientas.",
+      "hook": "Compartir link de reservas en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "booking",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 560
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "tap",
+          "x": 260,
+          "y": 760
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Compartir link de reservas",
+        "Copiar/enviar link para clientas.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_043",
+      "n": 43,
+      "category": "reservas",
+      "title": "Definir horarios disponibles",
+      "goal": "Configurar disponibilidad del estudio.",
+      "hook": "Definir horarios disponibles en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "booking",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 620
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "tap",
+          "x": 260,
+          "y": 760
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Definir horarios disponibles",
+        "Configurar disponibilidad del estudio.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_044",
+      "n": 44,
+      "category": "reservas",
+      "title": "Aprobar solicitud de turno",
+      "goal": "Confirmar una reserva entrante.",
+      "hook": "Aprobar solicitud de turno en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "booking",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 680
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "tap",
+          "x": 260,
+          "y": 760
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Aprobar solicitud de turno",
+        "Confirmar una reserva entrante.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_045",
+      "n": 45,
+      "category": "reservas",
+      "title": "Rechazar solicitud de turno",
+      "goal": "Rechazar con orden y claridad.",
+      "hook": "Rechazar solicitud de turno en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "booking",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 740
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "tap",
+          "x": 260,
+          "y": 760
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Rechazar solicitud de turno",
+        "Rechazar con orden y claridad.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_046",
+      "n": 46,
+      "category": "reservas",
+      "title": "Reservas con seña",
+      "goal": "Mostrar flujo de reserva con depósito.",
+      "hook": "Reservas con seña en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "booking",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "tap",
+          "x": 260,
+          "y": 760
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Reservas con seña",
+        "Mostrar flujo de reserva con depósito.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_047",
+      "n": 47,
+      "category": "reservas",
+      "title": "Evitar doble reserva",
+      "goal": "Validación automática de horarios.",
+      "hook": "Evitar doble reserva en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "booking",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 860
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "tap",
+          "x": 260,
+          "y": 760
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Evitar doble reserva",
+        "Validación automática de horarios.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_048",
+      "n": 48,
+      "category": "reservas",
+      "title": "Datos que completa la clienta",
+      "goal": "Ver formulario público de reserva.",
+      "hook": "Datos que completa la clienta en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "booking",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 920
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "tap",
+          "x": 260,
+          "y": 760
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Datos que completa la clienta",
+        "Ver formulario público de reserva.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_049",
+      "n": 49,
+      "category": "reservas",
+      "title": "Confirmación automática",
+      "goal": "Qué ve la clienta al reservar.",
+      "hook": "Confirmación automática en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "booking",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 980
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "tap",
+          "x": 260,
+          "y": 760
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Confirmación automática",
+        "Qué ve la clienta al reservar.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_050",
+      "n": 50,
+      "category": "reservas",
+      "title": "Agenda llena desde la web",
+      "goal": "Recibir turnos sin WhatsApp infinito.",
+      "hook": "Agenda llena desde la web en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "booking",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 1040
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "tap",
+          "x": 260,
+          "y": 760
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Agenda llena desde la web",
+        "Recibir turnos sin WhatsApp infinito.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_051",
+      "n": 51,
+      "category": "catalogo",
+      "title": "Publicar trabajo en catálogo",
+      "goal": "Subir foto de diseño realizado.",
+      "hook": "Publicar trabajo en catálogo en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Publicar trabajo en catálogo",
+        "Subir foto de diseño realizado.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_052",
+      "n": 52,
+      "category": "catalogo",
+      "title": "Editar item del catálogo",
+      "goal": "Cambiar nombre/precio de un trabajo.",
+      "hook": "Editar item del catálogo en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 560
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Editar item del catálogo",
+        "Cambiar nombre/precio de un trabajo.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_053",
+      "n": 53,
+      "category": "catalogo",
+      "title": "Mostrar trabajos a clientas",
+      "goal": "Vista pública de catálogo.",
+      "hook": "Mostrar trabajos a clientas en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 620
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Mostrar trabajos a clientas",
+        "Vista pública de catálogo.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_054",
+      "n": 54,
+      "category": "catalogo",
+      "title": "Organizar diseños",
+      "goal": "Ordenar catálogo para vender más.",
+      "hook": "Organizar diseños en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 680
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Organizar diseños",
+        "Ordenar catálogo para vender más.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_055",
+      "n": 55,
+      "category": "catalogo",
+      "title": "Quitar diseño viejo",
+      "goal": "Eliminar item desactualizado.",
+      "hook": "Quitar diseño viejo en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 740
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Quitar diseño viejo",
+        "Eliminar item desactualizado.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_056",
+      "n": 56,
+      "category": "catalogo",
+      "title": "Foto + precio claro",
+      "goal": "Cargar trabajo con precio visible.",
+      "hook": "Foto + precio claro en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Foto + precio claro",
+        "Cargar trabajo con precio visible.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_057",
+      "n": 57,
+      "category": "catalogo",
+      "title": "Catálogo como vitrina",
+      "goal": "Usar catálogo como link de venta.",
+      "hook": "Catálogo como vitrina en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 860
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Catálogo como vitrina",
+        "Usar catálogo como link de venta.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_058",
+      "n": 58,
+      "category": "catalogo",
+      "title": "Inspiración para clientas",
+      "goal": "Mostrar opciones de estilos.",
+      "hook": "Inspiración para clientas en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 920
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Inspiración para clientas",
+        "Mostrar opciones de estilos.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_059",
+      "n": 59,
+      "category": "catalogo",
+      "title": "Promoción destacada",
+      "goal": "Destacar diseño de temporada.",
+      "hook": "Promoción destacada en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 980
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Promoción destacada",
+        "Destacar diseño de temporada.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_060",
+      "n": 60,
+      "category": "catalogo",
+      "title": "Actualizar catálogo rápido",
+      "goal": "Flujo corto de alta/edición.",
+      "hook": "Actualizar catálogo rápido en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "servicios",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 1040
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Actualizar catálogo rápido",
+        "Flujo corto de alta/edición.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_061",
+      "n": 61,
+      "category": "recordatorios",
+      "title": "Recordatorio de turno",
+      "goal": "Evitar ausencias con aviso.",
+      "hook": "Recordatorio de turno en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Recordatorio de turno",
+        "Evitar ausencias con aviso.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_062",
+      "n": 62,
+      "category": "recordatorios",
+      "title": "Mensaje de confirmación",
+      "goal": "Confirmar turno con clienta.",
+      "hook": "Mensaje de confirmación en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 560
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Mensaje de confirmación",
+        "Confirmar turno con clienta.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_063",
+      "n": 63,
+      "category": "recordatorios",
+      "title": "Seguimiento post turno",
+      "goal": "Mensaje después del servicio.",
+      "hook": "Seguimiento post turno en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 620
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Seguimiento post turno",
+        "Mensaje después del servicio.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_064",
+      "n": 64,
+      "category": "recordatorios",
+      "title": "Recuperar clientas inactivas",
+      "goal": "Contacto para volver a agendar.",
+      "hook": "Recuperar clientas inactivas en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 680
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Recuperar clientas inactivas",
+        "Contacto para volver a agendar.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_065",
+      "n": 65,
+      "category": "recordatorios",
+      "title": "Plantilla de mensaje",
+      "goal": "Usar texto claro y profesional.",
+      "hook": "Plantilla de mensaje en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 740
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Plantilla de mensaje",
+        "Usar texto claro y profesional.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_066",
+      "n": 66,
+      "category": "recordatorios",
+      "title": "Menos ausentismo",
+      "goal": "Beneficio de recordar turnos.",
+      "hook": "Menos ausentismo en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Menos ausentismo",
+        "Beneficio de recordar turnos.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_067",
+      "n": 67,
+      "category": "recordatorios",
+      "title": "Horario y dirección claros",
+      "goal": "Mensaje con datos completos.",
+      "hook": "Horario y dirección claros en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 860
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Horario y dirección claros",
+        "Mensaje con datos completos.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_068",
+      "n": 68,
+      "category": "recordatorios",
+      "title": "Confirmar por WhatsApp",
+      "goal": "Flujo de confirmación simple.",
+      "hook": "Confirmar por WhatsApp en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 920
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Confirmar por WhatsApp",
+        "Flujo de confirmación simple.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_069",
+      "n": 69,
+      "category": "recordatorios",
+      "title": "Reagendar desde aviso",
+      "goal": "Responder y mover turno.",
+      "hook": "Reagendar desde aviso en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 980
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Reagendar desde aviso",
+        "Responder y mover turno.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_070",
+      "n": 70,
+      "category": "recordatorios",
+      "title": "Agenda previsible",
+      "goal": "Semana ordenada con recordatorios.",
+      "hook": "Agenda previsible en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 1040
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 900
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Agenda previsible",
+        "Semana ordenada con recordatorios.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_071",
+      "n": 71,
+      "category": "config",
+      "title": "Configurar perfil del estudio",
+      "goal": "Nombre, datos y contacto.",
+      "hook": "Configurar perfil del estudio en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "type": "type",
+          "target": "#studioName",
+          "text": " Estudio Norte"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Configurar perfil del estudio",
+        "Nombre, datos y contacto.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_072",
+      "n": 72,
+      "category": "config",
+      "title": "Definir horarios de trabajo",
+      "goal": "Abrir/cerrar agenda por día.",
+      "hook": "Definir horarios de trabajo en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 560
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "type": "type",
+          "target": "#studioName",
+          "text": " Estudio Norte"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Definir horarios de trabajo",
+        "Abrir/cerrar agenda por día.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_073",
+      "n": 73,
+      "category": "config",
+      "title": "Personalizar marca",
+      "goal": "Ajustar identidad del estudio.",
+      "hook": "Personalizar marca en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 620
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "type": "type",
+          "target": "#studioName",
+          "text": " Estudio Norte"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Personalizar marca",
+        "Ajustar identidad del estudio.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_074",
+      "n": 74,
+      "category": "config",
+      "title": "Configurar medios de pago",
+      "goal": "Mostrar opciones al cliente.",
+      "hook": "Configurar medios de pago en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 680
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "type": "type",
+          "target": "#studioName",
+          "text": " Estudio Norte"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Configurar medios de pago",
+        "Mostrar opciones al cliente.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_075",
+      "n": 75,
+      "category": "config",
+      "title": "Ajustes de reservas",
+      "goal": "Reglas de anticipación y seña.",
+      "hook": "Ajustes de reservas en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 740
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "type": "type",
+          "target": "#studioName",
+          "text": " Estudio Norte"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Ajustes de reservas",
+        "Reglas de anticipación y seña.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_076",
+      "n": 76,
+      "category": "config",
+      "title": "Seguridad de acceso",
+      "goal": "Ingreso seguro a la app.",
+      "hook": "Seguridad de acceso en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "type": "type",
+          "target": "#studioName",
+          "text": " Estudio Norte"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Seguridad de acceso",
+        "Ingreso seguro a la app.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_077",
+      "n": 77,
+      "category": "config",
+      "title": "Backup y datos en nube",
+      "goal": "Tranquilidad con la info.",
+      "hook": "Backup y datos en nube en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 860
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "type": "type",
+          "target": "#studioName",
+          "text": " Estudio Norte"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Backup y datos en nube",
+        "Tranquilidad con la info.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_078",
+      "n": 78,
+      "category": "config",
+      "title": "Multi-dispositivo",
+      "goal": "Usar en celu y PC.",
+      "hook": "Multi-dispositivo en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 920
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "type": "type",
+          "target": "#studioName",
+          "text": " Estudio Norte"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Multi-dispositivo",
+        "Usar en celu y PC.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_079",
+      "n": 79,
+      "category": "config",
+      "title": "Notificaciones básicas",
+      "goal": "Configurar avisos importantes.",
+      "hook": "Notificaciones básicas en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 980
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "type": "type",
+          "target": "#studioName",
+          "text": " Estudio Norte"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Notificaciones básicas",
+        "Configurar avisos importantes.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_080",
+      "n": 80,
+      "category": "config",
+      "title": "Optimizar rutina diaria",
+      "goal": "Dejar la app lista para trabajar.",
+      "hook": "Optimizar rutina diaria en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 1040
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "tap",
+          "x": 540,
+          "y": 520
+        },
+        {
+          "type": "type",
+          "target": "#studioName",
+          "text": " Estudio Norte"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Optimizar rutina diaria",
+        "Dejar la app lista para trabajar.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_081",
+      "n": 81,
+      "category": "membresia",
+      "title": "Ver planes disponibles",
+      "goal": "Comparar planes reales de la app.",
+      "hook": "Ver planes disponibles en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Ver planes disponibles",
+        "Comparar planes reales de la app.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_082",
+      "n": 82,
+      "category": "membresia",
+      "title": "Elegir plan mensual",
+      "goal": "Seleccionar plan y continuar al pago.",
+      "hook": "Elegir plan mensual en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 560
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Elegir plan mensual",
+        "Seleccionar plan y continuar al pago.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_083",
+      "n": 83,
+      "category": "membresia",
+      "title": "Activar por pago seguro",
+      "goal": "Pago aprobado habilita acceso.",
+      "hook": "Activar por pago seguro en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 620
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Activar por pago seguro",
+        "Pago aprobado habilita acceso.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_084",
+      "n": 84,
+      "category": "membresia",
+      "title": "Estado de membresía",
+      "goal": "Ver si está activa, pendiente o vencida.",
+      "hook": "Estado de membresía en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 680
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Estado de membresía",
+        "Ver si está activa, pendiente o vencida.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_085",
+      "n": 85,
+      "category": "membresia",
+      "title": "Renovar sin perder datos",
+      "goal": "Renovación mantiene info del estudio.",
+      "hook": "Renovar sin perder datos en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 740
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Renovar sin perder datos",
+        "Renovación mantiene info del estudio.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_086",
+      "n": 86,
+      "category": "membresia",
+      "title": "Soporte y continuidad",
+      "goal": "Beneficio de estar al día.",
+      "hook": "Soporte y continuidad en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 220
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Soporte y continuidad",
+        "Beneficio de estar al día.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_087",
+      "n": 87,
+      "category": "membresia",
+      "title": "Control de acceso",
+      "goal": "Qué pasa cuando vence la membresía.",
+      "hook": "Control de acceso en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 860
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 290
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Control de acceso",
+        "Qué pasa cuando vence la membresía.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_088",
+      "n": 88,
+      "category": "membresia",
+      "title": "Upgrade de plan",
+      "goal": "Cambiar a un plan superior.",
+      "hook": "Upgrade de plan en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 920
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 360
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Upgrade de plan",
+        "Cambiar a un plan superior.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_089",
+      "n": 89,
+      "category": "membresia",
+      "title": "Transparencia de precios",
+      "goal": "Precios claros desde el panel.",
+      "hook": "Transparencia de precios en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 980
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 430
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Transparencia de precios",
+        "Precios claros desde el panel.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_090",
+      "n": 90,
+      "category": "membresia",
+      "title": "Uso profesional diario",
+      "goal": "App lista para estudios de uñas.",
+      "hook": "Uso profesional diario en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "config",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 1040
+        },
+        {
+          "type": "screen",
+          "name": "config"
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        },
+        {
+          "type": "scroll",
+          "dy": 500
+        },
+        {
+          "type": "wait",
+          "ms": 900
+        }
+      ],
+      "captions": [
+        "Uso profesional diario",
+        "App lista para estudios de uñas.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_091",
+      "n": 91,
+      "category": "promo",
+      "title": "De WhatsApp caótico a agenda clara",
+      "goal": "Problema/solución para estudios.",
+      "hook": "De WhatsApp caótico a agenda clara en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 500
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "De WhatsApp caótico a agenda clara",
+        "Problema/solución para estudios.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_092",
+      "n": 92,
+      "category": "promo",
+      "title": "Todo en una sola app",
+      "goal": "Agenda, clientas y caja juntas.",
+      "hook": "Todo en una sola app en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 560
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Todo en una sola app",
+        "Agenda, clientas y caja juntas.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_093",
+      "n": 93,
+      "category": "promo",
+      "title": "Más turnos confirmados",
+      "goal": "Reducir ausencias con reservas.",
+      "hook": "Más turnos confirmados en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 620
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Más turnos confirmados",
+        "Reducir ausencias con reservas.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_094",
+      "n": 94,
+      "category": "promo",
+      "title": "Imagen profesional",
+      "goal": "Catálogo y reservas con tu marca.",
+      "hook": "Imagen profesional en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 680
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Imagen profesional",
+        "Catálogo y reservas con tu marca.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_095",
+      "n": 95,
+      "category": "promo",
+      "title": "Ahorro de tiempo admin",
+      "goal": "Menos mensajes, más trabajo.",
+      "hook": "Ahorro de tiempo admin en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 740
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Ahorro de tiempo admin",
+        "Menos mensajes, más trabajo.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_096",
+      "n": 96,
+      "category": "promo",
+      "title": "Control de ingresos real",
+      "goal": "Saber cuánto ganás por día.",
+      "hook": "Control de ingresos real en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 800
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Control de ingresos real",
+        "Saber cuánto ganás por día.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_097",
+      "n": 97,
+      "category": "promo",
+      "title": "Experiencia premium para clientas",
+      "goal": "Reserva fácil desde el celular.",
+      "hook": "Experiencia premium para clientas en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 860
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Experiencia premium para clientas",
+        "Reserva fácil desde el celular.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_098",
+      "n": 98,
+      "category": "promo",
+      "title": "Escalar tu estudio",
+      "goal": "Orden para crecer sin caos.",
+      "hook": "Escalar tu estudio en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 920
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Escalar tu estudio",
+        "Orden para crecer sin caos.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_099",
+      "n": 99,
+      "category": "promo",
+      "title": "Primer día usando la app",
+      "goal": "Inicio rápido en minutos.",
+      "hook": "Primer día usando la app en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 980
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Primer día usando la app",
+        "Inicio rápido en minutos.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    },
+    {
+      "id": "video_100",
+      "n": 100,
+      "category": "promo",
+      "title": "Cierre: probá Estudio de Uñas",
+      "goal": "CTA final comercial.",
+      "hook": "Cierre: probá Estudio de Uñas en Estudio de Uñas",
+      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "screen": "agenda",
+      "actions": [
+        {
+          "type": "wait",
+          "ms": 1040
+        },
+        {
+          "type": "screen",
+          "name": "agenda"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        },
+        {
+          "type": "screen",
+          "name": "clientas"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "servicios"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "balance"
+        },
+        {
+          "type": "wait",
+          "ms": 600
+        },
+        {
+          "type": "screen",
+          "name": "booking"
+        },
+        {
+          "type": "wait",
+          "ms": 700
+        }
+      ],
+      "captions": [
+        "Cierre: probá Estudio de Uñas",
+        "CTA final comercial.",
+        "Hecho para estudios de uñas reales"
+      ],
+      "durationSec": 18
+    }
+  ]
+}

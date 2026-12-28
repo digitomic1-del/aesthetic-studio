@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { getAccessState, getPreviewMode } from "@/lib/auth-profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -25,6 +25,8 @@ export default async function VersionsPage() {
     { name: "Control PC / Voz", dev: true, user: false, note: "Incluye dictado/órdenes y control remoto." },
     { name: "Asistente IA / Diagnóstico", dev: true, user: false, note: "Análisis y mejora continua." },
     { name: "Membresías y Pagos", dev: true, user: false, note: "Configuración y control de acceso." },
+    { name: "Planes", dev: true, user: false, note: "ABM de planes y prueba gratis." },
+    { name: "Monetización", dev: true, user: false, note: "Sponsor, referidos y comisiones." },
     { name: "Mi membresía / Paywall", dev: false, user: true, note: "Pago y estado de suscripción." },
     { name: "Detalle de dispositivo / datos", dev: true, user: false, note: "Logs, crashes, comandos, bloqueo." },
   ];
@@ -94,7 +96,7 @@ export default async function VersionsPage() {
         </div>
       </div>
       <div className="card p-4 text-sm text-muted">
-        Atajos: <Link className="text-accent hover:underline" href="/dashboard/integrations">Integraciones</Link> · <Link className="text-accent hover:underline" href="/dashboard/releases">Subir APK</Link> · <Link className="text-accent hover:underline" href="/dashboard/memberships">Membresías y Pagos</Link> · <Link className="text-accent hover:underline" href="/dashboard">Dashboard</Link>
+        Atajos: <Link className="text-accent hover:underline" href="/dashboard/planes">Planes</Link> · <Link className="text-accent hover:underline" href="/dashboard/monetization">Monetización</Link> · <Link className="text-accent hover:underline" href="/dashboard/releases">Subir APK</Link> · <Link className="text-accent hover:underline" href="/dashboard/memberships">Membresías y Pagos</Link>
       </div>
     </div>
   );

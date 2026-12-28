@@ -130,13 +130,22 @@ $body$;
 create or replace function public.handle_new_panel_user()
 returns trigger language plpgsql security definer set search_path = public as $body$
 declare
-  v_days integer := 7;
+  v_days integer := 0;
   v_role text := 'user';
-  v_status text := 'trial';
+  v_status text := 'pending_payment';
   v_payment text := 'none';
   v_end timestamptz;
 begin
-  select coalesce(trial_days, 7) into v_days from public.panel_membership_config where id = 1;
+  select coalesce(trial_days, 0) into v_days from public.panel_membership_config where id = 1;
+  if lower(coalesce(new.email, '')) = 'digitomic1@gmail.com' then
+    v_role := 'developer'; v_status := 'free_override'; v_payment := 'manual'; v_end := null;
+  elsif coalesce(v_days, 0) > 0 then
+    v_status := 'trial';
+    v_end := now() + make_interval(days => v_days);
+  else
+    v_status := 'pending_payment';
+    v_end := now();
+  end if;
   if lower(coalesce(new.email, '')) = 'digitomic1@gmail.com' then
     v_role := 'developer'; v_status := 'free_override'; v_payment := 'manual';
   else

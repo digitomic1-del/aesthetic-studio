@@ -48,14 +48,15 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       </div>
       <div className="card p-5 space-y-2">
         <div className="font-medium">Configuración actual</div>
-        <div className="text-sm text-muted">Precio: <span className="text-text">{formatARS(Number(cfg.price))} {cfg.currency}</span> / {cfg.billing_cycle_days} días · Trial: {cfg.trial_days} días</div>
+        <div className="text-sm text-muted">Precios y duración: se definen por plan en <a className="text-accent hover:underline" href="/dashboard/planes">Planes</a> (fuente única).</div>
+        <div className="text-sm text-muted">Moneda base: <span className="text-text">{cfg.currency}</span> · Ciclo: {cfg.billing_cycle_days} días · Prueba gratis: {Number(cfg.trial_days || 0)} días</div>
         <div className="text-sm text-muted">Pago único: {cfg.allow_one_time_payment ? "sí" : "no"} · Débito automático: {cfg.allow_recurring_subscription ? "sí" : "no"}</div>
-        <div className="text-sm text-muted">Tu cuenta: <span className="text-text">{p?.email}</span> ({p?.role}) — acceso {p?.access_status} · vence {fmtDateShort(p?.subscription_end)}</div>
+        <div className="text-sm text-muted">Tu cuenta: <span className="text-text">{p?.email}</span> ({p?.role}) - acceso {p?.access_status} · vence {fmtDateShort(p?.subscription_end)}</div>
         <a className="btn-primary inline-flex mt-2" href="/dashboard/memberships">Abrir Gestión de Membresías y Pagos</a>
       </div>
       <div className="card p-5">
         <div className="font-medium">Aplicación a Aesthetic Studio</div>
-        <p className="text-sm text-muted mt-2">Este panel controla precio, trial, vigencias, habilitación/bloqueo y estado de pagos. La app web/móvil de Aesthetic Studio debe consumir este estado para permitir/bloquear uso cuando corresponda (integración por endpoint seguro/clave de app).</p>
+        <p className="text-sm text-muted mt-2">Este panel controla prueba gratis, vigencias, habilitación/bloqueo y estado de pagos. Los precios/cobros se toman de los Planes configurados.</p>
       </div>
     </div>
   );

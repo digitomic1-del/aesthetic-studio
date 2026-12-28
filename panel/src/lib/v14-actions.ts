@@ -1,6 +1,7 @@
-"use server";
+﻿"use server";
 
 import { revalidatePath } from "next/cache";
+import { logMembershipEvent } from "@/lib/membership-events";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper } from "@/lib/auth-profile";
 import { getAppIdsForOwner, getPrimaryApp } from "@/lib/primary-app";
@@ -126,6 +127,8 @@ export async function extendMembershipDaysAction(formData: FormData) {
   if (error) throw new Error(error.message);
   await admin.from("panel_profiles").update({ access_status: "active_paid", subscription_end: expiresAt, updated_at: now.toISOString() }).eq("id", userId);
   await writeAuditLog(state.profile.id, userId, "extend_membership_days", { days, expires_at: expiresAt });
+  const { data: m1 } = await admin.from("app_memberships").select("email,plan_code,plan_name,billing_type").eq("user_id", userId).maybeSingle();
+  await logMembershipEvent({ userId, email: m1?.email, eventType: "admin_extended", status: nextStatus, planCode: m1?.plan_code, planName: m1?.plan_name, billingType: m1?.billing_type, source: "admin", actorUserId: state.profile.id, actorEmail: state.profile.email, note: "Extensión manual:  días", metadata: { days, expires_at: expiresAt } });
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
@@ -140,6 +143,8 @@ export async function freeOverrideAction(formData: FormData) {
   if (error) throw new Error(error.message);
   await admin.from("panel_profiles").update({ access_status: "free_override", payment_type: "manual", updated_at: now }).eq("id", userId);
   await writeAuditLog(state.profile.id, userId, "free_override", {});
+  const { data: m2 } = await admin.from("app_memberships").select("email,plan_code,plan_name").eq("user_id", userId).maybeSingle();
+  await logMembershipEvent({ userId, email: m2?.email, eventType: "admin_free_override", status: "free_override", planCode: m2?.plan_code, planName: m2?.plan_name, source: "admin", actorUserId: state.profile.id, actorEmail: state.profile.email, note: "Override gratis aplicado por admin", metadata: {} });
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
@@ -155,6 +160,8 @@ export async function suspendMembershipAction(formData: FormData) {
   if (error) throw new Error(error.message);
   await admin.from("panel_profiles").update({ access_status: "disabled", updated_at: now }).eq("id", userId);
   await writeAuditLog(state.profile.id, userId, "suspend_membership", { had_preapproval: Boolean(member?.mp_preapproval_id) });
+  const { data: m3 } = await admin.from("app_memberships").select("email,plan_code,plan_name").eq("user_id", userId).maybeSingle();
+  await logMembershipEvent({ userId, email: m3?.email, eventType: "admin_suspended", status: "disabled", planCode: m3?.plan_code, planName: m3?.plan_name, source: "admin", actorUserId: state.profile.id, actorEmail: state.profile.email, note: "Membresía suspendida por admin", metadata: { had_preapproval: Boolean(member?.mp_preapproval_id) } });
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
@@ -199,6 +206,8 @@ export async function resetMembershipDaysAction(formData: FormData) {
     .eq("id", userId);
 
   await writeAuditLog(state.profile.id, userId, "reset_membership_days", {});
+  const { data: m4 } = await admin.from("app_memberships").select("email,plan_code,plan_name").eq("user_id", userId).maybeSingle();
+  await logMembershipEvent({ userId, email: m4?.email, eventType: "admin_reset_days", status: "pending_payment", planCode: m4?.plan_code, planName: m4?.plan_name, source: "admin", actorUserId: state.profile.id, actorEmail: state.profile.email, note: "Acceso a 0 días / pending_payment (debe pagar)", metadata: { days: 0 } });
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
@@ -243,7 +252,13 @@ export async function saveAppPlanAction(formData: FormData) {
   const features = String(formData.get("features") || "").split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 12);
   if (!code || name.length < 2) throw new Error("Código y nombre del plan son obligatorios");
   const admin = createAdminClient();
-  const row = { code, name, price, currency: "ARS", max_devices: maxDevices, online_booking_enabled: onlineBooking, is_active: isActive, sort_order: sortOrder, features: features as any };
+  const durationDays = Math.max(1, Math.min(3650, Math.floor(Number(formData.get("duration_days") || 30))));
+  const billingPeriodRaw = String(formData.get("billing_period") || "").trim();
+  const validPeriods = new Set(["one_time", "daily", "weekly", "monthly", "quarterly", "semiannual", "annual", "lifetime"]);
+  const billingPeriod = validPeriods.has(billingPeriodRaw) ? billingPeriodRaw : "monthly";
+  const isFeatured = formData.get("is_featured") === "on";
+  const badge = String(formData.get("badge") || "").trim().slice(0, 40) || null;
+  const row = { code, name, price, currency: "ARS", max_devices: maxDevices, online_booking_enabled: onlineBooking, is_active: isActive, sort_order: sortOrder, duration_days: durationDays, billing_period: billingPeriod, is_featured: isFeatured, badge, features: features as any };
   const { error } = id
     ? await admin.from("app_plans").update(row).eq("id", id)
     : await admin.from("app_plans").insert(row);
@@ -308,3 +323,4 @@ export async function saveMonetizationAction(formData: FormData) {
   revalidatePath("/download");
   revalidatePath("/reservar/[slug]");
 }
+

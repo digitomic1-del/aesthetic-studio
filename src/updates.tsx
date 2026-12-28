@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Platform, View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { AppState, Platform, View, Text, TouchableOpacity, ActivityIndicator, Linking } from 'react-native';
 import * as Updates from 'expo-updates';
 import { C, R } from './theme';
 import { SITE_URL } from './config';
@@ -121,7 +121,7 @@ export function UpdateBanner() {
   );
 }
 
-export interface NativeUpdate { version: string; apkUrl: string; notes?: string }
+export interface NativeUpdate { version: string; apkUrl: string; notes?: string; mandatory?: boolean }
 
 function cmpVersion(a: string, b: string): number {
   const pa = a.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -142,7 +142,7 @@ export async function checkNativeUpdate(): Promise<NativeUpdate | null> {
     if (!m || typeof m.version !== 'string' || typeof m.apkUrl !== 'string') return null;
     const current = Updates.runtimeVersion ?? '0.0.0';
     if (cmpVersion(m.version, current) <= 0) return null;
-    return { version: m.version, apkUrl: m.apkUrl, notes: typeof m.notes === 'string' ? m.notes : undefined };
+    return { version: m.version, apkUrl: m.apkUrl, notes: typeof m.notes === 'string' ? m.notes : undefined, mandatory: Boolean(m.mandatory) };
   } catch {
     return null;
   }
@@ -152,6 +152,18 @@ export function NativeUpdateBanner() {
   const [info, setInfo] = useState<NativeUpdate | null>(null);
   useEffect(() => { checkNativeUpdate().then(setInfo); }, []);
   if (!info) return null;
+  if (info.mandatory) {
+    return (
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999, backgroundColor: C.bg, padding: 28, justifyContent: 'center', gap: 12 }}>
+        <Text style={{ color: C.text, fontSize: 20, fontWeight: '700' }}>Actualización obligatoria</Text>
+        <Text style={{ color: C.sub, fontSize: 14 }}>La versión {info.version} es requerida para seguir usando la app.</Text>
+        {info.notes ? <Text style={{ color: C.sub, fontSize: 12 }}>{info.notes}</Text> : null}
+        <TouchableOpacity onPress={() => void Linking.openURL(info.apkUrl)} style={{ backgroundColor: C.accent, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, alignSelf: 'stretch' }}>
+          <Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>Descargar e instalar</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
   return (
     <View style={{ margin: 12, marginBottom: 0, padding: 14, borderRadius: R, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, gap: 6 }}>
       <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>Nueva versión base {info.version} disponible</Text>

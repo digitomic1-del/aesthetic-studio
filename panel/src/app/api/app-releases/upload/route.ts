@@ -37,6 +37,7 @@ export async function POST(req: Request) {
   const notes = String(form.get("release_notes") || "").trim();
   const minSupported = String(form.get("min_supported_version") || "").trim();
   const forceUpdate = String(form.get("force_update") || "") === "on" || String(form.get("force_update") || "") === "true";
+  const isMandatory = String(form.get("is_mandatory") || "") === "on" || String(form.get("is_mandatory") || "") === "true";
   const environment = String(form.get("environment") || "end_user").trim() === "developer" ? "developer" : "end_user";
   const file = form.get("file");
 
@@ -83,8 +84,9 @@ export async function POST(req: Request) {
     platform: String(app.platform || "android"),
     release_notes: notes,
     changelog: notes,
-    force_update: forceUpdate,
-    min_supported_version: minSupported,
+    force_update: forceUpdate || isMandatory,
+    is_mandatory: isMandatory,
+    min_supported_version: minSupported || (isMandatory ? version : null),
     is_active: true,
     release_type: "apk",
     published_at: now,
@@ -94,6 +96,18 @@ export async function POST(req: Request) {
   if (error) {
     await admin.storage.from("apk-releases").remove([storagePath]);
     return NextResponse.json({ error: "release_failed", message: error.message }, { status: 500 });
+  }
+
+  if (isMandatory && environment === "end_user") {
+    await admin.from("app_security_config").upsert({
+      id: 1,
+      mandatory_min_version: version,
+      mandatory_update_url: publicUrl.publicUrl,
+      mandatory_update_message: notes || `Instalá la versión ${version} para continuar usando la app.`,
+      updated_at: now,
+      updated_by: user.id,
+    });
+    await logSecurityEvent({ source: "panel", route: "/api/app-releases/upload", method: "POST", userId: user.id, email: user.email, reason: "mandatory_ota_enabled", severity: "warn", metadata: { appId, version, apk_url: publicUrl.publicUrl } });
   }
 
   return NextResponse.json({ ok: true, release });

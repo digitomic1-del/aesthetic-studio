@@ -65,7 +65,37 @@ export function rateLimitByIp(req: Request, scope: string, limit: number, window
   return { ...result, ip };
 }
 
+export async function rateLimitDistributed(key: string, limit: number, windowSeconds = 60) {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.rpc("consume_app_rate_limit", {
+      p_bucket_key: key,
+      p_limit: limit,
+      p_window_seconds: windowSeconds,
+    });
+    if (!error && Array.isArray(data) && data[0]) {
+      const row = data[0] as { ok: boolean; remaining: number; retry_after_seconds: number };
+      return { ok: !!row.ok, remaining: Number(row.remaining || 0), retryAfterMs: Number(row.retry_after_seconds || 0) * 1000 };
+    }
+  } catch (e: any) {
+    console.warn("[security] distributed rate limit fallback:", e?.message || e);
+  }
+  return rateLimit(key, limit, windowSeconds * 1000);
+}
+
 export async function getAppSecurityConfig() {
+  const fallback = {
+    min_supported_version: "1.0.0",
+    kill_switch_enabled: false,
+    kill_switch_message: "Servicio temporalmente bloqueado por seguridad.",
+    mandatory_min_version: null as string | null,
+    mandatory_update_url: null as string | null,
+    mandatory_update_message: null as string | null,
+    offline_grace_hours: 72,
+    rate_limit_access_per_min: 60,
+    rate_limit_checkout_per_min: 10,
+    webhook_retry_max: 5,
+  };
   try {
     const admin = createAdminClient();
     const { data } = await admin.from("app_security_config").select("*").eq("id", 1).maybeSingle();
@@ -73,9 +103,16 @@ export async function getAppSecurityConfig() {
       min_supported_version: String(data?.min_supported_version || "1.0.0"),
       kill_switch_enabled: Boolean(data?.kill_switch_enabled),
       kill_switch_message: String(data?.kill_switch_message || "Servicio temporalmente bloqueado por seguridad."),
+      mandatory_min_version: data?.mandatory_min_version ? String(data.mandatory_min_version) : null,
+      mandatory_update_url: data?.mandatory_update_url ? String(data.mandatory_update_url) : null,
+      mandatory_update_message: data?.mandatory_update_message ? String(data.mandatory_update_message) : null,
+      offline_grace_hours: Math.max(1, Math.min(720, Number(data?.offline_grace_hours ?? 72) || 72)),
+      rate_limit_access_per_min: Math.max(1, Math.min(1000, Number(data?.rate_limit_access_per_min ?? 60) || 60)),
+      rate_limit_checkout_per_min: Math.max(1, Math.min(200, Number(data?.rate_limit_checkout_per_min ?? 10) || 10)),
+      webhook_retry_max: Math.max(1, Math.min(20, Number(data?.webhook_retry_max ?? 5) || 5)),
     };
   } catch {
-    return { min_supported_version: "1.0.0", kill_switch_enabled: false, kill_switch_message: "Servicio temporalmente bloqueado por seguridad." };
+    return fallback;
   }
 }
 

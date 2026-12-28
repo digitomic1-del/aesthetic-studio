@@ -1,4 +1,4 @@
-import { Linking } from "react-native";
+﻿import { Linking } from "react-native";
 import { PANEL_URL } from "./config";
 import { supabase, cloudConfigured } from "./cloud";
 import type { AppAccess } from "./access";
@@ -15,6 +15,23 @@ export type AppMembership = {
   mp_payment_id?: string | null;
   mp_preapproval_id?: string | null;
   plan_type?: "monthly" | "one_time" | "recurring" | string | null;
+  plan_code?: string | null;
+  plan_name?: string | null;
+};
+
+export type MembershipPlan = {
+  id: string;
+  code: string;
+  name: string;
+  price: number;
+  currency: string;
+  max_devices: number;
+  online_booking_enabled: boolean;
+  features: string[];
+  is_active: boolean;
+  sort_order: number;
+  duration_days?: number;
+  billing_period?: string;
 };
 
 const ACTIVE = new Set<MembershipStatus>(["active", "trial", "free_override"]);
@@ -51,13 +68,9 @@ export function membershipReason(m: AppMembership | null | undefined, access: Ap
   return String(access?.access_status || access?.reason || access?.access || "pending_payment");
 }
 
-export async function ensureMembershipRow(userId: string, email?: string | null) {
-  if (!cloudConfigured) return null;
-  const { data } = await supabase.from("app_memberships").select("*").eq("user_id", userId).maybeSingle();
-  if (data) return data as AppMembership;
-  const ins = { user_id: userId, email: email || "", status: "pending_payment", plan_type: "monthly", source: "app_client" };
-  const { data: created } = await supabase.from("app_memberships").upsert(ins, { onConflict: "user_id" }).select("*").maybeSingle();
-  return (created as AppMembership | null) ?? null;
+export async function ensureMembershipRow(userId: string, _email?: string | null) {
+  // No crear filas client-side: /api/app/access aplica trial/pending server-side.
+  return await fetchMembership(userId);
 }
 
 export async function fetchMembership(userId: string) {
@@ -77,18 +90,67 @@ export function subscribeMembership(userId: string, onChange: (m: AppMembership)
   return () => { void supabase.removeChannel(ch); };
 }
 
-export async function createMembershipCheckout(type: "one_time" | "recurring") {
+export async function fetchActivePlans(): Promise<MembershipPlan[]> {
+  if (!cloudConfigured) return [];
+  const { data, error } = await supabase
+    .from("app_plans")
+    .select("id,code,name,price,currency,max_devices,online_booking_enabled,features,is_active,sort_order,duration_days,billing_period")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true })
+    .order("price", { ascending: true });
+  if (error) throw new Error(error.message || "No se pudieron cargar los planes.");
+  return ((data || []) as any[]).map((p) => ({
+    id: String(p.id),
+    code: String(p.code || ""),
+    name: String(p.name || "Plan"),
+    price: Number(p.price || 0),
+    currency: String(p.currency || "ARS"),
+    max_devices: Math.max(1, Number(p.max_devices || 1)),
+    online_booking_enabled: !!p.online_booking_enabled,
+    features: Array.isArray(p.features) ? p.features.map((f: any) => String(f)) : [],
+    is_active: p.is_active !== false,
+    sort_order: Number(p.sort_order || 0),
+    duration_days: Number(p.duration_days || 30),
+    billing_period: String(p.billing_period || "monthly"),
+  })).filter((p) => p.code && p.is_active);
+}
+
+export function planPeriodLabel(plan: MembershipPlan): string {
+  const days = Number(plan.duration_days || 30);
+  if (days === 1) return 'por 1 día';
+  if (days >= 7 && days < 30) return `por ${days} días`;
+  if (days >= 80 && days < 170) return 'por trimestre';
+  if (days >= 170 && days < 350) return 'por semestre';
+  if (days >= 350 && days < 1000) return 'por año';
+  if (days >= 1000) return 'de por vida';
+  return 'por mes';
+}
+
+export async function createMembershipCheckout(type: "one_time" | "recurring", planCode?: string, couponCode?: string) {
   const base = (PANEL_URL || "").replace(/\/$/, "");
-  if (!base) throw new Error("Falta configurar PANEL_URL");
+  if (!base) throw new Error("Falta configurar PANEL_URL en la app.");
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token || "";
+  const appVersion = "1.3.0";
   if (!token) throw new Error("Sesión vencida. Iniciá sesión de nuevo.");
-  const res = await fetch(`${base}/api/app/checkout`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ type }),
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok || !json?.url) throw new Error(json?.error || "No se pudo iniciar el pago.");
+  let res: Response;
+  try {
+    res = await fetch(`${base}/api/app/checkout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "x-app-version": appVersion },
+      body: JSON.stringify({ type, plan_code: planCode || null, coupon_code: couponCode?.trim() || null, app_version: appVersion }),
+    });
+  } catch (e: any) {
+    throw new Error(`No se pudo conectar con el servidor de pagos (${base}). ${e?.message || ""}`.trim());
+  }
+  const json = await res.json().catch(() => ({} as any));
+  if (!res.ok || !json?.url) {
+    const detail = typeof json?.error === "string" ? json.error : json?.message || json?.details || "";
+    const reason = typeof json?.reason === "string" ? json.reason : "";
+    const msg = detail || reason || `HTTP ${res.status}`;
+    console.warn("[membership.checkout]", { status: res.status, type, planCode, json });
+    throw new Error(`No se pudo iniciar el pago: ${msg}`);
+  }
   await Linking.openURL(String(json.url));
 }
+

@@ -24,12 +24,12 @@ export default async function PlanesPage() {
     cfg = (res[2] as any).data || null;
   } catch (e) { console.error("[planes] load error", e); }
   const trialEnabled = Boolean((apps as any)?.free_trial_enabled);
-  const trialDays = Number((apps as any)?.free_trial_days ?? (cfg as any)?.trial_days ?? 7);
+  const trialDays = Number((apps as any)?.free_trial_days ?? (cfg as any)?.trial_days ?? 0);
 
   return (
     <div className="p-6 space-y-6">
       <div>
-        <div className="text-xs uppercase tracking-widest text-accent font-semibold">Cat?logo comercial</div>
+        <div className="text-xs uppercase tracking-widest text-accent font-semibold">Catálogo comercial</div>
         <h1 className="text-2xl font-semibold mt-1">Planes & Prueba Gratis</h1>
         <p className="text-sm text-muted">Definí la prueba global y los planes visibles en la app y la página de descarga.</p>
       </div>
@@ -61,12 +61,27 @@ export default async function PlanesPage() {
               </div>
               <label className="block"><div className="label">Nombre</div><input className="input" name="name" defaultValue={plan.name} required /></label>
               <label className="block"><div className="label">Código</div><input className="input" name="code" defaultValue={plan.code} required /></label>
-              <label className="block"><div className="label">Precio mensual (ARS)</div><input className="input" type="number" min="0" step="0.01" name="price" defaultValue={Number(plan.price || 0)} /></label>
+              <label className="block"><div className="label">Precio (ARS)</div><input className="input" type="number" min="0" step="0.01" name="price" defaultValue={Number(plan.price || 0)} /></label>
               <label className="block"><div className="label">Máximo de dispositivos</div><input className="input" type="number" min="1" name="max_devices" defaultValue={Number(plan.max_devices || 1)} /></label>
               <label className="block"><div className="label">Orden</div><input className="input" type="number" name="sort_order" defaultValue={Number(plan.sort_order || 0)} /></label>
+              <label className="block"><div className="label">Duración (días)</div><input className="input" type="number" min="1" max="3650" name="duration_days" defaultValue={Number((plan as any).duration_days || 30)} /></label>
+              <label className="block"><div className="label">Período de facturación</div>
+                <select className="input" name="billing_period" defaultValue={(plan as any).billing_period || "monthly"}>
+                  <option value="one_time">Pago único</option>
+                  <option value="daily">Diario</option>
+                  <option value="weekly">Semanal</option>
+                  <option value="monthly">Mensual</option>
+                  <option value="quarterly">Trimestral</option>
+                  <option value="semiannual">Semestral</option>
+                  <option value="annual">Anual</option>
+                  <option value="lifetime">De por vida</option>
+                </select>
+              </label>
+              <label className="block"><div className="label">Etiqueta / badge</div><input className="input" name="badge" defaultValue={(plan as any).badge || ""} placeholder="Más elegido" /></label>
+              <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="is_featured" defaultChecked={!!(plan as any).is_featured} /> Plan destacado</label>
               <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="online_booking_enabled" defaultChecked={!!plan.online_booking_enabled} /> Incluye agenda online</label>
               <label className="block"><div className="label">Beneficios (uno por línea)</div><textarea className="input text-xs min-h-[70px]" name="features" defaultValue={Array.isArray(plan.features) ? plan.features.join("\n") : ""} /></label>
-              <div className="text-xs text-muted">{formatARS(Number(plan.price || 0))} ARS / mes</div>
+              <div className="text-xs text-muted">{formatARS(Number(plan.price || 0))} ARS / {(plan as any).billing_period || "monthly"}</div>
               <button className="btn-primary w-full justify-center">Guardar plan</button>
               <button formAction={deleteAppPlanAction} className="btn-danger w-full justify-center text-xs">Eliminar plan</button>
             </form>
@@ -81,7 +96,21 @@ export default async function PlanesPage() {
             <label className="block"><div className="label">Precio (ARS)</div><input className="input" type="number" min="0" name="price" defaultValue={30000} /></label>
             <label className="block"><div className="label">Dispositivos</div><input className="input" type="number" min="1" name="max_devices" defaultValue={2} /></label>
             <label className="block"><div className="label">Orden</div><input className="input" type="number" name="sort_order" defaultValue={40} /></label>
-            <label className="flex items-end gap-2 text-xs text-muted pb-2"><input type="checkbox" name="is_active" defaultChecked /> Activo <input type="checkbox" name="online_booking_enabled" defaultChecked /> Agenda online</label>
+            <label className="block"><div className="label">Duración (días)</div><input className="input" type="number" min="1" max="3650" name="duration_days" defaultValue={30} /></label>
+            <label className="block"><div className="label">Período</div>
+              <select className="input" name="billing_period" defaultValue="monthly">
+                <option value="one_time">Pago único</option>
+                <option value="daily">Diario</option>
+                <option value="weekly">Semanal</option>
+                <option value="monthly">Mensual</option>
+                <option value="quarterly">Trimestral</option>
+                <option value="semiannual">Semestral</option>
+                <option value="annual">Anual</option>
+                <option value="lifetime">De por vida</option>
+              </select>
+            </label>
+            <label className="block"><div className="label">Badge</div><input className="input" name="badge" placeholder="Más elegido" /></label>
+            <label className="flex items-end gap-2 text-xs text-muted pb-2"><input type="checkbox" name="is_active" defaultChecked /> Activo <input type="checkbox" name="is_featured" /> Destacado <input type="checkbox" name="online_booking_enabled" defaultChecked /> Agenda online</label>
           </div>
           <button className="btn-primary">Crear plan</button>
         </form>

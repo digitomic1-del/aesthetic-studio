@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { Activity, Bot, CreditCard, GitBranch, LayoutDashboard, LogOut, Monitor, Package, Smartphone, Layers, Shield, Sparkles } from "lucide-react";
+﻿import Link from "next/link";
+import { Activity, Bot, CreditCard, LayoutDashboard, LogOut, Monitor, Package, Smartphone, Layers, Shield, Sparkles, BadgeDollarSign, Tags } from "lucide-react";
 import { getVisibleApps } from "@/lib/app-data";
 import { signOut } from "@/lib/actions";
 import { getAccessState, getPreviewMode, formatARS, fmtDateShort } from "@/lib/auth-profile";
@@ -34,8 +34,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         {effectiveDev && <Nav href="/dashboard/pc" icon={<Monitor size={16} />} label="Control PC / Voz" />}
         {effectiveDev && <Nav href="/dashboard/assistant" icon={<Bot size={16} />} label="Asistente IA" />}
         {effectiveDev && <Nav href="/dashboard/memberships" icon={<CreditCard size={16} />} label="Membresías y Pagos" />}
+        {effectiveDev && <Nav href="/dashboard/planes" icon={<Tags size={16} />} label="Planes" />}
+        {effectiveDev && <Nav href="/dashboard/monetization" icon={<BadgeDollarSign size={16} />} label="Monetización" />}
         {effectiveDev && <Nav href="/dashboard/services" icon={<Sparkles size={16} />} label="Servicios" />}
-        {effectiveDev && <Nav href="/dashboard/integrations" icon={<GitBranch size={16} />} label="Integraciones" />}
         {effectiveDev && <Nav href="/dashboard/security" icon={<Shield size={16} />} label="Seguridad" />}
         {!isDev && <Nav href="/dashboard/billing" icon={<CreditCard size={16} />} label="Mi membresía" />}
 
@@ -71,13 +72,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <div className="mx-6 mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
             <span>
               {access.daysLeft <= 2
-                ? `Tu prueba gratuita vence en ${Math.max(1, access.hoursLeft)} horas. Asegura tu acceso sin interrupciones.`
-                : `Estás disfrutando de tu prueba gratuita (te quedan ${access.daysLeft} días).`}
+                ? `Tu prueba gratuita vence en ${Math.max(1, access.hoursLeft)} horas. Asegurá tu acceso sin interrupciones.`
+                : `Estás en prueba gratuita (te quedan ${access.daysLeft} días).`}
             </span>
             <Link href="/dashboard/billing" className="btn-primary text-xs py-1.5">{access.daysLeft <= 2 ? "Suscribirme ahora" : "Activar membresía"}</Link>
           </div>
         )}
-        {blocked && !isBilling ? <Paywall reason={access.reason} price={access.config ? formatARS(access.config.price) : ""} end={fmtDateShort(access.profile?.subscription_end)} /> : children}
+        {blocked && !isBilling ? <Paywall reason={access.reason} end={fmtDateShort(access.profile?.subscription_end)} /> : children}
       </main>
     </div>
   );
@@ -87,28 +88,28 @@ function Nav({ href, icon, label }: { href: string; icon: React.ReactNode; label
   return <Link href={href} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-white/5 text-muted hover:text-text">{icon}{label}</Link>;
 }
 
-function Paywall({ reason, price, end }: { reason: string; price: string; end: string }) {
+function Paywall({ reason, end }: { reason: string; end: string }) {
   return (
     <div className="p-6 max-w-4xl mx-auto">
       <div className="card p-8 mt-2">
         <div className="text-xs text-amber-300 mb-2">{reason === "disabled" ? "Acceso inhabilitado" : "Período finalizado"}</div>
-        <h1 className="text-3xl font-semibold">Tu período de prueba de 7 días ha finalizado</h1>
-        <p className="text-muted mt-3 max-w-2xl">Continúa utilizando todas las herramientas de la plataforma sin límites ni interrupciones. Elige la modalidad de pago que mejor se adapte a ti.</p>
+        <h1 className="text-3xl font-semibold">Activá tu membresía para continuar</h1>
+        <p className="text-muted mt-3 max-w-2xl">Tu acceso no está activo. Elegí un plan y completá el pago para continuar usando la plataforma.</p>
         <div className="mt-6 rounded-2xl border border-accent/30 bg-accent/10 p-5">
-          <div className="text-sm text-muted">Membresía Mensual Completa</div>
-          <div className="text-2xl font-semibold mt-1">{price || "$0"} ARS <span className="text-base font-normal text-muted">/ por 30 días</span></div>
-          <div className="text-sm text-muted mt-2">Incluye acceso total a todas las aplicaciones y actualizaciones.</div>
+          <div className="text-sm text-muted">Planes y precios</div>
+          <div className="text-base font-semibold mt-1">Los precios y duración se definen en Planes (fuente única).</div>
+          <a href="/dashboard/planes" className="btn-primary mt-4 inline-flex">Ver planes</a>
         </div>
         <div className="grid md:grid-cols-2 gap-4 mt-6">
           <div className="card p-5">
-            <div className="font-medium">Débito Automático Mensual</div>
-            <p className="text-sm text-muted mt-2">Olvídate de los vencimientos. Se renueva automáticamente cada 30 días al valor vigente. Cancela cuando quieras con un clic.</p>
+            <div className="font-medium">Débito automático</div>
+            <p className="text-sm text-muted mt-2">Renovación automática según el plan vigente. Podés cancelar cuando quieras.</p>
             <a href="/api/mp/checkout?type=recurring" className="btn-primary mt-4 inline-flex">Suscribirme con Mercado Pago</a>
           </div>
           <div className="card p-5">
-            <div className="font-medium">Pago Único (Sin renovación automática)</div>
-            <p className="text-sm text-muted mt-2">Abona solo por este mes con dinero en cuenta, tarjeta de débito, crédito o efectivo.</p>
-            <a href="/api/mp/checkout?type=one_time" className="btn-primary mt-4 inline-flex">Pagar 1 mes con Mercado Pago</a>
+            <div className="font-medium">Pago único</div>
+            <p className="text-sm text-muted mt-2">Abonás un período según el plan elegido, sin renovación automática.</p>
+            <a href="/api/mp/checkout?type=one_time" className="btn-primary mt-4 inline-flex">Pagar con Mercado Pago</a>
           </div>
         </div>
         {end !== "-" && <p className="text-xs text-muted mt-5">Último vencimiento registrado: {end}.</p>}
@@ -116,5 +117,3 @@ function Paywall({ reason, price, end }: { reason: string; price: string; end: s
     </div>
   );
 }
-
-

@@ -1,8 +1,9 @@
-"use server";
+﻿"use server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper } from "@/lib/auth-profile";
 import { revalidatePath } from "next/cache";
+import { logMembershipEvent } from "@/lib/membership-events";
 
 export type AppMembershipStatus = "pending_payment" | "active" | "expired" | "disabled" | "free_override";
 
@@ -26,19 +27,58 @@ export async function setAppMembershipStatusAction(formData: FormData) {
   if (!userId) throw new Error("Usuario requerido");
   const allowed = ["pending_payment", "active", "expired", "disabled", "free_override"];
   if (!allowed.includes(status)) throw new Error("Estado inválido");
-  const patch: any = { status, updated_at: new Date().toISOString() };
-  if (status === "active" || status === "free_override") {
-    if (!formData.get("keep_expires")) {
-      const days = Number(formData.get("days") || 30);
+
+  const nowIso = new Date().toISOString();
+  const patch: any = { status, updated_at: nowIso };
+
+  if (status === "active") {
+    // Regla de negocio: "activar" desde admin = habilitado para elegir plan/pagar, con 0 días de acceso.
+    // El acceso real se concede solo por webhook de pago confirmado o acciones manuales explícitas de extensión/cobro.
+    patch.status = "pending_payment";
+    patch.expires_at = null;
+    patch.trial_ends_at = null;
+    patch.next_billing_at = null;
+    patch.auto_renews = false;
+  } else if (status === "free_override") {
+    const daysRaw = formData.get("days");
+    const days = daysRaw === null || String(daysRaw) === "" ? 0 : Number(daysRaw);
+    if (Number.isFinite(days) && days > 0) {
       patch.expires_at = new Date(Date.now() + Math.max(1, days) * 86400000).toISOString();
-      patch.paid_at = new Date().toISOString();
+      patch.paid_at = nowIso;
+    } else {
+      // 0 días => sin acceso hasta pago/gestión explícita
+      patch.expires_at = null;
+    }
+  } else if (status === "pending_payment" || status === "expired" || status === "disabled") {
+    patch.expires_at = status === "expired" ? nowIso : null;
+    if (status === "pending_payment") {
+      patch.trial_ends_at = null;
+      patch.next_billing_at = null;
+      patch.auto_renews = false;
     }
   }
-  if (status === "pending_payment" || status === "expired" || status === "disabled") {
-    patch.expires_at = status === "expired" ? new Date().toISOString() : null;
-  }
+
+  const { data: prev } = await admin.from("app_memberships").select("email,plan_code,plan_name,billing_type,status,expires_at").eq("user_id", userId).maybeSingle();
   const { error } = await admin.from("app_memberships").update(patch).eq("user_id", userId);
   if (error) throw new Error(error.message);
+
+  // Mantener panel_profiles alineado para vistas legacy/panel.
+  const profilePatch: any = { updated_at: nowIso };
+  if (patch.status === "pending_payment") { profilePatch.access_status = "pending_payment"; profilePatch.subscription_end = null; }
+  if (patch.status === "disabled") { profilePatch.access_status = "disabled"; profilePatch.subscription_end = null; }
+  if (patch.status === "expired") { profilePatch.access_status = "expired"; profilePatch.subscription_end = nowIso; }
+  if (patch.status === "free_override") {
+    profilePatch.access_status = "free_override";
+    profilePatch.subscription_end = patch.expires_at || null;
+  }
+  if (Object.keys(profilePatch).length > 1) {
+    await admin.from("panel_profiles").update(profilePatch).eq("id", userId);
+  }
+
+  const actor = (await requireDeveloper()).profile;
+  const eventType = status === "active" ? "admin_activated" : status === "free_override" ? "admin_free_override" : status === "disabled" ? "admin_suspended" : status === "pending_payment" ? "admin_reset_days" : "admin_status_changed";
+  await logMembershipEvent({ userId, email: prev?.email, eventType, status: patch.status, planCode: prev?.plan_code, planName: prev?.plan_name, billingType: prev?.billing_type, source: "admin", actorUserId: actor?.id, actorEmail: actor?.email, note: `Acción admin: ${status}`, metadata: { requested_status: status, previous_status: prev?.status || null, expires_at: patch.expires_at ?? null } });
+
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
@@ -85,3 +125,4 @@ export async function resetMembershipDaysAction(formData: FormData) {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
+

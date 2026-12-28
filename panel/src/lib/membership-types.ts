@@ -4,7 +4,6 @@ export type UserRole = "developer" | "user";
 
 export type MembershipConfig = {
   id: number;
-  price: number;
   currency: string;
   billing_cycle_days: number;
   trial_days: number;

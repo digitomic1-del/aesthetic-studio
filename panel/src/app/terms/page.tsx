@@ -14,7 +14,7 @@ export default function TermsPage() {
         </section>
         <section className="space-y-2 text-sm text-muted">
           <h2 className="text-base font-medium text-text">2. Cuenta y prueba gratuita</h2>
-          <p>Las cuentas nuevas pueden acceder a una prueba gratuita de 7 días. Al finalizar, se requiere una membresía activa para continuar. Sos responsable de tu cuenta y credenciales.</p>
+          <p>Las cuentas nuevas pueden acceder a una prueba gratuita si está habilitada por el administrador (cantidad de días configurable). Al finalizar la prueba, o si no hay prueba habilitada, se requiere una membresía activa para continuar. Sos responsable de tu cuenta y credenciales.</p>
         </section>
         <section className="space-y-2 text-sm text-muted">
           <h2 className="text-base font-medium text-text">3. Pagos, suscripción, cancelación y arrepentimiento</h2>

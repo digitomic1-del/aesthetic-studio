@@ -26,7 +26,22 @@ export async function GET(req: Request) {
   const token = process.env.MP_ACCESS_TOKEN;
   if (!token) return NextResponse.redirect(new URL("/dashboard/billing?status=error&reason=mp_not_configured", req.url));
 
-  const amount = Number(cfg.price);
+  const admin = createAdminClient();
+  const { data: plan } = await admin
+    .from("app_plans")
+    .select("code,name,price,currency,duration_days,is_active")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true })
+    .order("price", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  const amount = Number((plan as any)?.price ?? 0);
+  const currency = String((plan as any)?.currency || cfg.currency || "ARS");
+  const durationDays = Math.max(1, Number((plan as any)?.duration_days ?? cfg.billing_cycle_days ?? 30));
+  const planName = String((plan as any)?.name || "Membresía");
+  const planCode = String((plan as any)?.code || "plan");
+  if (!plan || !Number.isFinite(amount) || amount <= 0) return NextResponse.redirect(new URL("/dashboard/billing?status=error&reason=invalid_plan_price", req.url));
+
   const site = baseUrl(req);
   const payerEmail = user.email || "";
 
@@ -34,16 +49,16 @@ export async function GET(req: Request) {
     if (type === "recurring") {
       if (!cfg.allow_recurring_subscription) return NextResponse.redirect(new URL("/dashboard/billing?status=disabled", req.url));
       const body = {
-        reason: "Membresía AppCommand Center",
+        reason: `Membresía AppCommand Center - ${planName}`,
         auto_recurring: {
-          frequency: cfg.billing_cycle_days,
+          frequency: durationDays,
           frequency_type: "days",
           transaction_amount: amount,
-          currency_id: cfg.currency || "ARS",
+          currency_id: currency,
         },
         back_url: `${site}/dashboard/billing?status=approved&type=recurring`,
         payer_email: payerEmail,
-        external_reference: user.id,
+        external_reference: `appm:${user.id}:${planCode}:`,
         status: "pending",
       };
       const r = await fetch("https://api.mercadopago.com/preapproval", {
@@ -51,19 +66,18 @@ export async function GET(req: Request) {
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) return NextResponse.redirect(new URL(`/dashboard/billing?status=error&reason=mp_${encodeURIComponent(String(j?.message || r.status))}`, req.url));
-      const admin = createAdminClient();
-      await admin.from("panel_profiles").update({ mp_preapproval_id: String(j.id || ""), updated_at: new Date().toISOString() }).eq("id", user.id);
-      const init = j.init_point || j.sandbox_init_point;
+      const j = await r.json().catch(() => ({} as any));
+      if (!r.ok) return NextResponse.redirect(new URL(`/dashboard/billing?status=error&reason=mp_${encodeURIComponent(String((j as any)?.message || r.status))}`, req.url));
+      await admin.from("panel_profiles").update({ mp_preapproval_id: String((j as any).id || ""), updated_at: new Date().toISOString() }).eq("id", user.id);
+      const init = (j as any).init_point || (j as any).sandbox_init_point;
       return NextResponse.redirect(init || new URL("/dashboard/billing?status=error&reason=no_init_point", req.url));
     }
 
     if (!cfg.allow_one_time_payment) return NextResponse.redirect(new URL("/dashboard/billing?status=disabled", req.url));
     const body = {
-      items: [{ id: "membership-1m", title: "Membresía Mensual AppCommand Center", quantity: 1, unit_price: amount, currency_id: cfg.currency || "ARS" }],
+      items: [{ id: planCode, title: `Membresía ${planName} - AppCommand Center (${durationDays} días)`, quantity: 1, unit_price: amount, currency_id: currency }],
       payer: payerEmail ? { email: payerEmail } : undefined,
-      external_reference: user.id,
+      external_reference: `appm:${user.id}:${planCode}:`,
       back_urls: {
         success: `${site}/dashboard/billing?status=approved&type=one_time`,
         pending: `${site}/dashboard/billing?status=pending&type=one_time`,
@@ -72,16 +86,16 @@ export async function GET(req: Request) {
       auto_return: "approved",
       notification_url: `${site}/api/mp/webhook`,
       statement_descriptor: "APPCOMMAND",
-      metadata: { user_id: user.id, kind: "one_time" },
+      metadata: { user_id: user.id, kind: "one_time", plan_code: planCode, plan_name: planName, duration_days: durationDays },
     };
     const r = await fetch("https://api.mercadopago.com/checkout/preferences", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) return NextResponse.redirect(new URL(`/dashboard/billing?status=error&reason=mp_${encodeURIComponent(String(j?.message || r.status))}`, req.url));
-    const init = j.init_point || j.sandbox_init_point;
+    const j = await r.json().catch(() => ({} as any));
+    if (!r.ok) return NextResponse.redirect(new URL(`/dashboard/billing?status=error&reason=mp_${encodeURIComponent(String((j as any)?.message || r.status))}`, req.url));
+    const init = (j as any).init_point || (j as any).sandbox_init_point;
     return NextResponse.redirect(init || new URL("/dashboard/billing?status=error&reason=no_init_point", req.url));
   } catch (e: any) {
     return NextResponse.redirect(new URL(`/dashboard/billing?status=error&reason=${encodeURIComponent(e?.message || "checkout_error")}`, req.url));

@@ -13,7 +13,7 @@ $fn$;
 
 -- apps config (app_memberships owner lives in public.apps)
 alter table public.apps add column if not exists free_trial_enabled boolean not null default false;
-alter table public.apps add column if not exists free_trial_days integer not null default 7;
+alter table public.apps add column if not exists free_trial_days integer not null default 0;
 alter table public.apps add column if not exists max_mobile_devices integer not null default 1;
 alter table public.apps add column if not exists max_pc_devices integer not null default 0;
 alter table public.apps add column if not exists referral_reward_days integer not null default 0;

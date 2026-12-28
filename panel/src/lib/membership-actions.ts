@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper, setPreviewMode } from "@/lib/auth-profile";
+import { logMembershipEvent } from "@/lib/membership-events";
 
 export async function setPreviewModeAction(formData: FormData) {
   await requireDeveloper();
@@ -13,14 +14,14 @@ export async function setPreviewModeAction(formData: FormData) {
 export async function saveMembershipConfigAction(formData: FormData) {
   const state = await requireDeveloper();
   const admin = createAdminClient();
-  const price = Math.max(0, Number(formData.get("price") || 0));
   const currency = String(formData.get("currency") || "ARS").slice(0, 8) || "ARS";
   const billing_cycle_days = Math.max(1, Number(formData.get("billing_cycle_days") || 30));
-  const trial_days = Math.max(0, Number(formData.get("trial_days") || 7));
+  const trial_days = Math.max(0, Number(formData.get("trial_days") || 0));
   const allow_one_time_payment = formData.get("allow_one_time_payment") === "on";
   const allow_recurring_subscription = formData.get("allow_recurring_subscription") === "on";
+  // Precio se define por plan (app_plans). No se guarda precio global suelto.
   const { error } = await admin.from("panel_membership_config").upsert({
-    id: 1, price, currency, billing_cycle_days, trial_days, allow_one_time_payment, allow_recurring_subscription, updated_by: state.profile?.id || null,
+    id: 1, currency, billing_cycle_days, trial_days, allow_one_time_payment, allow_recurring_subscription, updated_by: state.profile?.id || null,
   });
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/memberships");
@@ -45,7 +46,12 @@ export async function updateUserAccessAction(formData: FormData) {
     patch.subscription_end = new Date(base.getTime() + extend_days * 86400000).toISOString();
     if (!access_status) patch.access_status = "active_paid";
   }
+  const { data: prev } = await admin.from("panel_profiles").select("email,access_status,subscription_end,role").eq("id", userId).maybeSingle();
   const { error } = await admin.from("panel_profiles").update(patch).eq("id", userId);
   if (error) throw new Error(error.message);
+  const actor = await requireDeveloper();
+  const status = String(patch.access_status || prev?.access_status || "");
+  const eventType = status === "active_paid" ? "admin_activated" : status === "free_override" ? "admin_free_override" : status === "disabled" ? "admin_suspended" : status === "pending_payment" ? "admin_reset_days" : status === "expired" ? "access_expired" : "admin_status_changed";
+  await logMembershipEvent({ userId, email: prev?.email, eventType, status, source: "admin", actorUserId: actor.profile?.id, actorEmail: actor.profile?.email, note: "Acción admin (panel_profiles)", metadata: { patch, previous_status: prev?.access_status || null, subscription_end: patch.subscription_end ?? prev?.subscription_end ?? null } });
   revalidatePath("/dashboard/memberships");
 }

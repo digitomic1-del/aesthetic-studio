@@ -13,7 +13,7 @@ export type Profile = {
 };
 
 export type MembershipConfig = {
-  price: number; currency: string; billing_cycle_days: number; trial_days: number;
+  currency: string; billing_cycle_days: number; trial_days: number;
   allow_one_time_payment: boolean; allow_recurring_subscription: boolean;
 };
 
@@ -21,10 +21,9 @@ export async function getMembershipConfig(): Promise<MembershipConfig> {
   const admin = createAdminClient();
   const { data } = await admin.from("panel_membership_config").select("*").eq("id", 1).maybeSingle();
   return {
-    price: Number(data?.price ?? 15000),
     currency: data?.currency || "ARS",
     billing_cycle_days: Number(data?.billing_cycle_days ?? 30),
-    trial_days: Number(data?.trial_days ?? 7),
+    trial_days: Number(data?.trial_days ?? 0),
     allow_one_time_payment: data?.allow_one_time_payment ?? true,
     allow_recurring_subscription: data?.allow_recurring_subscription ?? true,
   };
@@ -44,12 +43,13 @@ export async function getMyProfile(): Promise<{ user: any; profile: Profile | nu
     const { count } = await admin.from("panel_profiles").select("id", { count: "exact", head: true }).eq("role", "developer");
     const isFirst = (count || 0) === 0;
     const now = new Date();
-    const end = isFirst ? null : new Date(now.getTime() + cfg.trial_days * 86400000).toISOString();
+    const trialDays = Math.max(0, Number(cfg.trial_days ?? 0));
+    const end = isFirst ? null : (trialDays > 0 ? new Date(now.getTime() + trialDays * 86400000).toISOString() : now.toISOString());
     const ins = {
       id: user.id,
       email: user.email || "",
       role: isFirst ? "developer" : "user",
-      access_status: isFirst ? "free_override" : "trial",
+      access_status: isFirst ? "free_override" : (trialDays > 0 ? "trial" : "disabled"),
       payment_type: isFirst ? "manual" : "none",
       subscription_start: now.toISOString(),
       subscription_end: end,

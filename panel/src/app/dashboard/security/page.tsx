@@ -9,7 +9,7 @@ export default async function SecurityPage() {
     admin.from("app_security_config").select("*").eq("id", 1).maybeSingle(),
     admin.from("panel_security_audit_logs").select("id,created_at,source,route,method,ip,reason,severity,email,metadata").order("created_at", { ascending: false }).limit(100),
   ]);
-  const c = cfg || { min_supported_version: "1.0.0", kill_switch_enabled: false, kill_switch_message: "Servicio temporalmente bloqueado por seguridad." };
+  const c = cfg || { min_supported_version: "1.0.0", kill_switch_enabled: false, kill_switch_message: "Servicio temporalmente bloqueado por seguridad.", mandatory_min_version: null, mandatory_update_url: null, mandatory_update_message: null, offline_grace_hours: 72, rate_limit_access_per_min: 60, rate_limit_checkout_per_min: 10, webhook_retry_max: 5 };
 
   return (
     <div className="p-6 space-y-6">
@@ -32,6 +32,34 @@ export default async function SecurityPage() {
           <label className="block md:col-span-2">
             <div className="label">Mensaje de bloqueo</div>
             <input name="kill_switch_message" defaultValue={String(c.kill_switch_message || "")} className="input" />
+          </label>
+          <label className="block">
+            <div className="label">Versión mínima obligatoria (OTA)</div>
+            <input name="mandatory_min_version" defaultValue={String(c.mandatory_min_version || "")} className="input" placeholder="Ej: 1.4.0 (vacío = sin obligatoria)" />
+          </label>
+          <label className="block">
+            <div className="label">URL de descarga obligatoria</div>
+            <input name="mandatory_update_url" defaultValue={String(c.mandatory_update_url || "")} className="input" placeholder="https://..." />
+          </label>
+          <label className="block md:col-span-2">
+            <div className="label">Mensaje de actualización obligatoria</div>
+            <input name="mandatory_update_message" defaultValue={String(c.mandatory_update_message || "")} className="input" />
+          </label>
+          <label className="block">
+            <div className="label">Tolerancia offline (horas)</div>
+            <input type="number" min="0" max="720" name="offline_grace_hours" defaultValue={Number(c.offline_grace_hours ?? 72)} className="input" />
+          </label>
+          <label className="block">
+            <div className="label">Límite /access por minuto</div>
+            <input type="number" min="1" max="1000" name="rate_limit_access_per_min" defaultValue={Number(c.rate_limit_access_per_min ?? 60)} className="input" />
+          </label>
+          <label className="block">
+            <div className="label">Límite /checkout por minuto</div>
+            <input type="number" min="1" max="1000" name="rate_limit_checkout_per_min" defaultValue={Number(c.rate_limit_checkout_per_min ?? 10)} className="input" />
+          </label>
+          <label className="block">
+            <div className="label">Reintentos máx. webhook</div>
+            <input type="number" min="0" max="50" name="webhook_retry_max" defaultValue={Number(c.webhook_retry_max ?? 5)} className="input" />
           </label>
           <div className="md:col-span-2"><button className="btn-primary">Guardar configuración de seguridad</button></div>
         </form>

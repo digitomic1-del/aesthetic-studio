@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -12,8 +12,9 @@ import { SITE_URL } from './config';
 import { PROVINCES, normalizeArPhone, provinceFromRegion, isEmail, passwordProblem } from './ar';
 import { S, Btn, Field, Chip, Sheet } from './ui';
 import { checkAppAccess, type AppAccess } from './access';
+import { clearAccessSnapshot } from './accessCache';
 import { syncCloudBackup } from './cloudBackup';
-import { createMembershipCheckout, ensureMembershipRow, fetchMembership, membershipAllowed, membershipReason, subscribeMembership, type AppMembership } from './membership';
+import { createMembershipCheckout, ensureMembershipRow, fetchActivePlans, fetchMembership, membershipAllowed, membershipReason, planPeriodLabel, subscribeMembership, type AppMembership, type MembershipPlan } from './membership';
 import { applyAccountIsolation, SIM_END_USER_KEY } from './accountIsolation';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -64,10 +65,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, { onConflict: 'id' }).select('id, business_name, phone, province, city, slug').maybeSingle();
     setProfile((data as Profile | null) ?? null);
   }, []);
-  const loadAccess = useCallback(async () => {
+  const loadAccess = useCallback(async (userId?: string) => {
     setAccessLoading(true);
-    try { setAccess(await checkAppAccess()); }
-    catch { setAccess({ ok: true, mode: 'user', access: 'offline' }); }
+    try { setAccess(await checkAppAccess(userId)); }
+    catch { setAccess({ ok: false, blocked: true, reason: 'offline', access: 'offline', message: 'No se pudo verificar el acceso.' }); }
     finally { setAccessLoading(false); }
   }, []);
   const loadMembership = useCallback(async (s: Session) => {
@@ -107,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!alive) return;
           if (!data.session) { setMembershipLoading(false); return; }
           setSession(data.session);
-          await Promise.all([loadProfile(data.session), loadAccess(), loadMembership(data.session)]);
+          await Promise.all([loadProfile(data.session), loadAccess(uid || undefined), loadMembership(data.session)]);
         } else {
           setMembershipLoading(false);
         }
@@ -131,16 +132,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void (async () => {
           try { await applyAccountIsolation(uid); } catch {}
           if (!alive || generation !== generationRef.current) return;
-          if (s) await Promise.all([loadProfile(s), loadAccess(), loadMembership(s)]);
+          if (s) await Promise.all([loadProfile(s), loadAccess(uid || undefined), loadMembership(s)]);
           else setMembershipLoading(false);
         })();
         return;
       }
       if (s) {
         const generation = generationRef.current;
-        setTimeout(() => {
-          if (alive && generation === generationRef.current) void Promise.all([loadProfile(s), loadAccess(), loadMembership(s)]);
-        }, 0);
+          setTimeout(() => {
+            if (alive && generation === generationRef.current) void Promise.all([loadProfile(s), loadAccess(uid || undefined), loadMembership(s)]);
+          }, 0);
       } else {
         setProfile(null);
         setAccess(null);
@@ -155,8 +156,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const uid = session?.user?.id;
     if (!uid) return;
-    return subscribeMembership(uid, (m) => setMembership(m));
-  }, [session?.user?.id]);
+    let prev: AppMembership | null = null;
+    const unsub = subscribeMembership(uid, (m) => {
+      const changed = prev && (prev.status !== m.status || prev.expires_at !== m.expires_at || prev.plan_code !== m.plan_code);
+      prev = m;
+      setMembership(m);
+      if (changed) void loadAccess(uid);
+    });
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void loadAccess(uid);
+    });
+    return () => { unsub(); sub.remove(); };
+  }, [session?.user?.id, loadAccess]);
 
   const isRealDeveloper = access?.mode === 'developer' || access?.role === 'developer';
   const isEffectiveDev = isRealDeveloper && !isSimulatingEndUser;
@@ -172,10 +183,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading, session, profile, access, accessLoading, membership, membershipLoading,
     isRealDeveloper, isSimulatingEndUser, isEffectiveDev, setSimulatingEndUser,
     refreshProfile: async () => { if (session) await loadProfile(session); },
-    refreshAccess: async () => { await loadAccess(); },
+    refreshAccess: async () => { await loadAccess(session?.user?.id); },
     refreshMembership: async () => { if (session) await loadMembership(session); },
     signOut: async () => {
       const generation = ++generationRef.current;
+      await clearAccessSnapshot(activeUidRef.current || '');
       activeUidRef.current = null;
       try { await supabase.auth.signOut(); } catch {}
       setSession(null);
@@ -194,7 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export const profileIncomplete = (p: Profile | null) => !p || !p.phone || !p.province;
 
-/** Todas las funciones de la app quedan bloqueadas hasta iniciar sesión. */
+/** Todas las funciones de la app quedan bloqueadas hasta iniciar sesiÃ³n. */
 function CloudSync({ ownerId, children }: { ownerId: string; children: ReactNode }) {
   const [done, setDone] = useState(false);
   useEffect(() => {
@@ -229,53 +241,133 @@ function Centered({ children }: { children: ReactNode }) {
 }
 
 function BlockedAccess({ detail }: { detail?: string }) {
-  const { access, refreshAccess, signOut, refreshMembership } = useContext(AuthCtx);
-  const [busy, setBusy] = useState<'one_time' | 'recurring' | null>(null);
+  const { access, refreshAccess, signOut, refreshMembership, membership } = useContext(AuthCtx);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [plans, setPlans] = useState<MembershipPlan[]>([]);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [plansError, setPlansError] = useState('');
+  const [selected, setSelected] = useState<string>('');
+  const [coupon, setCoupon] = useState<string>('');
   const r = detail || access?.reason || access?.access;
   const reason = r === 'session_expired' || r === 'unauthorized' || r === 'missing_session' ? 'Tu sesión venció. Iniciá sesión de nuevo.'
+    : r === 'update_required' ? (access?.message || 'Necesitás instalar la versión obligatoria para continuar.')
     : r === 'expired' ? 'Tu membresía venció.'
     : r === 'disabled' ? 'Tu acceso está inhabilitado.'
     : r === 'version_blocked' ? 'Necesitás actualizar la app.'
     : r === 'kill_switch' ? 'Servicio bloqueado temporalmente por seguridad.'
-    : r === 'pending_payment' ? 'Tu membresía todavía no está activa.'
-    : 'No tenés una membresía activa.';
-  const canPay = r !== 'session_expired' && r !== 'unauthorized' && r !== 'missing_session' && r !== 'version_blocked' && r !== 'kill_switch' && r !== 'disabled';
+    : r === 'device_limit_reached' || r === 'device_blocked' ? `Alcanzaste el límite de dispositivos (${access?.max_devices ?? 1}). Desvinculá un equipo desde AppCommand Center o contactá al administrador.`
+    : r === 'membership_inactive' ? 'Tu membresía no está activa en este dispositivo.'
+    : r === 'offline' || r === 'offline_network' ? 'Sin conexión y sin verificación vigente. Reconectá para validar tu acceso.'
+    : r === 'pending_payment' ? 'Tu membresía todavía no está activa. Elegí un plan y completá el pago para activar la app.'
+    : 'No tenés una membresía activa. Elegí un plan para continuar.';
+  const blockedReasons = ['session_expired', 'unauthorized', 'missing_session', 'version_blocked', 'update_required', 'kill_switch', 'disabled', 'device_limit_reached', 'device_blocked', 'membership_inactive', 'offline', 'offline_network'];
+  const canPay = !blockedReasons.includes(String(r));
+
+  useEffect(() => {
+    if (!canPay) return;
+    let alive = true;
+    void (async () => {
+      setPlansLoading(true);
+      try {
+        const rows = await fetchActivePlans();
+        if (!alive) return;
+        setPlans(rows);
+        const current = String(membership?.plan_code || '').trim();
+        const preferred = rows.find((p) => p.code === current)?.code || rows[0]?.code || '';
+        setSelected((prev) => prev || preferred);
+        setPlansError('');
+      } catch (e: any) {
+        if (alive) setPlansError(e?.message || 'No se pudieron cargar los planes.');
+      } finally {
+        if (alive) setPlansLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [canPay, membership?.plan_code]);
+
+  const selectedPlan = plans.find((p) => p.code === selected) || null;
   const pay = async (type: 'one_time' | 'recurring') => {
     try {
-      setBusy(type);
-      await createMembershipCheckout(type);
+      if (!selectedPlan) return Alert.alert('Elegí un plan', 'Seleccioná una membresía antes de pagar.');
+      setBusy(`${type}:${selectedPlan.code}`);
+      await createMembershipCheckout(type, selectedPlan.code, coupon);
+      await refreshMembership();
     } catch (e: any) {
+      console.warn('[paywall.checkout]', e);
       Alert.alert('No se pudo iniciar el pago', e?.message || 'Intentá de nuevo.');
     } finally {
       setBusy(null);
     }
   };
+
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 24, paddingTop: 36, paddingBottom: 40 }}>
       <Text style={S.h2}>Activá tu membresía</Text>
-      <Text style={[S.sub, { textAlign: 'center', marginTop: 10 }]}>{reason}</Text>
-      <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>Para usar Aesthetic Studio necesitás una membresía activa.</Text>
-      {access?.message ? <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>{String(access.message)}</Text> : null}
-      {detail ? <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>Estado: {detail}</Text> : null}
-      {access?.subscription_end ? <Text style={[S.small, { textAlign: 'center', marginTop: 8 }]}>Vence: {new Date(access.subscription_end).toLocaleDateString('es-AR')}</Text> : null}
-      {canPay ? <Btn title={busy === 'one_time' ? 'Abriendo pago...' : 'Pagar 1 mes'} onPress={() => void pay('one_time')} disabled={!!busy} style={{ marginTop: 18, alignSelf: 'stretch' }} /> : null}
-      {canPay ? <Btn kind="ghost" title={busy === 'recurring' ? 'Abriendo débito...' : 'Suscribirme (débito automático)'} onPress={() => void pay('recurring')} disabled={!!busy} style={{ marginTop: 10, alignSelf: 'stretch' }} /> : null}
-      <Btn kind="ghost" title="Ya pagué / Reintentar" onPress={async () => { await refreshAccess(); await refreshMembership(); }} style={{ marginTop: 10, alignSelf: 'stretch' }} />
+      <Text style={[S.sub, { marginTop: 10 }]}>{reason}</Text>
+      <Text style={[S.small, { marginTop: 8 }]}>La app se desbloquea recién cuando el pago queda confirmado.</Text>
+      {access?.message ? <Text style={[S.small, { marginTop: 8 }]}>Detalle: {String(access.message)}</Text> : null}
+      {detail ? <Text style={[S.small, { marginTop: 8 }]}>Estado: {detail}</Text> : null}
+      {access?.subscription_end ? <Text style={[S.small, { marginTop: 8 }]}>Vence: {new Date(access.subscription_end).toLocaleDateString('es-AR')}</Text> : null}
+      {r === 'update_required' && access?.update_url ? (
+        <Btn title="Descargar versión obligatoria" onPress={() => void Linking.openURL(String(access.update_url))} style={{ marginTop: 16, alignSelf: 'stretch' }} />
+      ) : null}
+
+      {canPay ? (
+        <View style={{ marginTop: 18 }}>
+          <Text style={S.label}>Elegí tu plan</Text>
+          {plansLoading ? <ActivityIndicator color={C.accent} /> : null}
+          {plansError ? <Text style={[S.small, { color: '#f59e0b', marginBottom: 8 }]}>{plansError}</Text> : null}
+          {!plansLoading && !plans.length ? <Text style={S.small}>No hay planes activos cargados. Pedile al administrador que active planes en AppCommand Center.</Text> : null}
+          {plans.map((p) => {
+            const active = selected === p.code;
+            return (
+              <TouchableOpacity key={p.code} onPress={() => setSelected(p.code)} style={[S.card, { marginBottom: 10, borderWidth: 1.5, borderColor: active ? C.accent : C.border, backgroundColor: active ? '#2A2328' : C.card }]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: C.text, fontWeight: '700', fontSize: 16 }}>{p.name}</Text>
+                    <Text style={[S.small, { marginTop: 4 }]}>{p.max_devices} dispositivo{p.max_devices === 1 ? '' : 's'}{p.online_booking_enabled ? ' · agenda online' : ''}</Text>
+                    {p.features.slice(0, 4).map((f, i) => <Text key={i} style={[S.small, { marginTop: 2 }]}>• {f}</Text>)}
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={{ color: C.accent, fontWeight: '700', fontSize: 18 }}>${p.price.toLocaleString('es-AR')}</Text>
+                    <Text style={S.small}>{planPeriodLabel(p)}</Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+          <Text style={[S.label, { marginTop: 14 }]}>Cupón de descuento (opcional)</Text>
+          <TextInput
+            value={coupon}
+            onChangeText={(v) => setCoupon(v.toUpperCase().trim())}
+            placeholder="Ej: BIENVENIDO10"
+            autoCapitalize="characters"
+            style={{ borderWidth: 1, borderColor: C.border, borderRadius: 12, color: C.text, paddingHorizontal: 14, paddingVertical: 10, marginTop: 6 }}
+          />
+          {selectedPlan ? (
+            <>
+              <Btn title={busy === `one_time:${selectedPlan.code}` ? 'Abriendo pago...' : `Pagar ${selectedPlan.name} (${planPeriodLabel(selectedPlan)})`} onPress={() => void pay('one_time')} disabled={!!busy} style={{ marginTop: 8, alignSelf: 'stretch' }} />
+              <Btn kind="ghost" title={busy === `recurring:${selectedPlan.code}` ? 'Abriendo débito automático...' : `Suscribirme a ${selectedPlan.name} (débito automático)`} onPress={() => void pay('recurring')} disabled={!!busy} style={{ marginTop: 10, alignSelf: 'stretch' }} />
+            </>
+          ) : null}
+        </View>
+      ) : null}
+
+      <Btn kind="ghost" title="Ya pagué / Reintentar" onPress={async () => { await refreshAccess(); await refreshMembership(); }} style={{ marginTop: 14, alignSelf: 'stretch' }} />
       <Btn kind="ghost" title="Cerrar sesión" onPress={signOut} style={{ marginTop: 10, alignSelf: 'stretch' }} />
-    </View>
+    </ScrollView>
   );
 }
-
 /* ---------- Datos del negocio (compartido por registro y completar perfil) ---------- */
 interface Draft { business: string; province: string; city: string; area: string; number: string }
 const emptyDraft: Draft = { business: '', province: '', city: '', area: '', number: '' };
 
 function validateDraft(d: Draft): { error?: string; phone?: string; province?: string } {
-  if (d.business.trim().length < 2) return { error: 'Escribí el nombre de tu negocio.' };
+  if (d.business.trim().length < 2) return { error: 'EscribÃ­ el nombre de tu negocio.' };
   const province = PROVINCES.find((p) => p.name === d.province.trim())?.name;
-  if (!province) return { error: 'Elegí tu provincia de la lista.' };
+  if (!province) return { error: 'ElegÃ­ tu provincia de la lista.' };
   const phone = normalizeArPhone(d.number);
-  if (!phone) return { error: 'Celular inválido. Ingresá tu número con código de área, ej: 381 4123456.' };
+  if (!phone) return { error: 'Celular invÃ¡lido. IngresÃ¡ tu nÃºmero con cÃ³digo de Ã¡rea, ej: 381 4123456.' };
   return { phone, province };
 }
 
@@ -284,16 +376,16 @@ function ProfileFields({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void 
   const useLocation = async () => {
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) return Alert.alert('Sin permiso', 'Podés elegir tu provincia a mano.');
+      if (!perm.granted) return Alert.alert('Sin permiso', 'PodÃ©s elegir tu provincia a mano.');
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const [g] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-      if (!g || g.isoCountryCode !== 'AR') return Alert.alert('Ubicación fuera de Argentina', 'Esta app es para negocios de Argentina. Elegí tu provincia a mano.');
+      if (!g || g.isoCountryCode !== 'AR') return Alert.alert('UbicaciÃ³n fuera de Argentina', 'Esta app es para negocios de Argentina. ElegÃ­ tu provincia a mano.');
       const prov = provinceFromRegion(g.region, g.city);
       if (!prov) return Alert.alert('No pudimos detectar la provincia', 'Elegila a mano.');
       const hint = PROVINCES.find((p) => p.name === prov);
       set({ province: prov, city: d.city || g.city || g.subregion || '', area: d.area || (hint ? hint.area : ''), number: d.number });
     } catch {
-      Alert.alert('No se pudo obtener la ubicación', 'Elegí tu provincia a mano.');
+      Alert.alert('No se pudo obtener la ubicaciÃ³n', 'ElegÃ­ tu provincia a mano.');
     }
   };
   return (
@@ -302,10 +394,10 @@ function ProfileFields({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void 
       <Text style={S.label}>Provincia</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
         <Btn kind="ghost" title={d.province || 'Elegir provincia'} onPress={() => setPick(true)} style={{ flex: 1 }} />
-        <Btn kind="ghost" title="Mi ubicación" icon={<MapPin size={16} color={C.text} />} onPress={useLocation} />
+        <Btn kind="ghost" title="Mi ubicaciÃ³n" icon={<MapPin size={16} color={C.text} />} onPress={useLocation} />
       </View>
       <Field label="Localidad" value={d.city} onChangeText={(v) => set({ city: v.slice(0, 80) })} />
-      <Field label="Celular (con código de área, sin 0 ni 15)" value={d.number} onChangeText={(v) => set({ number: v.replace(/[^\d\s-]/g, '').slice(0, 16) })} keyboardType="phone-pad" placeholder="Ej: 381 4123456" />
+      <Field label="Celular (con cÃ³digo de Ã¡rea, sin 0 ni 15)" value={d.number} onChangeText={(v) => set({ number: v.replace(/[^\d\s-]/g, '').slice(0, 16) })} keyboardType="phone-pad" placeholder="Ej: 381 4123456" />
       <Text style={[S.small, { marginTop: -8, marginBottom: 12 }]}>Se guarda con formato internacional para WhatsApp.</Text>
       <Sheet visible={pick} title="Provincia" onClose={() => setPick(false)}>
         {PROVINCES.map((p) => (
@@ -330,7 +422,7 @@ export function CompleteProfile() {
   const [busy, setBusy] = useState(false);
   const save = async () => {
     const v = validateDraft(d);
-    if (v.error || !profile) return Alert.alert('Revisá los datos', v.error);
+    if (v.error || !profile) return Alert.alert('RevisÃ¡ los datos', v.error);
     setBusy(true);
     const { data, error } = await supabase
       .from('profiles')
@@ -339,17 +431,17 @@ export function CompleteProfile() {
       .select('id')
       .maybeSingle();
     setBusy(false);
-    if (error) return Alert.alert('No se pudo guardar', `${error.message || 'Probá de nuevo.'}\n\nProvincia: ${v.province || '-'}\nCelular: ${v.phone || '-'}`);
-    if (!data) return Alert.alert('No se pudo guardar', 'No se encontró tu perfil. Cerrá sesión y volvé a entrar.');
+    if (error) return Alert.alert('No se pudo guardar', `${error.message || 'ProbÃ¡ de nuevo.'}\n\nProvincia: ${v.province || '-'}\nCelular: ${v.phone || '-'}`);
+    if (!data) return Alert.alert('No se pudo guardar', 'No se encontrÃ³ tu perfil. CerrÃ¡ sesiÃ³n y volvÃ© a entrar.');
     await refreshProfile();
   };
   return (
     <ScrollView style={S.screen} contentContainerStyle={{ padding: 20, paddingTop: 48 }} keyboardShouldPersistTaps="handled">
-      <Text style={S.h1}>Completá tu perfil</Text>
+      <Text style={S.h1}>CompletÃ¡ tu perfil</Text>
       <Text style={[S.sub, { marginVertical: 12 }]}>Necesitamos los datos de tu negocio para activar tu cuenta.</Text>
       <ProfileFields d={d} set={(p) => setD((c) => ({ ...c, ...p }))} />
       <Btn title={busy ? 'Guardando...' : 'Guardar'} onPress={save} />
-      <Btn kind="ghost" title="Cerrar sesión" onPress={signOut} style={{ marginTop: 10 }} />
+      <Btn kind="ghost" title="Cerrar sesiÃ³n" onPress={signOut} style={{ marginTop: 10 }} />
     </ScrollView>
   );
 }
@@ -366,12 +458,12 @@ export default function AuthScreen() {
   const [lockUntil, setLockUntil] = useState(0);
 
   if (!cloudConfigured) {
-    return <Centered><Text style={S.h2}>Servicio en la nube sin configurar</Text><Text style={[S.sub, { textAlign: 'center', marginTop: 8 }]}>Completá la configuración (ver README) y generá la app de nuevo.</Text></Centered>;
+    return <Centered><Text style={S.h2}>Servicio en la nube sin configurar</Text><Text style={[S.sub, { textAlign: 'center', marginTop: 8 }]}>CompletÃ¡ la configuraciÃ³n (ver README) y generÃ¡ la app de nuevo.</Text></Centered>;
   }
 
   const login = async () => {
-    if (Date.now() < lockUntil) return Alert.alert('Demasiados intentos', `Esperá ${Math.ceil((lockUntil - Date.now()) / 1000)} segundos.`);
-    if (!isEmail(email) || !pw) return Alert.alert('Revisá los datos', 'Ingresá tu mail y contraseña.');
+    if (Date.now() < lockUntil) return Alert.alert('Demasiados intentos', `EsperÃ¡ ${Math.ceil((lockUntil - Date.now()) / 1000)} segundos.`);
+    if (!isEmail(email) || !pw) return Alert.alert('RevisÃ¡ los datos', 'IngresÃ¡ tu mail y contraseÃ±a.');
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: pw });
     setBusy(false);
@@ -379,42 +471,72 @@ export default function AuthScreen() {
       const n = fails + 1;
       setFails(n);
       if (n >= 5) { setLockUntil(Date.now() + 60000 * Math.min(n - 4, 5)); }
-      return Alert.alert('No se pudo ingresar', 'Mail o contraseña incorrectos.'); // mensaje genérico a propósito
+      return Alert.alert('No se pudo ingresar', 'Mail o contraseÃ±a incorrectos.'); // mensaje genÃ©rico a propÃ³sito
     }
     setFails(0);
   };
 
   const register = async () => {
-    if (!isEmail(email)) return Alert.alert('Revisá los datos', 'Ingresá un mail válido.');
+    if (!isEmail(email)) return Alert.alert('RevisÃ¡ los datos', 'IngresÃ¡ un mail vÃ¡lido.');
     const pp = passwordProblem(pw);
-    if (pp) return Alert.alert('Contraseña débil', pp);
-    if (pw !== pw2) return Alert.alert('Revisá los datos', 'Las contraseñas no coinciden.');
+    if (pp) return Alert.alert('ContraseÃ±a dÃ©bil', pp);
+    if (pw !== pw2) return Alert.alert('RevisÃ¡ los datos', 'Las contraseÃ±as no coinciden.');
     const v = validateDraft(d);
-    if (v.error) return Alert.alert('Revisá los datos', v.error);
+    if (v.error) return Alert.alert('RevisÃ¡ los datos', v.error);
     setBusy(true);
     const { data, error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(), password: pw,
       options: { data: { business_name: d.business.trim(), phone: v.phone, province: v.province, city: d.city.trim() } },
     });
     setBusy(false);
-    if (error) return Alert.alert('No se pudo registrar', 'Probá con otro mail o revisá los datos.');
-    if (!data.session) Alert.alert('Revisá tu mail', 'Te enviamos un enlace para confirmar la cuenta. Después iniciá sesión.');
+    if (error) return Alert.alert('No se pudo registrar', 'ProbÃ¡ con otro mail o revisÃ¡ los datos.');
+    if (!data.session) Alert.alert('RevisÃ¡ tu mail', 'Te enviamos un enlace para confirmar la cuenta. DespuÃ©s iniciÃ¡ sesiÃ³n.');
   };
 
   const google = async () => {
     try {
       const redirectTo = Linking.createURL('auth-callback');
-      const { data, error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true } });
-      if (error || !data.url) return Alert.alert('No se pudo abrir Google');
-      const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-      if (res.type !== 'success') return;
-      const frag = new URLSearchParams(res.url.split('#')[1] || '');
-      const at = frag.get('access_token'); const rt = frag.get('refresh_token');
-      if (at && rt) { await supabase.auth.setSession({ access_token: at, refresh_token: rt }); return; }
-      const code = new URLSearchParams(res.url.split('?')[1] || '').get('code');
-      if (code) await supabase.auth.exchangeCodeForSession(code);
-    } catch {
-      Alert.alert('No se pudo iniciar sesión con Google');
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
+      });
+      if (error || !data?.url) {
+        console.warn('[auth.google.start]', error?.message || error);
+        return Alert.alert('No se pudo abrir Google', error?.message || 'Revisá la configuración de Google/Supabase.');
+      }
+      const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo, { showInRecents: true });
+      if (res.type !== 'success' || !res.url) {
+        if (res.type !== 'cancel' && res.type !== 'dismiss') console.warn('[auth.google.browser]', res);
+        return;
+      }
+      const incoming = res.url;
+      const hash = incoming.includes('#') ? incoming.split('#')[1] : '';
+      const query = incoming.includes('?') ? incoming.split('?')[1].split('#')[0] : '';
+      const frag = new URLSearchParams(hash);
+      const qp = new URLSearchParams(query);
+      const oauthErr = frag.get('error_description') || qp.get('error_description') || frag.get('error') || qp.get('error');
+      if (oauthErr) {
+        console.warn('[auth.google.callback]', oauthErr, incoming);
+        return Alert.alert('No se pudo iniciar sesión con Google', decodeURIComponent(oauthErr.replace(/\+/g, ' ')));
+      }
+      const at = frag.get('access_token') || qp.get('access_token');
+      const rt = frag.get('refresh_token') || qp.get('refresh_token');
+      if (at && rt) {
+        const { error: setErr } = await supabase.auth.setSession({ access_token: at, refresh_token: rt });
+        if (setErr) throw setErr;
+        return;
+      }
+      const code = qp.get('code') || frag.get('code');
+      if (code) {
+        const { error: exErr } = await supabase.auth.exchangeCodeForSession(code);
+        if (exErr) throw exErr;
+        return;
+      }
+      console.warn('[auth.google.callback.empty]', incoming);
+      Alert.alert('No se pudo completar el inicio de sesión', 'Google volvió sin sesión. Verificá la Redirect URL estudiounas://auth-callback en Supabase.');
+    } catch (e: any) {
+      console.warn('[auth.google]', e?.message || e);
+      Alert.alert('No se pudo iniciar sesión con Google', e?.message || 'Intentá de nuevo.');
     }
   };
 
@@ -447,6 +569,10 @@ export default function AuthScreen() {
     </KeyboardAvoidingView>
   );
 }
+
+
+
+
 
 
 

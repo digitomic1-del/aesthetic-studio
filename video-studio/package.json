@@ -1,0 +1,16 @@
+﻿{
+  "name": "estudio-unas-video-studio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "capture": "node src/capture-real.mjs",
+    "render": "node src/render.mjs",
+    "render:pilot": "node src/render.mjs --from=1 --to=3",
+    "render:all": "node src/render.mjs --all",
+    "verify": "node src/verify.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.56.1"
+  }
+}

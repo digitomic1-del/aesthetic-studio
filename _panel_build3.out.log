@@ -1,0 +1,136 @@
+
+> appcommand-center@0.1.0 build
+> next build
+
+   ▲ Next.js 15.5.31
+   - Environments: .env.local
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 20.8s
+   Linting and checking validity of types ...
+
+./src/app/api/app/access/route.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/app/api/app/deposits/refund/route.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/app/api/app/subscription/cancel/route.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/app/api/booking/availability/route.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/app/api/booking/request/route.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/app/dashboard/CommandCenter.tsx
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+127:6  Warning: React Hook useMemo has a missing dependency: 'isRisk'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+129:66  Warning: React Hook useMemo has a missing dependency: 'isRisk'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/app/dashboard/layout.tsx
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+5:42  Warning: 'formatARS' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./src/app/dashboard/memberships/page.tsx
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/app/dashboard/monetization/SponsorEditor.tsx
+25:10  Warning: 'msg' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+26:10  Warning: 'pending' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./src/app/dashboard/versions/page.tsx
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/app/download/DownloadClient.tsx
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/app/reservar/[slug]/page.tsx
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/lib/app-membership-admin.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/lib/booking-profile-cache.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/lib/booking-validation.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/lib/membership-events.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/lib/mp.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/lib/supabase/middleware.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+
+./src/lib/v14-actions.ts
+1:1  Warning: Unexpected Unicode BOM (Byte Order Mark).  unicode-bom
+19:10  Warning: 'normalizeUrl' is defined but never used.  @typescript-eslint/no-unused-vars
+
+info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/api-reference/config/eslint#disabling-rules
+   Collecting page data ...
+   Generating static pages (0/36) ...
+   Generating static pages (9/36) 
+   Generating static pages (18/36) 
+   Generating static pages (27/36) 
+ ✓ Generating static pages (36/36)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                      206 B         103 kB
+├ ○ /_not-found                             1 kB         104 kB
+├ ƒ /api/ai                                206 B         103 kB
+├ ƒ /api/app-releases/upload               206 B         103 kB
+├ ƒ /api/app/access                        206 B         103 kB
+├ ƒ /api/app/checkout                      206 B         103 kB
+├ ƒ /api/app/deposits/refund               206 B         103 kB
+├ ƒ /api/app/subscription/cancel           206 B         103 kB
+├ ƒ /api/booking/availability              206 B         103 kB
+├ ƒ /api/booking/notify-confirmed          206 B         103 kB
+├ ƒ /api/booking/profile                   206 B         103 kB
+├ ƒ /api/booking/request                   206 B         103 kB
+├ ƒ /api/booking/track-sponsor             206 B         103 kB
+├ ƒ /api/mp/cancel-subscription            206 B         103 kB
+├ ƒ /api/mp/checkout                       206 B         103 kB
+├ ƒ /api/mp/webhook                        206 B         103 kB
+├ ƒ /api/telemetry/crash                   206 B         103 kB
+├ ƒ /api/telemetry/event                   206 B         103 kB
+├ ƒ /api/telemetry/heartbeat               206 B         103 kB
+├ ƒ /api/webhooks/release-sync             206 B         103 kB
+├ ○ /arrepentimiento                       206 B         103 kB
+├ ƒ /auth/callback                         206 B         103 kB
+├ ƒ /command-center/memberships            206 B         103 kB
+├ ƒ /command-center/versions               206 B         103 kB
+├ ƒ /dashboard                             179 B         106 kB
+├ ƒ /dashboard/assistant                   206 B         103 kB
+├ ƒ /dashboard/billing                     206 B         103 kB
+├ ƒ /dashboard/devices/[id]                179 B         106 kB
+├ ƒ /dashboard/memberships               8.12 kB         111 kB
+├ ƒ /dashboard/monetization              3.54 kB         106 kB
+├ ƒ /dashboard/pc                        3.67 kB         177 kB
+├ ƒ /dashboard/planes                      206 B         103 kB
+├ ƒ /dashboard/releases                  3.14 kB         180 kB
+├ ƒ /dashboard/security                    206 B         103 kB
+├ ƒ /dashboard/services                    179 B         106 kB
+├ ƒ /dashboard/versions                    179 B         106 kB
+├ ○ /download                             1.8 kB         105 kB
+├ ○ /login                               2.64 kB         176 kB
+├ ○ /privacy                               206 B         103 kB
+├ ƒ /reservar/[slug]                     7.77 kB         177 kB
+└ ○ /terms                                 206 B         103 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/1255-938ff32cf2158a6c.js      46.6 kB
+  ├ chunks/4bd1b696-f785427dddbba9fb.js  54.2 kB
+  └ other shared chunks (total)             2 kB
+
+
+ƒ Middleware                             96.7 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

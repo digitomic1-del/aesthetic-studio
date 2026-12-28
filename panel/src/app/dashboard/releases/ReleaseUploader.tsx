@@ -14,6 +14,7 @@ export default function ReleaseUploader({ apps, initialAppId }: { apps: AppOptio
   const [notes, setNotes] = useState("");
   const [minSupported, setMinSupported] = useState("");
   const [forceUpdate, setForceUpdate] = useState(false);
+  const [isMandatory, setIsMandatory] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -35,6 +36,7 @@ export default function ReleaseUploader({ apps, initialAppId }: { apps: AppOptio
       data.set("release_notes", notes.trim());
       data.set("min_supported_version", minSupported.trim());
       data.set("force_update", forceUpdate ? "true" : "false");
+      data.set("is_mandatory", isMandatory ? "true" : "false");
       data.set("file", file);
       const res = await fetch("/api/app-releases/upload", { method: "POST", body: data });
       const json = await res.json().catch(() => ({}));
@@ -81,6 +83,7 @@ export default function ReleaseUploader({ apps, initialAppId }: { apps: AppOptio
       </div>
       <div><label className="label">Notas</label><textarea className="input min-h-[90px]" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="- Fix access session refresh" /></div>
       <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={forceUpdate} onChange={(e) => setForceUpdate(e.target.checked)} /> Forzar actualización</label>
+      <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={isMandatory} onChange={(e) => setIsMandatory(e.target.checked)} /> OTA obligatoria (bloquear apps debajo de esta versión)</label>
       <button className="btn-primary" disabled={busy}>{busy ? "Subiendo..." : "Subir APK y publicar"}</button>
       {message && <div className="text-sm text-muted">{message}</div>}
     </form>

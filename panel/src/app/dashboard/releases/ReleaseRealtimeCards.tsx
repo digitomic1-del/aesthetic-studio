@@ -18,6 +18,7 @@ type ReleaseRow = {
   ota_update_id?: string | null;
   release_type?: string | null;
   is_active?: boolean | null;
+  is_mandatory?: boolean | null;
 };
 
 function normalize(r: ReleaseRow | null | undefined): ReleaseRow | null {
@@ -107,7 +108,10 @@ export default function ReleaseRealtimeCards({ appId, initialReleases }: { appId
                   <div className="text-xs text-muted mt-1">Versión: <span className="text-text">{version}</span></div>
                   <div className="text-xs text-muted">Estado: {apkUrl ? "Lista para descargar" : "Sin APK publicada"}</div>
                 </div>
-                <span className={`badge ${apkUrl ? "border-cyan-500/30 text-cyan-300 bg-cyan-500/10" : "border-white/10 text-muted"}`}>{r?.release_type || (env === "developer" ? "dev" : "prod")}</span>
+                <div className="flex flex-col items-end gap-1">
+                  <span className={`badge ${apkUrl ? "border-cyan-500/30 text-cyan-300 bg-cyan-500/10" : "border-white/10 text-muted"}`}>{r?.release_type || (env === "developer" ? "dev" : "prod")}</span>
+                  {r?.is_mandatory ? <span className="badge border-red-500/30 text-red-300 bg-red-500/10">Obligatoria</span> : null}
+                </div>
               </div>
 
               {apkUrl ? (
