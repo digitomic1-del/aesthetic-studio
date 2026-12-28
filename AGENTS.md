@@ -17,11 +17,10 @@ npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add - reso
 npx expo start              # start the dev server
 npx expo lint               # lint
 npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+npm run verify:all          # VERIFICACIÓN INTEGRAL OBLIGATORIA (App + Panel + Prod Health + Supabase)
 ```
 
-Run lint and typecheck before declaring any task done.
+**Regla obligatoria:** Corre siempre `npm run verify:all` antes de dar por terminada cualquier modificación en el panel, la app o Supabase.
 
 ## Navigation & Routing
 

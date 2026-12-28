@@ -1,0 +1,49 @@
+import { execSync } from "child_process";
+
+console.log("=== INICIANDO VERIFICACIÓN INTEGRAL (verify:all) ===");
+
+function run(cmd, cwd = process.cwd()) {
+  console.log(`\n> [EXEC] ${cmd} (en ${cwd})`);
+  execSync(cmd, { stdio: "inherit", cwd });
+}
+
+try {
+  // 1. App Expo
+  console.log("\n--- 1. Validando App Expo (TypeScript & Lint) ---");
+  run("npx tsc --noEmit");
+  run("npx expo lint");
+
+  // 2. Panel Next.js
+  console.log("\n--- 2. Validando Panel Next.js (Build & Typecheck) ---");
+  run("npm run build", "./panel");
+
+  // 3. Salud de Producción Vercel
+  console.log("\n--- 3. Verificando endpoints en producción (https://panel-five-ecru.vercel.app) ---");
+  const panelUrl = "https://panel-five-ecru.vercel.app";
+  
+  async function checkEndpoint(path, expectedStatus) {
+    try {
+      const res = await fetch(`${panelUrl}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      console.log(`  GET/POST ${path} -> Status: ${res.status} (Esperado: ${expectedStatus})`);
+      if (res.status === 500) {
+        throw new Error(`Endpoint ${path} devolvió error 500 (Server Error).`);
+      }
+    } catch (e) {
+      console.error(`  Error probando ${path}:`, e.message);
+      throw e;
+    }
+  }
+
+  await checkEndpoint("/api/app/access", 401);
+  await checkEndpoint("/api/app/checkout", 401);
+  await checkEndpoint("/api/mp/webhook", 400);
+
+  // 4. Supabase SSOT
+  console.log("\n--- 4. Verificando Supabase SSOT (app_plans) ---");
+  run("npx supabase db query \"select code, name, price from public.app_plans order by sort_order asc;\" --remote --read-only");
+
+  console.log("\n=== VERIFICACIÓN INTEGRAL COMPLETADA CON ÉXITO ===");
+} catch (err) {
+  console.error("\n❌ ERROR EN VERIFICACIÓN INTEGRAL:", err?.message || err);
+  process.exit(1);
+}

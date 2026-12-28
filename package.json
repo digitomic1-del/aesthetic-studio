@@ -53,7 +53,8 @@
     "sync:expo": "node scripts/sync-platforms.mjs sync --platforms expo --reason manual",
     "sync:cloudflare": "node scripts/sync-platforms.mjs sync --platforms cloudflare --reason manual",
     "compliance:sync": "node scripts/audit-privacy-security.mjs --sync",
-    "compliance:check": "node scripts/audit-privacy-security.mjs --check"
+    "compliance:check": "node scripts/audit-privacy-security.mjs --check",
+    "verify:all": "node scripts/verify-all.mjs"
   },
   "private": true,
   "expo": {
