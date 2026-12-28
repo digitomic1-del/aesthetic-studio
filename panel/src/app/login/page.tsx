@@ -14,9 +14,11 @@ export default function LoginPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setMsg(null);
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPassword = password.trim();
     const fn = mode === "login"
-      ? supabase.auth.signInWithPassword({ email, password })
-      : supabase.auth.signUp({ email, password });
+      ? supabase.auth.signInWithPassword({ email: cleanEmail, password: cleanPassword })
+      : supabase.auth.signUp({ email: cleanEmail, password: cleanPassword });
     const { data, error } = await fn;
     setLoading(false);
     if (error) { setMsg(error.message); return; }
