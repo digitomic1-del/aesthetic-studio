@@ -170,7 +170,7 @@ function AuthenticatedApp() {
   return (
     <DataCtx.Provider value={ctx}>
       <RequestsProvider>
-        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, ...(Platform.OS === 'web' ? { maxWidth: 680, width: '100%', alignSelf: 'center', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 24, borderLeftWidth: 1, borderRightWidth: 1, borderColor: C.border } : {}) }} edges={['top', 'bottom']}>
           <StatusBar barStyle="light-content" />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingTop: 10 }}>
             <Text style={{ color: C.text, fontSize: 13, fontWeight: '700', letterSpacing: 3 }}>AESTHETIC</Text>

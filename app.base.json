@@ -81,6 +81,16 @@
       }
     },
     "scheme": "estudiounas",
-    "icon": "./assets/icon.png"
+    "icon": "./assets/icon.png",
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/icon.png",
+      "name": "Aesthetic Studio - Mostrador Web",
+      "shortName": "AestheticStudio",
+      "display": "standalone",
+      "backgroundColor": "#181416",
+      "themeColor": "#D89AAC"
+    }
   }
 }
