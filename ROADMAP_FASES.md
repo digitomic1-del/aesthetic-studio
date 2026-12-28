@@ -29,5 +29,24 @@ Este documento conserva la estructura completa de las fases implementadas y sirv
 
 ---
 
-## PRÓXIMAS FASES (FASE 4+ — EN PLANIFICACIÓN)
-- Toda nueva mejora debe registrarse aquí, mantener `app_plans` y la configuración del panel como Fuente Única de Verdad (SSOT), y consolidarse en migraciones SQL idempotentes (`v2_4_...`) siguiendo el orden estricto (`CREATE TABLE` -> `ALTER TABLE` -> `Constraints/Triggers` -> `RLS/RPCs`).
+## FASE 4: Aesthetic Studio Web / PC Mostrador (COMPLETADA)
+- Soporte PWA responsive de escritorio (`app.base.json`, vista centrada en web).
+- Compatibilidad multiplataforma y build web (`npm run build:web`).
+
+## FASE 5: Portal Público de Turnos + WhatsApp $0 (COMPLETADA)
+- Portal de reservas por estudio (`/reservar/[slug]`) validado contra `app_plans.online_booking_enabled`.
+- Concurrencia atómica anti-doble reserva y huso horario estricto (`America/Argentina/Tucuman`).
+- Botones de recordatorio y confirmación por WhatsApp a costo $0 (`wa.me`).
+
+## FASE 6: Consentimientos Digitales + IA Estética Gratuita (COMPLETADA)
+- Compresión automática de imágenes en cliente (<150 KB) para proteger Supabase Storage.
+- Consentimientos informados con firma digital táctil (`client_consents`).
+- Asistente de IA con rotación automática de proveedores gratuitos (`GEMINI`, `GROQ`, `MISTRAL`, `OPENROUTER`) y fallback local.
+
+## FASE 7: Rentabilidad Real, Ciclo Completo de Suscripciones y OTA (COMPLETADA)
+- Cálculo de ganancia neta por turno/servicio con congelamiento de precios históricos y liquidación de comisiones (`advanced_reports`).
+- Ciclo completo de suscripciones (actualización de precios en preapprovals de MP, prevención de doble cobro en upgrades/downgrades, gracia y autogestión).
+- Suite de verificación integral automática (`npm run verify:all`).
+
+## PRÓXIMAS FASES (FASE 8+ — PROTOCOLO DE EXPANSIÓN)
+- Toda nueva mejora debe registrarse aquí, mantener `app_plans` como SSOT, asegurar gasto $0, reutilizar código existente y correr obligatoriamente `npm run verify:all` antes de cerrar.

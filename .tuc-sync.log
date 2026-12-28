@@ -417,3 +417,15 @@
 2026-12-28 15:31:01 KEEP EJECUTAR_RESTAURACION.bat
 2026-12-28 15:31:01 KEEP CUENTAS_Y_SERVICIOS.md
 2026-12-28 15:31:01 OK sync completo en D:\RESPALDO_DEV_MIGRACION
+2026-12-28 15:48:46 OK robocopy estudio-unas exit=1
+2026-12-28 15:48:46 OK robocopy estudio-unas exit=1
+2026-12-28 15:48:46 OK robocopy scripts exit=0
+2026-12-28 15:48:46 OK robocopy scripts exit=0
+2026-12-28 15:48:47 OK robocopy src exit=0
+2026-12-28 15:48:47 OK robocopy src exit=0
+2026-12-28 15:48:57 WARN npm globals: No se puede leer la secuencia.
+2026-12-28 15:48:58 ERROR El proceso no puede obtener acceso al archivo 'D:\RESPALDO_DEV_MIGRACION\Config_Sistema\ULTIMO_RESPALDO.txt' porque está siendo utilizado en otro proceso.
+2026-12-28 15:48:58 KEEP INSTALAR_EN_NUEVA_PC.ps1
+2026-12-28 15:48:58 KEEP EJECUTAR_RESTAURACION.bat
+2026-12-28 15:48:58 KEEP CUENTAS_Y_SERVICIOS.md
+2026-12-28 15:48:58 OK sync completo en D:\RESPALDO_DEV_MIGRACION
