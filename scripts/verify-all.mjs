@@ -36,6 +36,7 @@ try {
 
   await checkEndpoint("/api/app/access", 401);
   await checkEndpoint("/api/app/checkout", 401);
+  await checkEndpoint("/api/app/ai-assistant", 401);
   await checkEndpoint("/api/mp/webhook", 400);
 
   // 4. Supabase SSOT
