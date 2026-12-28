@@ -12,15 +12,13 @@ import { supabase } from './cloud';
 
 import { AuthCtx } from './auth';
 
-import { SITE_URL, SUPABASE_URL } from './config';
+import { SITE_URL, SUPABASE_URL, PANEL_URL } from './config';
 
 import { S, DataCtx, Btn, Sheet } from './ui';
 
 import { Client, JobItem, StaffMember, listClients, listJobs, listServices, listStaff, saveClient, createJob, updateJob, getJobServiceIds, findScheduleConflict } from './db';
 
 import { enableReminders, scheduleJobReminders } from './notifications';
-
-const PANEL_URL = 'https://panel-five-ecru.vercel.app';
 
 
 

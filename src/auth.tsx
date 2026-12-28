@@ -260,14 +260,17 @@ function BlockedAccess({ detail }: { detail?: string }) {
     : r === 'offline' || r === 'offline_network' ? 'Sin conexión y sin verificación vigente. Reconectá para validar tu acceso.'
     : r === 'pending_payment' ? 'Tu membresía todavía no está activa. Elegí un plan y completá el pago para activar la app.'
     : 'No tenés una membresía activa. Elegí un plan para continuar.';
-  const blockedReasons = ['session_expired', 'unauthorized', 'missing_session', 'version_blocked', 'update_required', 'kill_switch', 'disabled', 'device_limit_reached', 'device_blocked', 'membership_inactive', 'offline', 'offline_network'];
-  const canPay = !blockedReasons.includes(String(r));
+  const hardBlockedReasons = ['disabled', 'device_blocked', 'kill_switch', 'version_blocked', 'update_required'];
+  const canPay = !hardBlockedReasons.includes(String(r));
+  const [loadKey, setLoadKey] = useState(0);
+  const reloadPlans = () => setLoadKey((k) => k + 1);
 
   useEffect(() => {
     if (!canPay) return;
     let alive = true;
     void (async () => {
       setPlansLoading(true);
+      setPlansError('');
       try {
         const rows = await fetchActivePlans();
         if (!alive) return;
@@ -275,7 +278,6 @@ function BlockedAccess({ detail }: { detail?: string }) {
         const current = String(membership?.plan_code || '').trim();
         const preferred = rows.find((p) => p.code === current)?.code || rows[0]?.code || '';
         setSelected((prev) => prev || preferred);
-        setPlansError('');
       } catch (e: any) {
         if (alive) setPlansError(e?.message || 'No se pudieron cargar los planes.');
       } finally {
@@ -283,7 +285,7 @@ function BlockedAccess({ detail }: { detail?: string }) {
       }
     })();
     return () => { alive = false; };
-  }, [canPay, membership?.plan_code]);
+  }, [canPay, membership?.plan_code, loadKey]);
 
   const selectedPlan = plans.find((p) => p.code === selected) || null;
   const pay = async (type: 'one_time' | 'recurring') => {
@@ -315,9 +317,19 @@ function BlockedAccess({ detail }: { detail?: string }) {
       {canPay ? (
         <View style={{ marginTop: 18 }}>
           <Text style={S.label}>Elegí tu plan</Text>
-          {plansLoading ? <ActivityIndicator color={C.accent} /> : null}
-          {plansError ? <Text style={[S.small, { color: '#f59e0b', marginBottom: 8 }]}>{plansError}</Text> : null}
-          {!plansLoading && !plans.length ? <Text style={S.small}>No hay planes activos cargados. Pedile al administrador que active planes en AppCommand Center.</Text> : null}
+          {plansLoading ? <ActivityIndicator color={C.accent} style={{ marginVertical: 10 }} /> : null}
+          {plansError ? (
+            <View style={{ marginBottom: 12 }}>
+              <Text style={[S.small, { color: '#f59e0b', marginBottom: 6 }]}>{plansError}</Text>
+              <Btn kind="ghost" title="Reintentar cargar planes" onPress={reloadPlans} style={{ alignSelf: 'stretch' }} />
+            </View>
+          ) : null}
+          {!plansLoading && !plans.length && !plansError ? (
+            <View style={{ marginBottom: 12 }}>
+              <Text style={[S.small, { marginBottom: 6 }]}>No hay planes activos cargados.</Text>
+              <Btn kind="ghost" title="Reintentar cargar planes" onPress={reloadPlans} style={{ alignSelf: 'stretch' }} />
+            </View>
+          ) : null}
           {plans.map((p) => {
             const active = selected === p.code;
             return (
