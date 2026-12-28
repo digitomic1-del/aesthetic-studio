@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { View, Text, SectionList, TouchableOpacity, Alert, Image } from 'react-native';
+import { View, Text, SectionList, TouchableOpacity, Alert, Image, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Plus, Camera, Image as ImageIcon, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { C } from '../theme';
@@ -29,10 +29,29 @@ export function JobRow({ job, onPress }: { job: JobItem; onPress: () => void }) 
 export function JobDetail({ job, onClose, onEdit }: { job: JobItem | null; onClose: () => void; onEdit?: (job: JobItem) => void }) {
   const { bump } = useContext(DataCtx);
   const [svcs, setSvcs] = useState<{ name: string; price: number }[]>([]);
+  const [clientPhone, setClientPhone] = useState<string>('');
+
   useEffect(() => {
-    if (job) getJobServices(job.id).then(setSvcs);
+    if (job) {
+      getJobServices(job.id).then(setSvcs);
+      if (job.client_id) {
+        listClients().then((clients) => {
+          const found = clients.find((c) => c.id === job.client_id);
+          if (found?.phone) setClientPhone(found.phone);
+        });
+      }
+    }
   }, [job]);
+
   if (!job) return null;
+
+  const openWhatsApp = (msg: string) => {
+    if (!clientPhone) return Alert.alert('Sin teléfono', 'Esta clienta no tiene número de WhatsApp registrado.');
+    const phone = clientPhone.replace(/\D/g, '');
+    const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+    Linking.openURL(url).catch(() => Alert.alert('Error', 'No se pudo abrir WhatsApp.'));
+  };
+
   const confirmVoid = () =>
     Alert.alert('Anular', 'Podés deshacerlo durante 1 hora; después desaparece de la lista. Se devuelve al stock lo descontado y deja de contar en el balance.', [
       { text: 'Cancelar', style: 'cancel' },
@@ -73,6 +92,14 @@ export function JobDetail({ job, onClose, onEdit }: { job: JobItem | null; onClo
         <View style={S.card}>
           <Text style={S.label}>Detalles</Text>
           <Text style={{ color: C.text, lineHeight: 21 }}>{job.details}</Text>
+        </View>
+      ) : null}
+      {clientPhone ? (
+        <View style={[S.card, { gap: 8 }]}>
+          <Text style={S.label}>WhatsApp / Recordatorios ($0)</Text>
+          <Btn kind="ghost" title="📲 Confirmar turno por WhatsApp" onPress={() => openWhatsApp(`¡Hola ${job.client_name || 'clienta'}! Te escribimos de Aesthetic Studio para confirmarte tu turno el ${fmtDT(job.date)}. ¡Te esperamos!`)} />
+          <Btn kind="ghost" title="⏰ Recordatorio 24h por WhatsApp" onPress={() => openWhatsApp(`¡Hola ${job.client_name || 'clienta'}! Te recordamos tu turno en Aesthetic Studio para mañana a las ${fmtDT(job.date)}. ¡Por favor avísanos si necesitas reprogramar!`)} />
+          <Btn kind="ghost" title="🔄 Aviso de reprogramación" onPress={() => openWhatsApp(`¡Hola ${job.client_name || 'clienta'}! Queremos coordinar la reprogramación de tu turno agendado en Aesthetic Studio. ¿Qué horario te queda cómodo?`)} />
         </View>
       ) : null}
     </Sheet>
