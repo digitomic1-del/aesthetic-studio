@@ -15,7 +15,8 @@ function baseUrl(req: NextRequest) {
 }
 
 function err(message: string, status = 400, extra: Record<string, unknown> = {}) {
-  return NextResponse.json({ ok: false, error: message, ...extra }, { status });
+  console.error(`[app/checkout error] status=${status} message="${message}"`, extra);
+  return NextResponse.json({ ok: false, error: extra.reason || "checkout_error", message, ...extra }, { status });
 }
 
 function planDurationDays(plan: any, cfg: any) {

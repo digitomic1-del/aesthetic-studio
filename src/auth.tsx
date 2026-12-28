@@ -293,8 +293,8 @@ function BlockedAccess({ detail }: { detail?: string }) {
       await createMembershipCheckout(type, selectedPlan.code, coupon);
       await refreshMembership();
     } catch (e: any) {
-      console.warn('[paywall.checkout]', e);
-      Alert.alert('No se pudo iniciar el pago', e?.message || 'Intentá de nuevo.');
+      console.warn('[paywall.checkout error]', e);
+      Alert.alert('Aviso de pago', e?.message || 'No se pudo iniciar el pago. Intentá de nuevo.');
     } finally {
       setBusy(null);
     }

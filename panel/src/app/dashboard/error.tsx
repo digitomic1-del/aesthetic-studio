@@ -1,6 +1,7 @@
 "use client";
 
-export default function DashboardError({ reset }: { error: Error & { digest: string | undefined }; reset: () => void }) {
+export default function DashboardError({ error, reset }: { error: Error & { digest: string | undefined }; reset: () => void }) {
+  console.error("[DashboardError boundary]", error);
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
       <div className="card">

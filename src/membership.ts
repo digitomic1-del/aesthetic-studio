@@ -145,11 +145,11 @@ export async function createMembershipCheckout(type: "one_time" | "recurring", p
   }
   const json = await res.json().catch(() => ({} as any));
   if (!res.ok || !json?.url) {
-    const detail = typeof json?.error === "string" ? json.error : json?.message || json?.details || "";
+    const detail = typeof json?.message === "string" ? json.message : typeof json?.error === "string" ? json.error : json?.details || "";
     const reason = typeof json?.reason === "string" ? json.reason : "";
     const msg = detail || reason || `HTTP ${res.status}`;
-    console.warn("[membership.checkout]", { status: res.status, type, planCode, json });
-    throw new Error(`No se pudo iniciar el pago: ${msg}`);
+    console.warn("[membership.checkout error response]", { status: res.status, type, planCode, json });
+    throw new Error(msg);
   }
   await Linking.openURL(String(json.url));
 }
