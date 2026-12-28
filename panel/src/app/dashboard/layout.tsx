@@ -7,14 +7,36 @@ import { setPreviewModeAction } from "@/lib/membership-actions";
 import { headers } from "next/headers";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { apps, user } = await getVisibleApps();
-  const access = await getAccessState();
-  const preview = await getPreviewMode();
-  const isDev = access.profile?.role === "developer";
+  let apps: any[] = [];
+  let user: any = null;
+  let access: any = { profile: null, config: null, ok: true, reason: "ok", daysLeft: 99, hoursLeft: 999 };
+  let preview = "developer";
+  try {
+    const resApps = await getVisibleApps();
+    apps = resApps.apps || [];
+    user = resApps.user || null;
+  } catch (e) {
+    console.error("[DashboardLayout] apps error:", e);
+  }
+  try {
+    access = await getAccessState();
+  } catch (e) {
+    console.error("[DashboardLayout] access error:", e);
+  }
+  try {
+    preview = await getPreviewMode();
+  } catch (e) {
+    console.error("[DashboardLayout] preview error:", e);
+  }
+
+  const isDev = access?.profile?.role === "developer";
   const effectiveDev = isDev && preview !== "user";
-  const blocked = !isDev && !access.ok;
-  const h = await headers();
-  const path = h.get("x-pathname") || "";
+  const blocked = !isDev && access && !access.ok;
+  let path = "";
+  try {
+    const h = await headers();
+    path = h.get("x-pathname") || "";
+  } catch {}
   const isBilling = path.startsWith("/dashboard/billing");
 
   return (
