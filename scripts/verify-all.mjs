@@ -43,6 +43,19 @@ try {
   await checkEndpoint("/api/app/ai-assistant", 401);
   await checkEndpoint("/api/mp/webhook", 200);
 
+  // 3.5. Verificación de Cabeceras HTTP de Seguridad
+  console.log("\n--- 3.5. Verificando cabeceras HTTP de seguridad ---");
+  const headRes = await fetch(panelUrl, { method: "HEAD" });
+  const hsts = headRes.headers.get("strict-transport-security");
+  const xfo = headRes.headers.get("x-frame-options");
+  const xcto = headRes.headers.get("x-content-type-options");
+  console.log(`  HSTS: ${hsts || "falta"}`);
+  console.log(`  X-Frame-Options: ${xfo || "falta"}`);
+  console.log(`  X-Content-Type-Options: ${xcto || "falta"}`);
+  if (!xfo || !xcto) {
+    throw new Error("Faltan cabeceras críticas de seguridad en producción.");
+  }
+
   // 4. Supabase SSOT
   console.log("\n--- 4. Verificando Supabase SSOT (app_plans) ---");
   run("npx supabase db query \"select code, name, price from public.app_plans order by sort_order asc;\" --remote --read-only");

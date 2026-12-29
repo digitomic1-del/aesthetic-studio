@@ -66,7 +66,7 @@ async function postAccess(token: string, deviceId: string, appVersion: string): 
 
 async function offlineFallback(userId: string | undefined, reason: string): Promise<AppAccess> {
   if (!userId) return { ok: false, blocked: true, reason, access: reason, message: "Sin conexión y sin verificación previa." };
-  const cached = evaluateOfflineAccess(await loadAccessSnapshot(userId));
+  const cached = await evaluateOfflineAccess(await loadAccessSnapshot(userId));
   if (cached) return cached;
   return { ok: false, blocked: true, reason, access: reason, message: "Sin conexión. Tu verificación de acceso venció; reconectá para validar." };
 }
