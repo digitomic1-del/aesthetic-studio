@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sanitizeText } from "@/lib/pii-sanitizer";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
         });
         const j = await r.json().catch(() => ({}));
         t = String(j?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
-        if (!r.ok || !t) console.warn(`[ai-assistant] gemini HTTP ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+        if (!r.ok || !t) console.warn(sanitizeText(`[ai-assistant] gemini HTTP ${r.status}: ${JSON.stringify(j).slice(0, 300)}`));
       } else {
         const cfg: Record<string, { url: string; models: string[] }> = {
           groq: { url: "https://api.groq.com/openai/v1/chat/completions", models: ["llama-3.3-70b-versatile"] },
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
           const j = await r.json().catch(() => ({}));
           t = String(j?.choices?.[0]?.message?.content || "").trim();
           if (!r.ok || !t) {
-            console.warn(`[ai-assistant] ${p.name} (${model}) HTTP ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+            console.warn(sanitizeText(`[ai-assistant] ${p.name} (${model}) HTTP ${r.status}: ${JSON.stringify(j).slice(0, 300)}`));
           } else {
             usedProvider = `${p.name}:${model}`;
             break;
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
         break;
       }
     } catch (err: any) {
-      console.warn(`[ai-assistant] ${p.name} falló, pasando al siguiente proveedor gratuito:`, err?.message || String(err));
+      console.warn(sanitizeText(`[ai-assistant] ${p.name} falló, pasando al siguiente proveedor gratuito: ${err?.message || String(err)}`));
     }
   }
 

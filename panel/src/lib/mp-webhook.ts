@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMembershipConfig } from "@/lib/auth-profile";
 import { logMembershipEvent } from "@/lib/membership-events";
+import { sanitizeMetadata, sanitizeText } from "@/lib/pii-sanitizer";
 
 export type WebhookProcessResult = {
   ok: boolean;
@@ -42,7 +43,7 @@ async function mpGet(path: string) {
     cache: "no-store",
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`MP ${r.status}: ${j?.message || j?.error || "request_failed"}`);
+  if (!r.ok) throw new Error(sanitizeText(`MP ${r.status}: ${j?.message || j?.error || "request_failed"}`) || "MP request_failed");
   return j;
 }
 
@@ -249,9 +250,9 @@ async function applyPayment(opts: {
     mp_transaction_id: String(opts.mpId),
     payment_date: new Date().toISOString(),
     valid_until: validUntil,
-    raw: opts.raw || {},
+    raw: sanitizeMetadata(opts.raw) || {},
   }, { onConflict: "mp_transaction_id" });
-  if (logErr) console.warn("[mp.webhook] payment log upsert failed", logErr.message);
+  if (logErr) console.warn("[mp.webhook] payment log upsert failed", sanitizeText(logErr.message));
 
   if (opts.status === "approved") {
     const { data: prof } = await admin.from("panel_profiles").select("subscription_end,access_status").eq("id", opts.userId).maybeSingle();
@@ -343,14 +344,14 @@ async function claimEvent(eventKey: string, topic: string, resourceId: string, m
 async function completeEvent(eventKey: string, result: Record<string, unknown>, error: string | null = null) {
   try {
     const admin = createAdminClient();
-    await admin.rpc("complete_mp_webhook_event", { p_event_key: eventKey, p_result: result, p_error: error });
+    await admin.rpc("complete_mp_webhook_event", { p_event_key: eventKey, p_result: sanitizeMetadata(result) || {}, p_error: sanitizeText(error) });
   } catch {}
 }
 
 async function recordFailure(eventKey: string, topic: string, resourceId: string, payload: any, error: string) {
   try {
     const admin = createAdminClient();
-    await admin.rpc("record_mp_webhook_failure", { p_event_key: eventKey, p_topic: topic, p_resource_id: resourceId, p_payload: payload, p_error: error });
+    await admin.rpc("record_mp_webhook_failure", { p_event_key: eventKey, p_topic: topic, p_resource_id: resourceId, p_payload: sanitizeMetadata(payload) || {}, p_error: sanitizeText(error) });
   } catch {}
 }
 
@@ -484,7 +485,7 @@ export async function processMpNotification(input: { topic: string; id: string; 
     return res;
   } catch (e: any) {
     const msg = String(e?.message || e || "webhook_error");
-    console.error("[mp.webhook] processing failed", msg, { topic, id, eventKey });
+    console.error("[mp.webhook] processing failed", sanitizeText(msg), { topic, id, eventKey });
     await recordFailure(eventKey, topic, id, input.payload || { topic, id }, msg);
     await completeEvent(eventKey, { error: msg }, msg);
     return { ok: false, error: msg, event_key: eventKey };

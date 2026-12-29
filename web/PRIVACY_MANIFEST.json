@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
-  "effectiveDate": "2026-05-15",
-  "lastReviewed": "2026-05-15",
+  "version": "1.1.0",
+  "effectiveDate": "2026-12-29",
+  "lastReviewed": "2026-12-29",
   "controller": {
     "name": "Aesthetic Studio / Digi Touch",
     "email": "digitomic1@gmail.com",
@@ -9,11 +9,12 @@
   },
   "dataMap": [
     "Cuenta/negocio: nombre del estudio, teléfono, provincia, ciudad e identificador de enlace publico.",
-    "Reservas: nombre de la clienta, medio de contacto (WhatsApp o email), valor de contacto, servicios solicitados, notas, turno seleccionado y estado.",
-    "Pagos/señas: estado, proveedor (Mercado Pago o manual), identificadores de pago/referencia y montos asociados. No se almacenan números de tarjeta ni credenciales bancarias.",
+    "Reservas públicas: únicamente nombre y WhatsApp de la clienta, servicio solicitado, turno seleccionado y estado (sin correo ni notas obligatorias).",
+    "Datos financieros del estudio: alias, CBU/CVU y cuentas de liquidación se protegen con RLS estricto por propietario y se muestran parcialmente enmascarados en listados operativos; nunca exponen en consultas públicas.",
+    "Pagos/señas: estado, proveedor (Mercado Pago), identificadores de pago/referencia y montos asociados. Política Zero-Card-Data: no se solicitan, procesan, transmiten ni almacenan números de tarjeta, CVV/CVC ni vencimientos (PCI-DSS delegado a Mercado Pago).",
     "Catálogo y agenda: servicios, precios publicados, turnos/slots y medios del catálogo que la administradora decide publicar.",
     "Respaldo en nube (opcional): copia de seguridad de datos de cuenta cuando la usuaria lo habilita.",
-    "Datos técnicos mínimos: registros técnicos y mecanismos antiabuso/rate limit para seguridad del servicio.",
+    "Datos técnicos mínimos: registros técnicos y mecanismos antiabuso/rate limit para seguridad del servicio, con sanitización automática de Bearers, claves, correos, teléfonos, documentos y cuentas bancarias.",
     "Identificador técnico de dispositivo/sesión: datos necesarios para autenticación, sincronización, notificaciones locales y funcionamiento seguro."
   ],
   "thirdParties": [

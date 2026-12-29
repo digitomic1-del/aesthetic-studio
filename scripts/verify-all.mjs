@@ -1,4 +1,6 @@
 import { execSync } from "child_process";
+import fs from "fs";
+import path from "path";
 
 console.log("=== INICIANDO VERIFICACIÓN INTEGRAL (verify:all) ===");
 
@@ -56,9 +58,48 @@ try {
     throw new Error("Faltan cabeceras críticas de seguridad en producción.");
   }
 
-  // 4. Supabase SSOT
-  console.log("\n--- 4. Verificando Supabase SSOT (app_plans) ---");
+  // 3.6. Descargo legal + Zero-Card-Data en código
+  console.log("\n--- 3.6. Verificando descargo legal y Zero-Card-Data ---");
+  const disclaimerRes = await fetch(`${panelUrl}/disclaimer`);
+  const disclaimerHtml = await disclaimerRes.text();
+  console.log(`  GET /disclaimer -> Status: ${disclaimerRes.status} (Esperado: 200)`);
+  if (disclaimerRes.status !== 200 || !disclaimerHtml.includes("Descargo de Responsabilidad Integral")) {
+    throw new Error("La ruta /disclaimer no devolvió el descargo legal esperado (HTTP 200).");
+  }
+
+  const forbiddenField = /\b(card_number|cardno|cardnum|card_cvv|card_cvc|cvv|cvc|card_expiry|card_exp|credit_card|debit_card|security_code)\b\s*[:=]/i;
+  const forbiddenSqlColumn = /\b(card_number|cardno|cardnum|card_cvv|card_cvc|cvv|cvc|card_expiry|card_exp|credit_card|debit_card|security_code)\s+(text|varchar|character\s+varying|integer|int|bigint|numeric|jsonb)\b/i;
+  const excluded = new Set(["pii-sanitizer.ts", "verify-all.mjs"]);
+  const filesToScan = [];
+  function collect(dir, exts) {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) collect(full, exts);
+      else if (exts.includes(path.extname(entry.name)) && !excluded.has(entry.name)) filesToScan.push(full);
+    }
+  }
+  collect("src", [".ts", ".tsx"]);
+  collect("panel/src", [".ts", ".tsx"]);
+  for (const f of fs.readdirSync("supabase").filter((n) => n.endsWith(".sql"))) {
+    filesToScan.push(path.join("supabase", f));
+  }
+  const violations = [];
+  for (const file of filesToScan) {
+    const content = fs.readFileSync(file, "utf8");
+    const isSql = file.endsWith(".sql");
+    const pattern = isSql ? forbiddenSqlColumn : forbiddenField;
+    if (pattern.test(content)) violations.push(file);
+  }
+  if (violations.length) {
+    throw new Error(`Zero-Card-Data violado: campos de tarjeta detectados en ${violations.join(", ")}`);
+  }
+  console.log(`  Zero-Card-Data: ${filesToScan.length} archivos auditados sin campos de tarjeta.`);
+
+  // 4. Supabase SSOT + Zero-Card-Data de esquema remoto
+  console.log("\n--- 4. Verificando Supabase SSOT (app_plans) y esquema Zero-Card-Data ---");
   run("npx supabase db query \"select code, name, price from public.app_plans order by sort_order asc;\" --remote --read-only");
+  run("npx supabase db query \"select public.assert_zero_card_data_schema();\" --remote --read-only");
 
   console.log("\n=== VERIFICACIÓN INTEGRAL COMPLETADA CON ÉXITO ===");
 } catch (err) {

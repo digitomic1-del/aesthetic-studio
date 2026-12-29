@@ -1,6 +1,7 @@
 import "server-only";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { maskEmail, sanitizeMetadata, sanitizeText } from "@/lib/pii-sanitizer";
 
 type LogInput = {
   source: "panel" | "aesthetic-api" | "app";
@@ -25,12 +26,12 @@ export async function logSecurityEvent(input: LogInput) {
       route: input.route || null,
       method: input.method || null,
       ip: input.ip || null,
-      user_agent: input.userAgent || null,
+      user_agent: sanitizeText(input.userAgent),
       user_id: input.userId || null,
-      email: input.email || null,
-      reason: input.reason,
+      email: input.email ? maskEmail(input.email) : null,
+      reason: sanitizeText(input.reason) || "security_event",
       severity: input.severity || "warn",
-      metadata: input.metadata || {},
+      metadata: sanitizeMetadata(input.metadata) || {},
     });
   } catch {
     // never break request flow because of audit logging

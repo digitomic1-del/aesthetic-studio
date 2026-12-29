@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { processMpNotification, webhookSignatureValid } from "@/lib/mp-webhook";
+import { sanitizeText } from "@/lib/pii-sanitizer";
 
 export const runtime = "nodejs";
 
@@ -16,11 +17,11 @@ export async function POST(req: NextRequest) {
 
   try {
     const result = await processMpNotification({ topic, id, payload: body });
-    if (!result.ok) return NextResponse.json({ ok: false, error: result.error, event_key: result.event_key }, { status: 500 });
+    if (!result.ok) return NextResponse.json({ ok: false, error: sanitizeText(result.error), event_key: result.event_key }, { status: 500 });
     return NextResponse.json(result);
   } catch (e: any) {
-    console.error("[mp.webhook] unexpected:", e?.message || e);
-    return NextResponse.json({ error: e?.message || "webhook_error" }, { status: 500 });
+    console.error("[mp.webhook] unexpected:", sanitizeText(e?.message || String(e)));
+    return NextResponse.json({ error: "webhook_error" }, { status: 500 });
   }
 }
 

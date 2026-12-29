@@ -8,7 +8,7 @@ import type { Session } from '@supabase/supabase-js';
 import { MapPin } from 'lucide-react-native';
 import { C } from './theme';
 import { supabase, cloudConfigured } from './cloud';
-import { SITE_URL } from './config';
+import { PANEL_URL } from './config';
 import { PROVINCES, normalizeArPhone, provinceFromRegion, isEmail, passwordProblem } from './ar';
 import { S, Btn, Field, Chip, Sheet } from './ui';
 import { checkAppAccess, type AppAccess } from './access';
@@ -664,10 +664,7 @@ export default function AuthScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={S.screen} contentContainerStyle={{ padding: 20, paddingTop: 48 }} keyboardShouldPersistTaps="handled">
         <Text style={S.h1}>Aesthetic Studio</Text>
-        <Text style={[S.sub, { marginTop: 4 }]}>Acceso para administradores</Text>
-        <Text style={[S.small, { marginTop: 8, marginBottom: 18 }]}>
-          Plataforma integral para centros de estética, estudios de uñas, pestañas, cejas, cosmetología y bienestar: agenda de turnos, portal público de reservas, fichas técnicas con fotos, consentimientos informados, stock de insumos, gift cards, paquetes de sesiones, comisiones, rentabilidad y asistencias con IA.
-        </Text>
+        <Text style={[S.sub, { marginTop: 4, marginBottom: 18 }]}>Acceso para administradores</Text>
         <View style={{ flexDirection: 'row' }}>
           <Chip label="Ingresar" active={mode === 'login'} onPress={() => { setAuthError(null); setMode('login'); }} />
           <Chip label="Crear cuenta" active={mode === 'register'} onPress={() => { setAuthError(null); setMode('register'); }} />
@@ -678,16 +675,18 @@ export default function AuthScreen() {
           <>
             <Field label="Repetir contraseña" value={pw2} onChangeText={setPw2} secureTextEntry autoCapitalize="none" />
             <ProfileFields d={d} set={(p) => setD((c) => ({ ...c, ...p }))} />
-            <Text style={[S.small, { marginBottom: 10 }]}>
-              Al crear tu cuenta aceptás los{' '}
-              <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${SITE_URL}/terminos.html`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>Términos del Servicio</Text>
-              {' '}y la{' '}
-              <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${SITE_URL}/privacidad.html`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>Política de Privacidad</Text>.
-            </Text>
           </>
         ) : null}
         <Btn title={busy ? 'Un momento...' : mode === 'login' ? 'Ingresar' : 'Crear cuenta'} onPress={mode === 'login' ? login : register} />
         <Btn kind="ghost" title="Continuar con Google" onPress={google} style={{ marginTop: 10 }} />
+        <Text style={[S.small, { marginTop: 16, marginBottom: 8, lineHeight: 19 }]}>
+          *Al continuar, declarás haber leído y aceptado los{' '}
+          <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${PANEL_URL}/terms`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>Términos y Condiciones</Text>
+          {', la '}
+          <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${PANEL_URL}/privacy`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>Política de Privacidad</Text>
+          {' y el '}
+          <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${PANEL_URL}/disclaimer`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>Descargo de Responsabilidad</Text>.
+        </Text>
         {authError ? (
           <View style={{ marginTop: 14, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: C.danger, backgroundColor: C.card }}>
             <Text style={{ color: C.danger, fontSize: 13 }}>{authError}</Text>

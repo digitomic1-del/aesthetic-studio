@@ -48,5 +48,18 @@ Este documento conserva la estructura completa de las fases implementadas y sirv
 - Ciclo completo de suscripciones (actualización de precios en preapprovals de MP, prevención de doble cobro en upgrades/downgrades, gracia y autogestión).
 - Suite de verificación integral automática (`npm run verify:all`).
 
-## PRÓXIMAS FASES (FASE 8+ — PROTOCOLO DE EXPANSIÓN)
+## FASE 8: Zero-Trust, Reloj Monótono Offline, Storage Privado y Legal (COMPLETADA)
+- Endurecimiento de seguridad zero-trust, reloj monótono offline, contenedores privados y actualización legal inicial (ver `ARCHITECTURE_LOG.md` y commits `461a356`, `a56fce4`).
+
+## FASE 9: Switches Modulares por Plan, PIN de Recepción y Archivado Seguro (COMPLETADA)
+- Matriz de capacidades en `app_plans` (SSOT), modo recepción con PIN bcrypt, protección anti-borrado y archivado (`is_active=false`), gate `ai_assistant_enabled` sin costo (commit `aee3494`).
+
+## FASE 10: Blindaje Maestro de PII y Datos Financieros + Descargo Legal Integral + Login Limpio (COMPLETADA)
+- **Zero-Card-Data PCI-DSS:** auditoría integral de `src/`, `panel/src/` y esquema Supabase; la plataforma jamás solicita, procesa, transmite ni almacena números de tarjeta, CVV/CVC ni vencimientos (100% Mercado Pago). Assert de esquema + trigger `trg_enforce_zero_card_data` + check de `verify:all`.
+- **PII, alias, CBU/CVU y cuentas:** RLS estricto con `USING` + `WITH CHECK` (`auth.uid() = owner/user_id`), corrección crítica de tautologías `s.owner = s.owner` en `client_tech_profiles`, `studio_waitlist`, `audit_logs`, `gift_cards`, `client_surveys`, `client_consents`, `supplies`; `anon` sin grants directos; funciones `mask_email/mask_phone/mask_document/mask_bank_account`, vistas operativas enmascaradas (`security_invoker=true`, `security_barrier=true`) y `v_public_studio_booking` estricta sin `deposit_details`, alias/CBU/DNI ni PII.
+- **Logs y webhooks:** `panel/src/lib/pii-sanitizer.ts` + triggers DB sanitizan Bearers, claves, correos, teléfonos, documentos, alias/CBU/CVU y payloads de Mercado Pago en `app_membership_events`, `panel_security_audit_logs`, `audit_logs`, `admin_audit_logs`, `panel_payment_logs`, `mp_webhook_events` y `mp_webhook_failures`. Portal `/reservar/[slug]` limitado a **nombre + WhatsApp**.
+- **Legal y login:** login limpio (`Aesthetic Studio` + `Acceso para administradores`), leyenda vinculante de aceptación en App/PWA y Panel con enlaces directos a Términos, Privacidad y Descargo; descargo integral bajo Código Civil y Comercial, Ley 25.326 y Ley 24.240 (exclusividad SaaS, IA orientativa con revisión humana, custodia de datos/imágenes/Zero-Card-Data, tope al último mes abonado, indemnidad y jurisdicción San Miguel de Tucumán).
+- **Despliegue unificado $0:** `npm run verify:all` (incluye `/disclaimer` HTTP 200 y check Zero-Card-Data), commit, push, Panel + PWA Vercel, OTA Android `production`, `web/` espejo legal y sync TUC.
+
+## PRÓXIMAS FASES (FASE 11+ — PROTOCOLO DE EXPANSIÓN)
 - Toda nueva mejora debe registrarse aquí, mantener `app_plans` como SSOT, asegurar gasto $0, reutilizar código existente y correr obligatoriamente `npm run verify:all` antes de cerrar.

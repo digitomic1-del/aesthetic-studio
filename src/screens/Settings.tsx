@@ -12,7 +12,7 @@ import { checkForUpdate, applyUpdate, checkNativeUpdate, CheckResult } from '../
 import { getTelemetrySignal, loadTelemetryPref, setTelemetryEnabled, reportEvent } from '../telemetry';
 import { getDeviceId } from '../device';
 import { formatArPhone } from '../ar';
-import { SITE_URL } from '../config';
+import { PANEL_URL } from '../config';
 import { DEV_TOOLS_ENABLED } from '../buildFlags';
 import { supabase } from '../cloud';
 import { usePlanFeatures } from '../entitlements';
@@ -165,7 +165,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Borrar todo', style: 'destructive', onPress: async () => { await resetAll(); bump(); onClose(); } },
     ]);
-  const openLegal = (path: string) => Linking.openURL(`${SITE_URL}/${path}`).catch(() => Alert.alert('No se pudo abrir', 'Revisá tu conexión e intentá de nuevo.'));
+  const openLegal = (path: string) => Linking.openURL(`${PANEL_URL}/${path}`).catch(() => Alert.alert('No se pudo abrir', 'Revisá tu conexión e intentá de nuevo.'));
   const exportBackup = async () => {
     try {
       const text = await exportData();
@@ -408,9 +408,18 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       </>) : null}
       <View style={S.card}>
         <Text style={S.title}>Legal y privacidad</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>Al usar la app aceptás los términos y la política de privacidad.{DEV_TOOLS_ENABLED ? ' Los reportes de diagnóstico son anónimos y podés desactivarlos arriba.' : ''}</Text>
-        <Btn kind="ghost" title="Términos del servicio" onPress={() => openLegal('terminos.html')} />
-        <Btn kind="ghost" title="Política de privacidad" onPress={() => openLegal('privacidad.html')} style={{ marginTop: 8 }} />
+        <Text style={[S.sub, { marginVertical: 8 }]}>
+          Al continuar, declarás haber leído y aceptado los Términos y Condiciones, la Política de Privacidad y el Descargo de Responsabilidad (Ley 25.326 y Código Civil y Comercial de la Nación).{DEV_TOOLS_ENABLED ? ' Los reportes de diagnóstico son anónimos y podés desactivarlos arriba.' : ''}
+        </Text>
+        <Text style={[S.small, { marginBottom: 10, lineHeight: 18 }]}>
+          1. Aesthetic Studio es SaaS exclusivo de gestión: no presta servicios estéticos ni médicos ni responde por tratamientos, productos o resultados. {'\n'}
+          2. Los asistentes IA son orientativos y requieren revisión humana obligatoria. {'\n'}
+          3. Cada estudio es Responsable del Tratamiento de datos e imágenes de sus clientas (Ley 25.326); no almacenamos datos de tarjetas (Mercado Pago PCI-DSS) y protegemos alias, CBU/CVU y PII con aislamiento, RLS y enmascaramiento. {'\n'}
+          4. Responsabilidad limitada al último período mensual abonado, indemnidad y jurisdicción de los Tribunales Ordinarios de San Miguel de Tucumán, Tucumán, Argentina.
+        </Text>
+        <Btn kind="ghost" title="Términos y condiciones" onPress={() => openLegal('terms')} />
+        <Btn kind="ghost" title="Política de privacidad" onPress={() => openLegal('privacy')} style={{ marginTop: 8 }} />
+        <Btn kind="ghost" title="Descargo de responsabilidad" onPress={() => openLegal('disclaimer')} style={{ marginTop: 8 }} />
       </View>
       {!pf.isReception ? (
       <View style={S.card}>

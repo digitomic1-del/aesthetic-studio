@@ -89,6 +89,9 @@ export default function LoginPage() {
         <button className="mt-4 text-sm text-muted hover:text-text w-full" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
           {mode === "login" ? "¿No tenés cuenta? Crear cuenta" : "¿Ya tenés cuenta? Iniciar sesión"}
         </button>
+        <p className="mt-4 text-[11px] text-muted text-center leading-relaxed">
+          *Al continuar, declarás haber leído y aceptado los <a className="text-accent hover:underline" href="/terms">Términos y Condiciones</a>, la <a className="text-accent hover:underline" href="/privacy">Política de Privacidad</a> y el <a className="text-accent hover:underline" href="/disclaimer">Descargo de Responsabilidad</a>.
+        </p>
         <p className="mt-3 text-[11px] text-muted text-center">AppCommand Center es de uso exclusivo del propietario/desarrollador.</p>
         <p className="mt-2 text-[11px] text-muted text-center">¿Buscás la app para clientas? <a className="text-accent hover:underline" href="/download">Descargar Aesthetic Studio</a>.</p>
       </div>

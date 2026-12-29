@@ -4,6 +4,7 @@ import { getMembershipConfig } from "@/lib/auth-profile";
 import { getAppSecurityConfig, getClientIp, isAllowedOrigin, isVersionAllowed, logSecurityEvent, rateLimit, rateLimitByIp, rateLimitDistributed } from "@/lib/security";
 import { logMembershipEvent } from "@/lib/membership-events";
 import { normalizeReferralCode } from "@/lib/fase2";
+import { sanitizeMetadata, sanitizeText } from "@/lib/pii-sanitizer";
 
 export const runtime = "nodejs";
 
@@ -15,8 +16,10 @@ function baseUrl(req: NextRequest) {
 }
 
 function err(message: string, status = 400, extra: Record<string, unknown> = {}) {
-  console.error(`[app/checkout error] status=${status} message="${message}"`, extra);
-  return NextResponse.json({ ok: false, error: extra.reason || "checkout_error", message, ...extra }, { status });
+  const safeMessage = sanitizeText(message) || "checkout_error";
+  const safeExtra = (sanitizeMetadata(extra) || {}) as Record<string, unknown>;
+  console.error(`[app/checkout error] status=${status} message="${safeMessage}"`, safeExtra);
+  return NextResponse.json({ ok: false, error: safeExtra.reason || "checkout_error", message: safeMessage, ...safeExtra }, { status });
 }
 
 function planDurationDays(plan: any, cfg: any) {
@@ -149,18 +152,18 @@ export async function POST(req: NextRequest) {
       });
       const j = await r.json().catch(() => ({} as any));
       if (!r.ok) {
-        console.error("[app/checkout] MP preapproval error", r.status, j);
+        console.error("[app/checkout] MP preapproval error", r.status, sanitizeMetadata(j));
         const msg = j?.message || j?.error || (Array.isArray(j?.cause) ? j.cause.map((c: any) => c?.description || c?.code).filter(Boolean).join("; ") : "") || `MP error ${r.status}`;
-        return err(`Mercado Pago rechazó la suscripción: ${msg}`, 400, { reason: "mp_preapproval_error", mp_status: r.status, mp: j });
+        return err(`Mercado Pago rechazó la suscripción: ${msg}`, 400, { reason: "mp_preapproval_error", mp_status: r.status });
       }
       const init = j.init_point || j.sandbox_init_point;
-      if (!init) return err("Mercado Pago no devolvió link de pago (init_point).", 502, { reason: "missing_init_point", mp: j });
+      if (!init) return err("Mercado Pago no devolvió link de pago (init_point).", 502, { reason: "missing_init_point" });
       await admin.from("panel_profiles").update({ mp_preapproval_id: String(j.id || ""), updated_at: new Date().toISOString() }).eq("id", user.id);
       const { data: existingMem } = await admin.from("app_memberships").select("status,expires_at").eq("user_id", user.id).maybeSingle();
       const existingActive = existingMem?.status === "active" && (!existingMem.expires_at || new Date(existingMem.expires_at).getTime() > Date.now());
       let up = await admin.from("app_memberships").upsert({ user_id: user.id, email, mp_preapproval_id: String(j.id || ""), status: existingActive ? "active" : "pending_payment", plan_type: "recurring", billing_type: "recurring", plan_code: plan?.code || planCode, plan_id: planId, plan_name: planName, amount, amount_paid: finalAmount, currency, auto_renews: true, payment_provider: "mercadopago", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (up.error) up = await admin.from("app_memberships").upsert({ user_id: user.id, email, status: existingActive ? "active" : "pending_payment", plan_type: "monthly", amount, currency, auto_renews: true, payment_provider: "mercadopago", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
-      if (up.error) console.error('[app/checkout] upsert membership failed', up.error.message);
+      if (up.error) console.error('[app/checkout] upsert membership failed', sanitizeText(up.error.message));
       try {
         await admin.from("app_checkout_attempts").insert({ user_id: user.id, plan_code: plan?.code || planCode || null, plan_id: planId, billing_type: "recurring", coupon_code: coupon?.code || null, referral_code: referralCode, amount: finalAmount, currency, mp_ref: String(j.id || ""), status: "initiated" });
       } catch {}
@@ -190,24 +193,24 @@ export async function POST(req: NextRequest) {
     });
     const j = await r.json().catch(() => ({} as any));
     if (!r.ok) {
-      console.error("[app/checkout] MP preference error", r.status, j);
+      console.error("[app/checkout] MP preference error", r.status, sanitizeMetadata(j));
       const msg = j?.message || j?.error || (Array.isArray(j?.cause) ? j.cause.map((c: any) => c?.description || c?.code).filter(Boolean).join("; ") : "") || `MP error ${r.status}`;
-      return err(`Mercado Pago rechazó el pago: ${msg}`, 400, { reason: "mp_preference_error", mp_status: r.status, mp: j });
+      return err(`Mercado Pago rechazó el pago: ${msg}`, 400, { reason: "mp_preference_error", mp_status: r.status });
     }
     const init = j.init_point || j.sandbox_init_point;
-    if (!init) return err("Mercado Pago no devolvió link de pago (init_point).", 502, { reason: "missing_init_point", mp: j });
+    if (!init) return err("Mercado Pago no devolvió link de pago (init_point).", 502, { reason: "missing_init_point" });
     const { data: existingMem2 } = await admin.from("app_memberships").select("status,expires_at").eq("user_id", user.id).maybeSingle();
     const existingActive2 = existingMem2?.status === "active" && (!existingMem2.expires_at || new Date(existingMem2.expires_at).getTime() > Date.now());
     let up2 = await admin.from("app_memberships").upsert({ user_id: user.id, email, status: existingActive2 ? "active" : "pending_payment", plan_type: "one_time", billing_type: "one_time", plan_code: plan?.code || planCode, plan_id: planId, plan_name: planName, amount, amount_paid: finalAmount, currency, auto_renews: false, payment_provider: "mercadopago", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (up2.error) up2 = await admin.from("app_memberships").upsert({ user_id: user.id, email, status: existingActive2 ? "active" : "pending_payment", plan_type: "monthly", amount, currency, auto_renews: false, payment_provider: "mercadopago", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
-      if (up2.error) console.error('[app/checkout] upsert membership failed', up2.error.message);
+      if (up2.error) console.error('[app/checkout] upsert membership failed', sanitizeText(up2.error.message));
       try {
         await admin.from("app_checkout_attempts").insert({ user_id: user.id, plan_code: plan?.code || planCode || null, plan_id: planId, billing_type: "one_time", coupon_code: coupon?.code || null, referral_code: referralCode, amount: finalAmount, currency, mp_ref: String(j.id || ""), status: "initiated" });
       } catch {}
       await logMembershipEvent({ userId: user.id, email, eventType: "checkout_created", status: "pending_payment", planCode: plan?.code || planCode || null, planName, billingType: "one_time", amount: finalAmount, currency, source: "app_checkout", metadata: { mp_id: String(j.id || ""), duration_days: durationDays, coupon_code: coupon?.code || null, referral_code: referralCode }, dedupeKey: `checkout:one_time:${String(j.id || "")}` });
       return NextResponse.json({ ok: true, url: init, id: j.id || null, type, plan_code: plan?.code || planCode, final_amount: finalAmount, referral_code: referralCode });
   } catch (e: any) {
-    console.error("[app/checkout] unexpected", e);
-    return err(e?.message || "Error inesperado al iniciar el pago.", 500, { reason: "checkout_error" });
+    console.error("[app/checkout] unexpected", sanitizeText(e?.message || String(e)));
+    return err("Error inesperado al iniciar el pago.", 500, { reason: "checkout_error" });
   }
 }

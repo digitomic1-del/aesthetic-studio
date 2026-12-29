@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { maskEmail, sanitizeMetadata, sanitizeText } from "@/lib/pii-sanitizer";
 
 export type MembershipEventInput = {
   userId?: string | null;
@@ -38,7 +39,7 @@ export async function logMembershipEvent(input: MembershipEventInput) {
 
     const row = {
       user_id: input.userId || null,
-      email: input.email ? String(input.email).toLowerCase() : null,
+      email: input.email ? maskEmail(String(input.email).toLowerCase()) : null,
       event_type: input.eventType,
       status: input.status ?? null,
       plan_code: input.planCode ?? null,
@@ -48,9 +49,9 @@ export async function logMembershipEvent(input: MembershipEventInput) {
       currency: input.currency ?? null,
       source: input.source,
       actor_user_id: input.actorUserId || null,
-      actor_email: input.actorEmail ? String(input.actorEmail).toLowerCase() : null,
-      note: input.note ?? null,
-      metadata,
+      actor_email: input.actorEmail ? maskEmail(String(input.actorEmail).toLowerCase()) : null,
+      note: sanitizeText(input.note),
+      metadata: sanitizeMetadata(metadata),
     };
     const { error } = await admin.from("app_membership_events").insert(row);
     if (error) {
