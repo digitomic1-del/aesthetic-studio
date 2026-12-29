@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
-import { View, Text, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, AppState } from 'react-native';
+import { View, Text, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, AppState, Linking as RNLinking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -18,6 +18,74 @@ import { createMembershipCheckout, ensureMembershipRow, fetchActivePlans, fetchM
 import { applyAccountIsolation, SIM_END_USER_KEY } from './accountIsolation';
 
 WebBrowser.maybeCompleteAuthSession();
+
+function authRedirectUrl(): string {
+  if (Platform.OS === 'web') {
+    return typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://aesthetic-studio-pc.vercel.app';
+  }
+  return Linking.createURL('auth-callback');
+}
+
+function notifyAuth(title: string, message?: string) {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined') window.alert(message ? `${title}\n\n${message}` : title);
+    return;
+  }
+  Alert.alert(title, message);
+}
+
+function readWebAuthUrlError(): string | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  try {
+    const hash = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+    const qp = new URLSearchParams(window.location.search || '');
+    const raw = hash.get('error_description') || qp.get('error_description') || hash.get('error') || qp.get('error');
+    return raw ? decodeURIComponent(raw.replace(/\+/g, ' ')) : null;
+  } catch {
+    return null;
+  }
+}
+
+function cleanWebAuthCallbackUrl() {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    const hash = url.hash || '';
+    const hasAuthHash = hash.length > 1 || hash === '#';
+    const hasAuthQuery = ['code', 'error', 'error_description', 'error_code'].some((k) => url.searchParams.has(k));
+    if (!hasAuthHash && !hasAuthQuery) return;
+    url.hash = '';
+    for (const k of ['code', 'error', 'error_description', 'error_code']) url.searchParams.delete(k);
+    const qs = url.searchParams.toString();
+    window.history.replaceState(window.history.state, '', url.pathname + (qs ? `?${qs}` : ''));
+  } catch {}
+}
+
+async function handleNativeAuthUrl(rawUrl: string | null) {
+  if (!rawUrl || Platform.OS === 'web' || !rawUrl.startsWith('estudiounas://')) return;
+  try {
+    const hash = rawUrl.includes('#') ? rawUrl.split('#')[1] : '';
+    const query = rawUrl.includes('?') ? rawUrl.split('?')[1].split('#')[0] : '';
+    const frag = new URLSearchParams(hash);
+    const qp = new URLSearchParams(query);
+    const oauthErr = frag.get('error_description') || qp.get('error_description');
+    if (oauthErr) { notifyAuth('No se pudo iniciar sesión', oauthErr); return; }
+    const at = frag.get('access_token') || qp.get('access_token');
+    const rt = frag.get('refresh_token') || qp.get('refresh_token');
+    if (at && rt) {
+      const { error } = await supabase.auth.setSession({ access_token: at, refresh_token: rt });
+      if (error) notifyAuth('No se pudo iniciar sesión', error.message);
+      return;
+    }
+    const code = qp.get('code');
+    if (code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error) notifyAuth('No se pudo iniciar sesión', error.message);
+    }
+  } catch (e: any) {
+    console.warn('[auth.deeplink]', e?.message || e);
+  }
+}
 
 export interface Profile { id: string; business_name: string; phone: string | null; province: string | null; city: string | null; slug: string }
 interface AuthState {
@@ -95,10 +163,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
+    const webUrlError = readWebAuthUrlError();
     (async () => {
       try {
         if (cloudConfigured) {
           const { data } = await supabase.auth.getSession();
+          cleanWebAuthCallbackUrl();
+          if (webUrlError) notifyAuth('No se pudo iniciar sesión', webUrlError);
           if (!alive) return;
           const uid = data.session?.user?.id ?? null;
           activeUidRef.current = uid;
@@ -116,8 +187,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (alive) setLoading(false);
       }
     })();
+    let nativeLinkSub: { remove: () => void } | null = null;
+    if (Platform.OS !== 'web') {
+      void RNLinking.getInitialURL().then((u) => handleNativeAuthUrl(u ?? null)).catch(() => {});
+      nativeLinkSub = RNLinking.addEventListener('url', (ev) => { void handleNativeAuthUrl(ev?.url || null); });
+    }
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       if (!alive) return;
+      if (_event === 'SIGNED_IN') cleanWebAuthCallbackUrl();
       const uid = s?.user?.id ?? null;
       const changed = uid !== activeUidRef.current;
       activeUidRef.current = uid;
@@ -150,7 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAccessLoading(false);
       }
     });
-    return () => { alive = false; sub.subscription.unsubscribe(); };
+    return () => { alive = false; sub.subscription.unsubscribe(); nativeLinkSub?.remove(); };
   }, [loadProfile, loadAccess, loadMembership]);
 
   useEffect(() => {
@@ -290,13 +367,13 @@ function BlockedAccess({ detail }: { detail?: string }) {
   const selectedPlan = plans.find((p) => p.code === selected) || null;
   const pay = async (type: 'one_time' | 'recurring') => {
     try {
-      if (!selectedPlan) return Alert.alert('Elegí un plan', 'Seleccioná una membresía antes de pagar.');
+      if (!selectedPlan) return notifyAuth('Elegí un plan', 'Seleccioná una membresía antes de pagar.');
       setBusy(`${type}:${selectedPlan.code}`);
       await createMembershipCheckout(type, selectedPlan.code, coupon);
       await refreshMembership();
     } catch (e: any) {
       console.warn('[paywall.checkout error]', e);
-      Alert.alert('Aviso de pago', e?.message || 'No se pudo iniciar el pago. Intentá de nuevo.');
+      notifyAuth('Aviso de pago', e?.message || 'No se pudo iniciar el pago. Intentá de nuevo.');
     } finally {
       setBusy(null);
     }
@@ -434,7 +511,7 @@ export function CompleteProfile() {
   const [busy, setBusy] = useState(false);
   const save = async () => {
     const v = validateDraft(d);
-    if (v.error || !profile) return Alert.alert('Revisá los datos', v.error);
+    if (v.error || !profile) return notifyAuth('Revisá los datos', v.error);
     setBusy(true);
     const { data, error } = await supabase
       .from('profiles')
@@ -443,8 +520,8 @@ export function CompleteProfile() {
       .select('id')
       .maybeSingle();
     setBusy(false);
-    if (error) return Alert.alert('No se pudo guardar', `${error.message || 'Probá de nuevo.'}\n\nProvincia: ${v.province || '-'}\nCelular: ${v.phone || '-'}`);
-    if (!data) return Alert.alert('No se pudo guardar', 'No se encontró tu perfil. Cerrá sesión y volvé a entrar.');
+    if (error) return notifyAuth('No se pudo guardar', `${error.message || 'Probá de nuevo.'}\n\nProvincia: ${v.province || '-'}\nCelular: ${v.phone || '-'}`);
+    if (!data) return notifyAuth('No se pudo guardar', 'No se encontró tu perfil. Cerrá sesión y volvé a entrar.');
     await refreshProfile();
   };
   return (
@@ -468,14 +545,21 @@ export default function AuthScreen() {
   const [busy, setBusy] = useState(false);
   const [fails, setFails] = useState(0);
   const [lockUntil, setLockUntil] = useState(0);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   if (!cloudConfigured) {
     return <Centered><Text style={S.h2}>Servicio en la nube sin configurar</Text><Text style={[S.sub, { textAlign: 'center', marginTop: 8 }]}>Completá la configuración (ver README) y generá la app de nuevo.</Text></Centered>;
   }
 
+  const fail = (title: string, msg: string) => {
+    setAuthError(`${title}: ${msg}`);
+    notifyAuth(title, msg);
+  };
+
   const login = async () => {
-    if (Date.now() < lockUntil) return Alert.alert('Demasiados intentos', `Esperá ${Math.ceil((lockUntil - Date.now()) / 1000)} segundos.`);
-    if (!isEmail(email) || !pw) return Alert.alert('Revisá los datos', 'Ingresá tu mail y contraseña.');
+    if (Date.now() < lockUntil) return fail('Demasiados intentos', `Esperá ${Math.ceil((lockUntil - Date.now()) / 1000)} segundos.`);
+    if (!isEmail(email) || !pw) return fail('Revisá los datos', 'Ingresá tu mail y contraseña.');
+    setAuthError(null);
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: pw });
     setBusy(false);
@@ -483,38 +567,44 @@ export default function AuthScreen() {
       const n = fails + 1;
       setFails(n);
       if (n >= 5) { setLockUntil(Date.now() + 60000 * Math.min(n - 4, 5)); }
-      return Alert.alert('No se pudo ingresar', 'Mail o contraseña incorrectos.'); // mensaje genérico a propósito
+      return fail('No se pudo ingresar', 'Mail o contraseña incorrectos.'); // mensaje genérico a propósito
     }
     setFails(0);
   };
 
   const register = async () => {
-    if (!isEmail(email)) return Alert.alert('Revisá los datos', 'Ingresá un mail válido.');
+    if (!isEmail(email)) return fail('Revisá los datos', 'Ingresá un mail válido.');
     const pp = passwordProblem(pw);
-    if (pp) return Alert.alert('Contraseña débil', pp);
-    if (pw !== pw2) return Alert.alert('Revisá los datos', 'Las contraseñas no coinciden.');
+    if (pp) return fail('Contraseña débil', pp);
+    if (pw !== pw2) return fail('Revisá los datos', 'Las contraseñas no coinciden.');
     const v = validateDraft(d);
-    if (v.error) return Alert.alert('Revisá los datos', v.error);
+    if (v.error) return fail('Revisá los datos', v.error);
+    setAuthError(null);
     setBusy(true);
     const { data, error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(), password: pw,
-      options: { data: { business_name: d.business.trim(), phone: v.phone, province: v.province, city: d.city.trim() } },
+      options: { data: { business_name: d.business.trim(), phone: v.phone, province: v.province, city: d.city.trim() }, emailRedirectTo: authRedirectUrl() },
     });
     setBusy(false);
-    if (error) return Alert.alert('No se pudo registrar', 'Probá con otro mail o revisá los datos.');
-    if (!data.session) Alert.alert('Revisá tu mail', 'Te enviamos un enlace para confirmar la cuenta. Después iniciá sesión.');
+    if (error) return fail('No se pudo registrar', error.message || 'Probá con otro mail o revisá los datos.');
+    if (!data.session) notifyAuth('Revisá tu mail', 'Te enviamos un enlace para confirmar la cuenta. Después iniciá sesión.');
   };
 
   const google = async () => {
     try {
-      const redirectTo = Linking.createURL('auth-callback');
+      setAuthError(null);
+      const redirectTo = authRedirectUrl();
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
       });
       if (error || !data?.url) {
         console.warn('[auth.google.start]', error?.message || error);
-        return Alert.alert('No se pudo abrir Google', error?.message || 'Revisá la configuración de Google/Supabase.');
+        return fail('No se pudo abrir Google', error?.message || 'Revisá la configuración de Google/Supabase.');
+      }
+      if (Platform.OS === 'web') {
+        if (typeof window !== 'undefined') window.location.assign(data.url);
+        return;
       }
       const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo, { showInRecents: true });
       if (res.type !== 'success' || !res.url) {
@@ -529,7 +619,7 @@ export default function AuthScreen() {
       const oauthErr = frag.get('error_description') || qp.get('error_description') || frag.get('error') || qp.get('error');
       if (oauthErr) {
         console.warn('[auth.google.callback]', oauthErr, incoming);
-        return Alert.alert('No se pudo iniciar sesión con Google', decodeURIComponent(oauthErr.replace(/\+/g, ' ')));
+        return fail('No se pudo iniciar sesión con Google', decodeURIComponent(oauthErr.replace(/\+/g, ' ')));
       }
       const at = frag.get('access_token') || qp.get('access_token');
       const rt = frag.get('refresh_token') || qp.get('refresh_token');
@@ -545,10 +635,10 @@ export default function AuthScreen() {
         return;
       }
       console.warn('[auth.google.callback.empty]', incoming);
-      Alert.alert('No se pudo completar el inicio de sesión', 'Google volvió sin sesión. Verificá la Redirect URL estudiounas://auth-callback en Supabase.');
+      fail('No se pudo completar el inicio de sesión', 'Google volvió sin sesión. Verificá que la URL de redirección esté autorizada en Supabase.');
     } catch (e: any) {
       console.warn('[auth.google]', e?.message || e);
-      Alert.alert('No se pudo iniciar sesión con Google', e?.message || 'Intentá de nuevo.');
+      fail('No se pudo iniciar sesión con Google', e?.message || 'Intentá de nuevo.');
     }
   };
 
@@ -556,10 +646,13 @@ export default function AuthScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={S.screen} contentContainerStyle={{ padding: 20, paddingTop: 48 }} keyboardShouldPersistTaps="handled">
         <Text style={S.h1}>Aesthetic Studio</Text>
-        <Text style={[S.sub, { marginTop: 4, marginBottom: 18 }]}>Acceso para administradores</Text>
+        <Text style={[S.sub, { marginTop: 4 }]}>Acceso para administradores</Text>
+        <Text style={[S.small, { marginTop: 8, marginBottom: 18 }]}>
+          Plataforma integral para centros de estética, estudios de uñas, pestañas, cejas, cosmetología y bienestar: agenda de turnos, portal público de reservas, fichas técnicas con fotos, consentimientos informados, stock de insumos, gift cards, paquetes de sesiones, comisiones, rentabilidad y asistencias con IA.
+        </Text>
         <View style={{ flexDirection: 'row' }}>
-          <Chip label="Ingresar" active={mode === 'login'} onPress={() => setMode('login')} />
-          <Chip label="Crear cuenta" active={mode === 'register'} onPress={() => setMode('register')} />
+          <Chip label="Ingresar" active={mode === 'login'} onPress={() => { setAuthError(null); setMode('login'); }} />
+          <Chip label="Crear cuenta" active={mode === 'register'} onPress={() => { setAuthError(null); setMode('register'); }} />
         </View>
         <Field label="Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
         <Field label="Contraseña" value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" />
@@ -569,14 +662,19 @@ export default function AuthScreen() {
             <ProfileFields d={d} set={(p) => setD((c) => ({ ...c, ...p }))} />
             <Text style={[S.small, { marginBottom: 10 }]}>
               Al crear tu cuenta aceptás los{' '}
-              <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${SITE_URL}/terminos.html`).catch(() => Alert.alert('No se pudo abrir el enlace'))}>Términos del Servicio</Text>
+              <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${SITE_URL}/terminos.html`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>Términos del Servicio</Text>
               {' '}y la{' '}
-              <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${SITE_URL}/privacidad.html`).catch(() => Alert.alert('No se pudo abrir el enlace'))}>Política de Privacidad</Text>.
+              <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${SITE_URL}/privacidad.html`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>Política de Privacidad</Text>.
             </Text>
           </>
         ) : null}
         <Btn title={busy ? 'Un momento...' : mode === 'login' ? 'Ingresar' : 'Crear cuenta'} onPress={mode === 'login' ? login : register} />
         <Btn kind="ghost" title="Continuar con Google" onPress={google} style={{ marginTop: 10 }} />
+        {authError ? (
+          <View style={{ marginTop: 14, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: C.danger, backgroundColor: C.card }}>
+            <Text style={{ color: C.danger, fontSize: 13 }}>{authError}</Text>
+          </View>
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );

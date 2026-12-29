@@ -65,7 +65,7 @@ for (const id of ids) {
   const hook = esc(item.hook);
   const c1 = esc((item.captions && item.captions[0]) || item.title);
   const c2 = esc((item.captions && item.captions[1]) || item.goal);
-  const cta = esc(item.cta || 'Probá Estudio de Uñas y ordená tu estudio hoy');
+  const cta = esc(item.cta || 'Probá Aesthetic Studio y ordená tu negocio hoy');
 
   const vf = [
     `scale=1080:1920:force_original_aspect_ratio=decrease`,

@@ -40,6 +40,16 @@
 - [x] Corregir app: `fase2.ts` a PANEL_URL, fail-closed, onboarding con auth; copy de límites y auditoría paywall/ban
 - [x] Verificar typecheck/lint/build panel + app, deploy producción, documentar ARCHITECTURE_LOG.md y sync TUC
 
+# HOTFIX 2026-12-29: Branding Aesthetic Studio + OAuth Web y Magic Links (redirect a dominio viejo)
+- [x] Diagnosticar causa raiz: `auth.site_url = https://estudio-unas.pages.dev` y `uri_allow_list` sin `aesthetic-studio-pc.vercel.app`, `web/` viejo en Pages `estudio-unas`, `detectSessionInUrl: false` y SecureStore no soportado en web, `Alert.alert` no-op en RN-web
+- [x] Configurar `site_url` y `uri_allow_list` en Supabase Auth via Management API y verificar `/auth/v1/authorize` (302 a Google para web, panel y `estudiounas://auth-callback`)
+- [x] Corregir `src/cloud.ts` (localStorage en web, `detectSessionInUrl` web, `flowType: implicit`) y `src/auth.tsx` (`window.location.origin` misma pestaña en web, limpieza de hash/URL con `history.replaceState`, `emailRedirectTo`, listener deep link nativo, avisos visibles en web y copy Aesthetic Studio)
+- [x] Actualizar branding completo en login app, `web/index.html`, manifest PWA, `video-studio` y `apps` en DB (`v2_11` idempotente aplicado en remoto, mojibake corregido)
+- [x] Actualizar `panel/src/app/login/page.tsx` y `panel/src/app/auth/callback/route.ts` (`emailRedirectTo`, manejo de errores y open-redirect guard)
+- [x] Ejecutar `npm run verify:all` (exitoso), commit exacto, push a Git (en curso push)
+- [ ] Deploy PWA `aesthetic-studio-pc` y `panel` en Vercel, y `web/` en Cloudflare Pages (`estudio-unas` y `aestheticstudio`)
+- [ ] Publicar OTA en rama `production` (`fix: branding Aesthetic Studio y redireccion OAuth`) y sincronizar TUC
+
 # FASE 7: Rentabilidad Real, Ciclo Completo de Suscripciones y OTA (V3.0)
 - [x] F7-1: Rentabilidad neta por turno/servicio, congelamiento de precios históricos y liquidación de comisiones (`advanced_reports`)
 - [x] F7-2: Ciclo completo de suscripciones Mercado Pago (actualización de precios en preapprovals, prevención doble cobro, gracia, autogestión)

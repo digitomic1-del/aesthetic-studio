@@ -5,9 +5,17 @@ export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const next = searchParams.get("next") || "/dashboard";
+  const urlError = searchParams.get("error_description") || searchParams.get("error");
+  if (urlError && !code) {
+    return NextResponse.redirect(`${origin}/login?auth_error=${encodeURIComponent(urlError)}`);
+  }
   if (code) {
     const supabase = await createClient();
-    await supabase.auth.exchangeCodeForSession(code);
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      return NextResponse.redirect(`${origin}/login?auth_error=${encodeURIComponent(error.message)}`);
+    }
   }
-  return NextResponse.redirect(`${origin}${next.startsWith("/") ? next : "/dashboard"}`);
+  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+  return NextResponse.redirect(`${origin}${safeNext}`);
 }

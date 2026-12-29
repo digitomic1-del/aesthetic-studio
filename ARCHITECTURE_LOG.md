@@ -2,6 +2,21 @@
 
 Bitácora viva de arquitectura/decisiones. Leer al inicio de cada sesión y actualizar al cierre de tareas relevantes.
 
+## [2026-12-29] - Hotfix Branding Aesthetic Studio + OAuth Web / Magic Links y Despliegues Multiplataforma
+- **Causas raíz detectadas:**
+  - Supabase Auth (`kptynmsmelbvonxavmau`) tenía `site_url = https://estudio-unas.pages.dev` y `uri_allow_list` sin `https://aesthetic-studio-pc.vercel.app` (solo `https://estudio-unas.pages.dev`, `estudiounas://auth-callback` y `https://vercel.app**`, patrón que no matchea subdominios). Al volver de Google, GoTrue caía al `site_url` (`estudio-unas.pages.dev`), cuyo proyecto Cloudflare Pages directo aún servía `web/` antiguo con `<h1>Estudio de Uñas</h1>` y `"administrar un estudio de uñas"`.
+  - La PWA usaba `Linking.createURL('auth-callback')` (`estudiounas://...`) también en web y `WebBrowser.openAuthSessionAsync`, con `detectSessionInUrl: false` y `storage: EncryptedStorage` basado en `expo-secure-store` (cuyo módulo web es `export default {}`). Además `Alert.alert` en `react-native-web` es `static alert() {}` (no-op), ocultando todos los errores de login/paywall en web.
+- **Config externa (Supabase Management API, aplicada y verificada):**
+  - `auth.site_url = https://aesthetic-studio-pc.vercel.app`.
+  - `auth.uri_allow_list` con `https://aesthetic-studio-pc.vercel.app`, `https://aesthetic-studio-pc.vercel.app/**`, `https://panel-five-ecru.vercel.app`, `https://panel-five-ecru.vercel.app/**`, `https://estudio-unas.pages.dev`, `https://estudio-unas.pages.dev/**`, `https://aestheticstudio.pages.dev`, `https://aestheticstudio.pages.dev/**`, `http://localhost:8081/**`, `http://localhost:3000/**`, `estudiounas://auth-callback`, `estudiounas://**`.
+  - Verificación real: `GET /auth/v1/authorize?provider=google&redirect_to=...` devuelve 302 hacia `accounts.google.com` para web (`https://aesthetic-studio-pc.vercel.app`), nativo (`estudiounas://auth-callback`) y panel (`https://panel-five-ecru.vercel.app/auth/callback?next=/dashboard`).
+- **Código y datos:**
+  - `src/cloud.ts`: en web (`Platform.OS === 'web'`) usa `window.localStorage` directo, `detectSessionInUrl: true` y `flowType: 'implicit'` (procesa `#access_token=...` nativamente de auth-js); nativo conserva `EncryptedStorage` (AES-256 + Keystore/Keychain).
+  - `src/auth.tsx`: `authRedirectUrl()` (`window.location.origin` en web, `Linking.createURL('auth-callback')` en nativo); `google()` en web navega en la misma pestaña (`window.location.assign(data.url)`), en nativo mantiene `WebBrowser.openAuthSessionAsync`; limpieza de URL (`cleanWebAuthCallbackUrl` con `history.replaceState` eliminando `#` y `code`/`error*` conservando otros query params) tras `getSession()` y en `SIGNED_IN`; aviso real de errores OAuth en URL; listener de deep links nativo (`RNLinking`) para Magic Links (`estudiounas://auth-callback#access_token=...`) con `setSession`/`exchangeCodeForSession`; `emailRedirectTo` en `signUp`; `notifyAuth` (`window.alert` en web) + banner inline `authError` en login para que ningún error quede invisible; subtítulo con descripción real completa de Aesthetic Studio.
+  - Branding: `web/index.html` (meta description, OG y cuerpo con la descripción integral + link a la PWA), `scripts/pwa-postbuild.mjs` (manifest description + meta description en `dist/index.html`), `video-studio/src/render.mjs` y `video-studio/scripts/catalog.json` (CTA/menciones a `Aesthetic Studio`), `panel/src/app/login/page.tsx` (`emailRedirectTo` y lectura de `auth_error`) y `panel/src/app/auth/callback/route.ts` (propagación de errores y guarda anti open-redirect `//`).
+  - `supabase/v2_11_branding_and_urls.sql` (idempotente, aplicado en remoto): `apps.sponsor_rubro` de `'Estudio de uñas'` a `'Estética y bienestar'` y corrección de mojibake en `apps.referral_share_text` y `apps.service_message_template`.
+- **Pendiente externo conocido:** si se usa Google Cloud OAuth Client de tipo Web para el dominio nuevo, los Authorized JavaScript origins / redirect URIs de Google ya apuntan a `https://kptynmsmelbvonxavmau.supabase.co/auth/v1/callback` (Supabase maneja el callback de Google), por lo que no requiere cambio en Google Console mientras no cambie el proyecto Supabase. El proyecto Cloudflare Pages legado `estudio-unas` queda redesplegado con el mismo `web/` actualizado.
+
 ## [2026-12-29] - Hotfix Auth: "Database error saving new user" (Google OAuth y Email)
 - **Causa raíz:** el trigger `trg_handle_new_app_membership` estaba colocado por error sobre `public.app_memberships` llamando a `handle_new_app_membership()`, que hace `INSERT ... ON CONFLICT (user_id) DO UPDATE` sobre la misma tabla. Al crear un usuario en `auth.users`, se producía recursión infinita (`54001 stack depth limit exceeded`) abortando el alta con `"Database error saving new user"`. Además, las guardias Zero-Trust (`guard_app_memberships_write`) bloqueaban el `INSERT` del trigger por `app.bypass_guards` inexistente.
 - **Migraciones aplicadas en remoto (`kptynmsmelbvonxavmau`):**
@@ -24,9 +39,9 @@ Bitácora viva de arquitectura/decisiones. Leer al inicio de cada sesión y actu
 ## Estado actual (2026-04-06) - auditoría/coherencia monetización
 
 ### 1) Autenticación y Google OAuth (app)
-- **Cliente Supabase RN:** `src/cloud.ts` (`detectSessionInUrl:false`, persistencia AsyncStorage, PKCE).
-- **Email/password:** `src/auth.tsx` (`signIn`, `signUp`) crea usuario en Supabase Auth y completa perfil en `profiles`.
-- **Google OAuth:** `src/auth.tsx` `google()` usa `supabase.auth.signInWithOAuth` con `redirectTo = Linking.createURL('auth-callback')` + `skipBrowserRedirect:true`, abre navegador con `WebBrowser.openAuthSessionAsync`. Parseo robusto de callback (`code` y/o tokens en query/hash), `exchangeCodeForSession` o `setSession`.
+- **Cliente Supabase:** `src/cloud.ts` (`flowType: 'implicit'`; en web `window.localStorage` + `detectSessionInUrl: true`, en nativo `EncryptedStorage` AES-256 sobre AsyncStorage + SecureStore).
+- **Email/password:** `src/auth.tsx` (`signIn`, `signUp` con `emailRedirectTo` = origin web / `estudiounas://auth-callback` nativo) crea usuario en Supabase Auth y completa perfil en `profiles`.
+- **Google OAuth:** `src/auth.tsx` `google()` usa `redirectTo = window.location.origin` en web (navegación misma pestaña, retorno `#access_token` procesado por `detectSessionInUrl` + limpieza con `history.replaceState`) y `Linking.createURL('auth-callback')` + `WebBrowser.openAuthSessionAsync` en nativo. Parseo robusto de callback (`code` y/o tokens en query/hash), `exchangeCodeForSession` o `setSession`.
 - **Deep link scheme:** `app.base.json` (`scheme: estudiounas`), redirect esperado `estudiounas://auth-callback`.
 - **Bootstrap perfil Google:** `ensureProfile()` crea `profiles` si falta (slug único, defaults).
 

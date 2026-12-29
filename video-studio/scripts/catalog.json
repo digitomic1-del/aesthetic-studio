@@ -8,8 +8,8 @@
       "category": "agenda",
       "title": "Agenda del día en un vistazo",
       "goal": "Mostrá cómo abrir la agenda y ver los turnos del día con claridad.",
-      "hook": "Agenda del día en un vistazo en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Agenda del día en un vistazo en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -68,8 +68,8 @@
       "category": "agenda",
       "title": "Crear un turno nuevo",
       "goal": "Flujo completo para agendar una clienta desde cero.",
-      "hook": "Crear un turno nuevo en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Crear un turno nuevo en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -174,8 +174,8 @@
       "category": "agenda",
       "title": "Reprogramar un turno",
       "goal": "Mover un turno a otro horario sin perder datos.",
-      "hook": "Reprogramar un turno en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Reprogramar un turno en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -288,8 +288,8 @@
       "category": "agenda",
       "title": "Cancelar turno con confirmación",
       "goal": "Cancelar un turno y dejar la agenda ordenada.",
-      "hook": "Cancelar turno con confirmación en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Cancelar turno con confirmación en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -369,8 +369,8 @@
       "category": "agenda",
       "title": "Filtrar agenda por fecha",
       "goal": "Buscar turnos en otra fecha rápidamente.",
-      "hook": "Filtrar agenda por fecha en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Filtrar agenda por fecha en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -450,8 +450,8 @@
       "category": "agenda",
       "title": "Evitar solapamiento de horarios",
       "goal": "Mostrar validación de horario ocupado.",
-      "hook": "Evitar solapamiento de horarios en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Evitar solapamiento de horarios en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -531,8 +531,8 @@
       "category": "agenda",
       "title": "Turno con servicio y duración",
       "goal": "Seleccionar servicio y ver duración estimada.",
-      "hook": "Turno con servicio y duración en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Turno con servicio y duración en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -612,8 +612,8 @@
       "category": "agenda",
       "title": "Ver detalle de turno",
       "goal": "Abrir un turno y revisar sus datos.",
-      "hook": "Ver detalle de turno en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Ver detalle de turno en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -693,8 +693,8 @@
       "category": "agenda",
       "title": "Agenda semanal rápida",
       "goal": "Recorrer días para planificar la semana.",
-      "hook": "Agenda semanal rápida en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Agenda semanal rápida en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -774,8 +774,8 @@
       "category": "agenda",
       "title": "Marcar turno como realizado",
       "goal": "Cerrar un turno completado.",
-      "hook": "Marcar turno como realizado en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Marcar turno como realizado en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -855,8 +855,8 @@
       "category": "clientas",
       "title": "Alta de nueva clienta",
       "goal": "Registrar una clienta con datos básicos.",
-      "hook": "Alta de nueva clienta en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Alta de nueva clienta en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "clientas",
       "actions": [
         {
@@ -932,8 +932,8 @@
       "category": "clientas",
       "title": "Buscar clienta existente",
       "goal": "Encontrar una clienta por nombre en segundos.",
-      "hook": "Buscar clienta existente en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Buscar clienta existente en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "clientas",
       "actions": [
         {
@@ -1009,8 +1009,8 @@
       "category": "clientas",
       "title": "Historial de visitas",
       "goal": "Consultar historial de servicios de una clienta.",
-      "hook": "Historial de visitas en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Historial de visitas en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "clientas",
       "actions": [
         {
@@ -1086,8 +1086,8 @@
       "category": "clientas",
       "title": "Editar datos de clienta",
       "goal": "Actualizar teléfono o nota de una clienta.",
-      "hook": "Editar datos de clienta en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Editar datos de clienta en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "clientas",
       "actions": [
         {
@@ -1163,8 +1163,8 @@
       "category": "clientas",
       "title": "Ficha rápida antes del turno",
       "goal": "Abrir ficha para preparar el servicio.",
-      "hook": "Ficha rápida antes del turno en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Ficha rápida antes del turno en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "clientas",
       "actions": [
         {
@@ -1240,8 +1240,8 @@
       "category": "clientas",
       "title": "Clientas frecuentes",
       "goal": "Identificar clientas recurrentes.",
-      "hook": "Clientas frecuentes en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Clientas frecuentes en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "clientas",
       "actions": [
         {
@@ -1317,8 +1317,8 @@
       "category": "clientas",
       "title": "Nota personalizada por clienta",
       "goal": "Guardar preferencia de diseño/color.",
-      "hook": "Nota personalizada por clienta en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Nota personalizada por clienta en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "clientas",
       "actions": [
         {
@@ -1394,8 +1394,8 @@
       "category": "clientas",
       "title": "Evitar duplicados",
       "goal": "Buscar antes de crear una clienta nueva.",
-      "hook": "Evitar duplicados en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Evitar duplicados en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "clientas",
       "actions": [
         {
@@ -1471,8 +1471,8 @@
       "category": "clientas",
       "title": "Contacto rápido",
       "goal": "Ver teléfono de la clienta para confirmar turno.",
-      "hook": "Contacto rápido en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Contacto rápido en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "clientas",
       "actions": [
         {
@@ -1548,8 +1548,8 @@
       "category": "clientas",
       "title": "Ordenar cartera de clientas",
       "goal": "Revisar lista de clientas de forma ordenada.",
-      "hook": "Ordenar cartera de clientas en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Ordenar cartera de clientas en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "clientas",
       "actions": [
         {
@@ -1625,8 +1625,8 @@
       "category": "servicios",
       "title": "Crear servicio nuevo",
       "goal": "Agregar un servicio con precio y duración.",
-      "hook": "Crear servicio nuevo en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Crear servicio nuevo en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -1706,8 +1706,8 @@
       "category": "servicios",
       "title": "Editar precio de servicio",
       "goal": "Actualizar precio sin perder historial.",
-      "hook": "Editar precio de servicio en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Editar precio de servicio en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -1787,8 +1787,8 @@
       "category": "servicios",
       "title": "Definir duración por servicio",
       "goal": "Configurar tiempo realista por servicio.",
-      "hook": "Definir duración por servicio en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Definir duración por servicio en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -1868,8 +1868,8 @@
       "category": "servicios",
       "title": "Lista de servicios clara",
       "goal": "Mostrar catálogo interno de servicios.",
-      "hook": "Lista de servicios clara en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Lista de servicios clara en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -1949,8 +1949,8 @@
       "category": "servicios",
       "title": "Servicio promocional",
       "goal": "Crear servicio destacado para campaña.",
-      "hook": "Servicio promocional en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Servicio promocional en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -2030,8 +2030,8 @@
       "category": "servicios",
       "title": "Desactivar servicio",
       "goal": "Ocultar un servicio que ya no ofrecés.",
-      "hook": "Desactivar servicio en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Desactivar servicio en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -2111,8 +2111,8 @@
       "category": "servicios",
       "title": "Seleccionar servicio al agendar",
       "goal": "Usar catálogo al crear turno.",
-      "hook": "Seleccionar servicio al agendar en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Seleccionar servicio al agendar en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -2192,8 +2192,8 @@
       "category": "servicios",
       "title": "Evitar errores de precio",
       "goal": "Confirmar precio antes de guardar.",
-      "hook": "Evitar errores de precio en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Evitar errores de precio en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -2273,8 +2273,8 @@
       "category": "servicios",
       "title": "Servicios más usados",
       "goal": "Revisar servicios frecuentes.",
-      "hook": "Servicios más usados en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Servicios más usados en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -2354,8 +2354,8 @@
       "category": "servicios",
       "title": "Renombrar servicio",
       "goal": "Mejorar nombre para que se entienda mejor.",
-      "hook": "Renombrar servicio en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Renombrar servicio en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -2435,8 +2435,8 @@
       "category": "caja",
       "title": "Registrar un cobro",
       "goal": "Cargar un ingreso en caja.",
-      "hook": "Registrar un cobro en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Registrar un cobro en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "balance",
       "actions": [
         {
@@ -2481,8 +2481,8 @@
       "category": "caja",
       "title": "Registrar un gasto",
       "goal": "Cargar un egreso de insumos.",
-      "hook": "Registrar un gasto en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Registrar un gasto en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "balance",
       "actions": [
         {
@@ -2527,8 +2527,8 @@
       "category": "caja",
       "title": "Ver balance del día",
       "goal": "Consultar ingreso, egreso y neto.",
-      "hook": "Ver balance del día en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Ver balance del día en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "balance",
       "actions": [
         {
@@ -2573,8 +2573,8 @@
       "category": "caja",
       "title": "Control de caja semanal",
       "goal": "Revisar movimiento de la semana.",
-      "hook": "Control de caja semanal en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Control de caja semanal en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "balance",
       "actions": [
         {
@@ -2619,8 +2619,8 @@
       "category": "caja",
       "title": "Ticket promedio",
       "goal": "Ver cuánto sale en promedio por servicio.",
-      "hook": "Ticket promedio en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Ticket promedio en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "balance",
       "actions": [
         {
@@ -2665,8 +2665,8 @@
       "category": "caja",
       "title": "Evitar faltantes",
       "goal": "Registrar cada movimiento al momento.",
-      "hook": "Evitar faltantes en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Evitar faltantes en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "balance",
       "actions": [
         {
@@ -2711,8 +2711,8 @@
       "category": "caja",
       "title": "Filtrar movimientos",
       "goal": "Encontrar un cobro o gasto específico.",
-      "hook": "Filtrar movimientos en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Filtrar movimientos en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "balance",
       "actions": [
         {
@@ -2757,8 +2757,8 @@
       "category": "caja",
       "title": "Cierre de jornada",
       "goal": "Revisar caja al final del día.",
-      "hook": "Cierre de jornada en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Cierre de jornada en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "balance",
       "actions": [
         {
@@ -2803,8 +2803,8 @@
       "category": "caja",
       "title": "Ingreso por seña",
       "goal": "Registrar seña y saldo.",
-      "hook": "Ingreso por seña en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Ingreso por seña en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "balance",
       "actions": [
         {
@@ -2849,8 +2849,8 @@
       "category": "caja",
       "title": "Resumen mensual simple",
       "goal": "Ver desempeño del mes.",
-      "hook": "Resumen mensual simple en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Resumen mensual simple en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "balance",
       "actions": [
         {
@@ -2895,8 +2895,8 @@
       "category": "reservas",
       "title": "Activar reservas online",
       "goal": "Mostrar configuración de reservas públicas.",
-      "hook": "Activar reservas online en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Activar reservas online en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "booking",
       "actions": [
         {
@@ -2942,8 +2942,8 @@
       "category": "reservas",
       "title": "Compartir link de reservas",
       "goal": "Copiar/enviar link para clientas.",
-      "hook": "Compartir link de reservas en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Compartir link de reservas en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "booking",
       "actions": [
         {
@@ -2989,8 +2989,8 @@
       "category": "reservas",
       "title": "Definir horarios disponibles",
       "goal": "Configurar disponibilidad del estudio.",
-      "hook": "Definir horarios disponibles en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Definir horarios disponibles en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "booking",
       "actions": [
         {
@@ -3036,8 +3036,8 @@
       "category": "reservas",
       "title": "Aprobar solicitud de turno",
       "goal": "Confirmar una reserva entrante.",
-      "hook": "Aprobar solicitud de turno en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Aprobar solicitud de turno en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "booking",
       "actions": [
         {
@@ -3083,8 +3083,8 @@
       "category": "reservas",
       "title": "Rechazar solicitud de turno",
       "goal": "Rechazar con orden y claridad.",
-      "hook": "Rechazar solicitud de turno en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Rechazar solicitud de turno en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "booking",
       "actions": [
         {
@@ -3130,8 +3130,8 @@
       "category": "reservas",
       "title": "Reservas con seña",
       "goal": "Mostrar flujo de reserva con depósito.",
-      "hook": "Reservas con seña en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Reservas con seña en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "booking",
       "actions": [
         {
@@ -3177,8 +3177,8 @@
       "category": "reservas",
       "title": "Evitar doble reserva",
       "goal": "Validación automática de horarios.",
-      "hook": "Evitar doble reserva en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Evitar doble reserva en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "booking",
       "actions": [
         {
@@ -3224,8 +3224,8 @@
       "category": "reservas",
       "title": "Datos que completa la clienta",
       "goal": "Ver formulario público de reserva.",
-      "hook": "Datos que completa la clienta en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Datos que completa la clienta en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "booking",
       "actions": [
         {
@@ -3271,8 +3271,8 @@
       "category": "reservas",
       "title": "Confirmación automática",
       "goal": "Qué ve la clienta al reservar.",
-      "hook": "Confirmación automática en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Confirmación automática en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "booking",
       "actions": [
         {
@@ -3318,8 +3318,8 @@
       "category": "reservas",
       "title": "Agenda llena desde la web",
       "goal": "Recibir turnos sin WhatsApp infinito.",
-      "hook": "Agenda llena desde la web en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Agenda llena desde la web en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "booking",
       "actions": [
         {
@@ -3365,8 +3365,8 @@
       "category": "catalogo",
       "title": "Publicar trabajo en catálogo",
       "goal": "Subir foto de diseño realizado.",
-      "hook": "Publicar trabajo en catálogo en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Publicar trabajo en catálogo en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -3403,8 +3403,8 @@
       "category": "catalogo",
       "title": "Editar item del catálogo",
       "goal": "Cambiar nombre/precio de un trabajo.",
-      "hook": "Editar item del catálogo en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Editar item del catálogo en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -3441,8 +3441,8 @@
       "category": "catalogo",
       "title": "Mostrar trabajos a clientas",
       "goal": "Vista pública de catálogo.",
-      "hook": "Mostrar trabajos a clientas en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Mostrar trabajos a clientas en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -3479,8 +3479,8 @@
       "category": "catalogo",
       "title": "Organizar diseños",
       "goal": "Ordenar catálogo para vender más.",
-      "hook": "Organizar diseños en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Organizar diseños en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -3517,8 +3517,8 @@
       "category": "catalogo",
       "title": "Quitar diseño viejo",
       "goal": "Eliminar item desactualizado.",
-      "hook": "Quitar diseño viejo en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Quitar diseño viejo en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -3555,8 +3555,8 @@
       "category": "catalogo",
       "title": "Foto + precio claro",
       "goal": "Cargar trabajo con precio visible.",
-      "hook": "Foto + precio claro en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Foto + precio claro en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -3593,8 +3593,8 @@
       "category": "catalogo",
       "title": "Catálogo como vitrina",
       "goal": "Usar catálogo como link de venta.",
-      "hook": "Catálogo como vitrina en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Catálogo como vitrina en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -3631,8 +3631,8 @@
       "category": "catalogo",
       "title": "Inspiración para clientas",
       "goal": "Mostrar opciones de estilos.",
-      "hook": "Inspiración para clientas en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Inspiración para clientas en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -3669,8 +3669,8 @@
       "category": "catalogo",
       "title": "Promoción destacada",
       "goal": "Destacar diseño de temporada.",
-      "hook": "Promoción destacada en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Promoción destacada en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -3707,8 +3707,8 @@
       "category": "catalogo",
       "title": "Actualizar catálogo rápido",
       "goal": "Flujo corto de alta/edición.",
-      "hook": "Actualizar catálogo rápido en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Actualizar catálogo rápido en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "servicios",
       "actions": [
         {
@@ -3745,8 +3745,8 @@
       "category": "recordatorios",
       "title": "Recordatorio de turno",
       "goal": "Evitar ausencias con aviso.",
-      "hook": "Recordatorio de turno en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Recordatorio de turno en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -3792,8 +3792,8 @@
       "category": "recordatorios",
       "title": "Mensaje de confirmación",
       "goal": "Confirmar turno con clienta.",
-      "hook": "Mensaje de confirmación en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Mensaje de confirmación en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -3839,8 +3839,8 @@
       "category": "recordatorios",
       "title": "Seguimiento post turno",
       "goal": "Mensaje después del servicio.",
-      "hook": "Seguimiento post turno en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Seguimiento post turno en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -3886,8 +3886,8 @@
       "category": "recordatorios",
       "title": "Recuperar clientas inactivas",
       "goal": "Contacto para volver a agendar.",
-      "hook": "Recuperar clientas inactivas en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Recuperar clientas inactivas en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -3933,8 +3933,8 @@
       "category": "recordatorios",
       "title": "Plantilla de mensaje",
       "goal": "Usar texto claro y profesional.",
-      "hook": "Plantilla de mensaje en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Plantilla de mensaje en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -3980,8 +3980,8 @@
       "category": "recordatorios",
       "title": "Menos ausentismo",
       "goal": "Beneficio de recordar turnos.",
-      "hook": "Menos ausentismo en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Menos ausentismo en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -4027,8 +4027,8 @@
       "category": "recordatorios",
       "title": "Horario y dirección claros",
       "goal": "Mensaje con datos completos.",
-      "hook": "Horario y dirección claros en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Horario y dirección claros en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -4074,8 +4074,8 @@
       "category": "recordatorios",
       "title": "Confirmar por WhatsApp",
       "goal": "Flujo de confirmación simple.",
-      "hook": "Confirmar por WhatsApp en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Confirmar por WhatsApp en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -4121,8 +4121,8 @@
       "category": "recordatorios",
       "title": "Reagendar desde aviso",
       "goal": "Responder y mover turno.",
-      "hook": "Reagendar desde aviso en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Reagendar desde aviso en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -4168,8 +4168,8 @@
       "category": "recordatorios",
       "title": "Agenda previsible",
       "goal": "Semana ordenada con recordatorios.",
-      "hook": "Agenda previsible en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Agenda previsible en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -4215,8 +4215,8 @@
       "category": "config",
       "title": "Configurar perfil del estudio",
       "goal": "Nombre, datos y contacto.",
-      "hook": "Configurar perfil del estudio en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Configurar perfil del estudio en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4267,8 +4267,8 @@
       "category": "config",
       "title": "Definir horarios de trabajo",
       "goal": "Abrir/cerrar agenda por día.",
-      "hook": "Definir horarios de trabajo en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Definir horarios de trabajo en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4319,8 +4319,8 @@
       "category": "config",
       "title": "Personalizar marca",
       "goal": "Ajustar identidad del estudio.",
-      "hook": "Personalizar marca en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Personalizar marca en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4371,8 +4371,8 @@
       "category": "config",
       "title": "Configurar medios de pago",
       "goal": "Mostrar opciones al cliente.",
-      "hook": "Configurar medios de pago en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Configurar medios de pago en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4423,8 +4423,8 @@
       "category": "config",
       "title": "Ajustes de reservas",
       "goal": "Reglas de anticipación y seña.",
-      "hook": "Ajustes de reservas en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Ajustes de reservas en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4475,8 +4475,8 @@
       "category": "config",
       "title": "Seguridad de acceso",
       "goal": "Ingreso seguro a la app.",
-      "hook": "Seguridad de acceso en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Seguridad de acceso en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4527,8 +4527,8 @@
       "category": "config",
       "title": "Backup y datos en nube",
       "goal": "Tranquilidad con la info.",
-      "hook": "Backup y datos en nube en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Backup y datos en nube en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4579,8 +4579,8 @@
       "category": "config",
       "title": "Multi-dispositivo",
       "goal": "Usar en celu y PC.",
-      "hook": "Multi-dispositivo en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Multi-dispositivo en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4631,8 +4631,8 @@
       "category": "config",
       "title": "Notificaciones básicas",
       "goal": "Configurar avisos importantes.",
-      "hook": "Notificaciones básicas en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Notificaciones básicas en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4683,8 +4683,8 @@
       "category": "config",
       "title": "Optimizar rutina diaria",
       "goal": "Dejar la app lista para trabajar.",
-      "hook": "Optimizar rutina diaria en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Optimizar rutina diaria en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4735,8 +4735,8 @@
       "category": "membresia",
       "title": "Ver planes disponibles",
       "goal": "Comparar planes reales de la app.",
-      "hook": "Ver planes disponibles en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Ver planes disponibles en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4773,8 +4773,8 @@
       "category": "membresia",
       "title": "Elegir plan mensual",
       "goal": "Seleccionar plan y continuar al pago.",
-      "hook": "Elegir plan mensual en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Elegir plan mensual en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4811,8 +4811,8 @@
       "category": "membresia",
       "title": "Activar por pago seguro",
       "goal": "Pago aprobado habilita acceso.",
-      "hook": "Activar por pago seguro en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Activar por pago seguro en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4849,8 +4849,8 @@
       "category": "membresia",
       "title": "Estado de membresía",
       "goal": "Ver si está activa, pendiente o vencida.",
-      "hook": "Estado de membresía en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Estado de membresía en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4887,8 +4887,8 @@
       "category": "membresia",
       "title": "Renovar sin perder datos",
       "goal": "Renovación mantiene info del estudio.",
-      "hook": "Renovar sin perder datos en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Renovar sin perder datos en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4925,8 +4925,8 @@
       "category": "membresia",
       "title": "Soporte y continuidad",
       "goal": "Beneficio de estar al día.",
-      "hook": "Soporte y continuidad en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Soporte y continuidad en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -4963,8 +4963,8 @@
       "category": "membresia",
       "title": "Control de acceso",
       "goal": "Qué pasa cuando vence la membresía.",
-      "hook": "Control de acceso en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Control de acceso en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -5001,8 +5001,8 @@
       "category": "membresia",
       "title": "Upgrade de plan",
       "goal": "Cambiar a un plan superior.",
-      "hook": "Upgrade de plan en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Upgrade de plan en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -5039,8 +5039,8 @@
       "category": "membresia",
       "title": "Transparencia de precios",
       "goal": "Precios claros desde el panel.",
-      "hook": "Transparencia de precios en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Transparencia de precios en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -5077,8 +5077,8 @@
       "category": "membresia",
       "title": "Uso profesional diario",
       "goal": "App lista para estudios de uñas.",
-      "hook": "Uso profesional diario en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Uso profesional diario en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "config",
       "actions": [
         {
@@ -5115,8 +5115,8 @@
       "category": "promo",
       "title": "De WhatsApp caótico a agenda clara",
       "goal": "Problema/solución para estudios.",
-      "hook": "De WhatsApp caótico a agenda clara en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "De WhatsApp caótico a agenda clara en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -5177,8 +5177,8 @@
       "category": "promo",
       "title": "Todo en una sola app",
       "goal": "Agenda, clientas y caja juntas.",
-      "hook": "Todo en una sola app en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Todo en una sola app en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -5239,8 +5239,8 @@
       "category": "promo",
       "title": "Más turnos confirmados",
       "goal": "Reducir ausencias con reservas.",
-      "hook": "Más turnos confirmados en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Más turnos confirmados en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -5301,8 +5301,8 @@
       "category": "promo",
       "title": "Imagen profesional",
       "goal": "Catálogo y reservas con tu marca.",
-      "hook": "Imagen profesional en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Imagen profesional en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -5363,8 +5363,8 @@
       "category": "promo",
       "title": "Ahorro de tiempo admin",
       "goal": "Menos mensajes, más trabajo.",
-      "hook": "Ahorro de tiempo admin en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Ahorro de tiempo admin en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -5425,8 +5425,8 @@
       "category": "promo",
       "title": "Control de ingresos real",
       "goal": "Saber cuánto ganás por día.",
-      "hook": "Control de ingresos real en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Control de ingresos real en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -5487,8 +5487,8 @@
       "category": "promo",
       "title": "Experiencia premium para clientas",
       "goal": "Reserva fácil desde el celular.",
-      "hook": "Experiencia premium para clientas en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Experiencia premium para clientas en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -5549,8 +5549,8 @@
       "category": "promo",
       "title": "Escalar tu estudio",
       "goal": "Orden para crecer sin caos.",
-      "hook": "Escalar tu estudio en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Escalar tu estudio en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -5611,8 +5611,8 @@
       "category": "promo",
       "title": "Primer día usando la app",
       "goal": "Inicio rápido en minutos.",
-      "hook": "Primer día usando la app en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Primer día usando la app en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -5671,10 +5671,10 @@
       "id": "video_100",
       "n": 100,
       "category": "promo",
-      "title": "Cierre: probá Estudio de Uñas",
+      "title": "Cierre: probá Aesthetic Studio",
       "goal": "CTA final comercial.",
-      "hook": "Cierre: probá Estudio de Uñas en Estudio de Uñas",
-      "cta": "Probá Estudio de Uñas y ordená tu estudio hoy",
+      "hook": "Cierre: probá Aesthetic Studio en Aesthetic Studio",
+      "cta": "Probá Aesthetic Studio y ordená tu estudio hoy",
       "screen": "agenda",
       "actions": [
         {
@@ -5723,7 +5723,7 @@
         }
       ],
       "captions": [
-        "Cierre: probá Estudio de Uñas",
+        "Cierre: probá Aesthetic Studio",
         "CTA final comercial.",
         "Hecho para estudios de uñas reales"
       ],

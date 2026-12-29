@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Activity, Lock, Mail } from "lucide-react";
 
@@ -11,14 +11,28 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      const err = url.searchParams.get("auth_error");
+      if (err) {
+        setMsg(err);
+        url.searchParams.delete("auth_error");
+        window.history.replaceState(window.history.state, "", url.pathname);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setMsg(null);
     const cleanEmail = email.trim().toLowerCase();
     const cleanPassword = password.trim();
+    const emailRedirectTo = `${window.location.origin}/auth/callback?next=/dashboard`;
     const fn = mode === "login"
       ? supabase.auth.signInWithPassword({ email: cleanEmail, password: cleanPassword })
-      : supabase.auth.signUp({ email: cleanEmail, password: cleanPassword });
+      : supabase.auth.signUp({ email: cleanEmail, password: cleanPassword, options: { emailRedirectTo } });
     const { data, error } = await fn;
     setLoading(false);
     if (error) { setMsg(error.message); return; }
