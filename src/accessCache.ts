@@ -68,7 +68,9 @@ export async function clearAccessSnapshot(userId: string) {
 
 export function evaluateOfflineAccess(snapshot: AccessSnapshot | null, nowMs = Date.now()): AppAccess | null {
   if (!snapshot || !snapshot.ok || snapshot.blocked) return null;
-  if (HARD_BLOCK_REASONS.has(String(snapshot.reason || '').toLowerCase())) return null;
+  const status = String(snapshot.access_status || snapshot.reason || '').toLowerCase();
+  if (['pending_payment', 'expired', 'disabled', 'membership_inactive', 'inactive', 'canceled'].includes(status)) return null;
+  if (HARD_BLOCK_REASONS.has(status)) return null;
   const verifiedAt = new Date(snapshot.last_verified_at || snapshot.saved_at).getTime();
   if (!Number.isFinite(verifiedAt) || verifiedAt > nowMs + 60_000) return null;
   const graceMs = snapshot.offline_grace_hours * 3600_000;

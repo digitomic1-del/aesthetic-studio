@@ -221,13 +221,14 @@ export async function POST(req: Request) {
       capabilities: fase2.capabilities,
       fase2,
       message: allow ? "active" : (deviceBlocked ? "device_limit_reached" : (reason === "disabled" ? "disabled" : "pending_payment")),
-    });
+    }, { status: allow ? 200 : 403 });
   }
 
   const access = computeAccess(profile as any, cfg as any);
+  const okVal = isDev ? true : access.ok;
   return NextResponse.json({
-    ok: isDev ? true : access.ok,
-    blocked: isDev ? false : !access.ok,
+    ok: okVal,
+    blocked: !okVal,
     role: isDev ? "developer" : "user",
     mode: isDev ? "developer" : "user",
     reason: isDev ? "ok" : access.reason,
@@ -243,5 +244,5 @@ export async function POST(req: Request) {
     capabilities: fase2.capabilities,
     fase2,
     message: isDev ? "developer" : (access.ok ? "active" : (access.reason === "disabled" ? "disabled" : "expired")),
-  });
+  }, { status: okVal ? 200 : 403 });
 }

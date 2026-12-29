@@ -111,15 +111,17 @@ export async function checkAppAccess(userId?: string): Promise<AppAccess> {
 
   if (!res.ok) {
     const reason = String((json as any)?.reason || (json as any)?.error || `http_${res.status}`);
-    const hardBlock = reason === "kill_switch" || reason === "version_blocked" || reason === "update_required" || res.status === 403 || res.status === 426;
     const message = String((json as any)?.message || `No se pudo verificar el acceso (HTTP ${res.status}).`);
-    if (!hardBlock) {
-      if (res.status === 429 || res.status >= 500) return offlineFallback(userId, `soft_${reason}`);
-      return { ok: true, mode: "user", access: `soft_${reason}`, message };
+    if (res.status === 429 || res.status >= 500) {
+      const offline = await offlineFallback(userId, `soft_${reason}`);
+      if (offline && offline.ok && !offline.blocked) return offline;
     }
     if (userId) await clearAccessSnapshot(userId);
     return {
-      ok: false, blocked: true, reason, message,
+      ok: false,
+      blocked: true,
+      reason,
+      message,
       update_url: (json as any)?.update_url || null,
       min_supported_version: (json as any)?.min_supported_version,
     };
