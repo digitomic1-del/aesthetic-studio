@@ -57,7 +57,8 @@
     "compliance:sync": "node scripts/audit-privacy-security.mjs --sync",
     "compliance:check": "node scripts/audit-privacy-security.mjs --check",
     "build:web": "npx expo export --platform web",
-    "verify:all": "node scripts/verify-all.mjs"
+    "verify:all": "node scripts/verify-all.mjs",
+    "release:sync": "node scripts/sync-release.mjs"
   },
   "private": true,
   "expo": {

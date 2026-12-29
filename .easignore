@@ -1,0 +1,15 @@
+panel/
+node_modules/
+.git/
+.expo/
+dist/
+build/
+*.apk
+*.log
+.tuc-sync.log
+video-studio/
+pc-agent/
+scripts/
+*.bak
+.DS_Store
+Thumbs.db

@@ -2,8 +2,8 @@
 
 import { useState, type ChangeEvent } from "react";
 
-const APK_URL = process.env.NEXT_PUBLIC_APK_DOWNLOAD_URL || "https://expo.dev/artifacts/eas/WTKbQR01mPVd0DfFHliKu66jZZqzKy3Rm7PiJfTWACE.apk";
-const EXPECTED_SHA256 = "77EC0E1D6C5149D7788493308967C223C38F390D96C03A337D6A1269B4BCB746";
+const APK_URL = process.env.NEXT_PUBLIC_APK_DOWNLOAD_URL || "https://expo.dev/artifacts/eas/FEp159jTK2AiygSa9Vqv_9SBV5xXNVsdYEVoJzcKvpM.apk";
+const EXPECTED_SHA256 = "D1E993284D18597A3CF7F767355F6521C8778157E53989ED6D1C01D615C88B3F";
 const VERSION = "1.3.0";
 
 type Status = "idle" | "checking" | "ok" | "bad" | "error";
