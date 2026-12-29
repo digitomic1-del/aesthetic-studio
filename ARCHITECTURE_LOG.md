@@ -2,6 +2,13 @@
 
 Bitácora viva de arquitectura/decisiones. Leer al inicio de cada sesión y actualizar al cierre de tareas relevantes.
 
+## [2026-12-29] - Hotfix Auth: "Database error saving new user" (Google OAuth y Email)
+- **Causa raíz:** el trigger `trg_handle_new_app_membership` estaba colocado por error sobre `public.app_memberships` llamando a `handle_new_app_membership()`, que hace `INSERT ... ON CONFLICT (user_id) DO UPDATE` sobre la misma tabla. Al crear un usuario en `auth.users`, se producía recursión infinita (`54001 stack depth limit exceeded`) abortando el alta con `"Database error saving new user"`. Además, las guardias Zero-Trust (`guard_app_memberships_write`) bloqueaban el `INSERT` del trigger por `app.bypass_guards` inexistente.
+- **Migraciones aplicadas en remoto (`kptynmsmelbvonxavmau`):**
+  - `supabase/v2_9_fix_new_user_trigger.sql`: default en `profiles.slug`, `handle_new_user` con slug único (`base_slug || '-' || substr(id,1,6)`) y `on conflict (id) do update`, `handle_new_app_membership` (`pending_payment`, `source='auth_trigger'`, `on conflict (user_id) do nothing`) y `handle_new_panel_user` con `set_config('app.bypass_guards','true',true)`; `is_service_role_context()` conserva el chequeo de `request.jwt.claims` JSON (v2_5) + `app.bypass_guards` válido solo dentro de triggers (`pg_trigger_depth() > 0`); guardias `guard_app_memberships_write` / `guard_panel_profiles_access_fields` / `guard_app_devices_write` restauradas a su lógica Zero-Trust canónica (sin bypass por profundidad); eliminado `trg_handle_new_app_membership` y recreados únicamente los 3 triggers `AFTER INSERT` sobre `auth.users`.
+  - `supabase/v2_10_fix_trigger_recursion.sql`: limpieza explícita idempotente del trigger erróneo y aseguramiento de los triggers en `auth.users`.
+- **Verificación E2E transaccional (ROLLBACK, sin datos residuales):** probado alta de usuario Google (solo `full_name`) y Email (`business_name`) en `auth.users`: crean correctamente `profiles` (con `slug` único y `business_name`), `panel_profiles` y `app_memberships` en `pending_payment` (`plan_code='monthly'`, `source='auth_trigger'`), sin violar guardias ni recursión. `node scripts/verify-all.mjs` en verde. No requiere OTA ni deploy de panel (cambio solo en DB).
+
 ## [2026-12-28] - FASE 3: Operación Avanzada del Estudio, Portal de Reservas y Optimización
 - **Migración SQL (`supabase/v2_3_fase3_operacion_estudio.sql`):**
   - Creadas tablas base idempotentes con `CREATE TABLE IF NOT EXISTS`: `studio_waitlist`, `client_tech_profiles`, `audit_logs`, `gift_cards`, `client_surveys`.

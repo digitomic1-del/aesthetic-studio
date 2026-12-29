@@ -25,6 +25,12 @@
 - [x] Verificar typecheck/lint/build panel + app y prueba SQL transaccional
 - [x] Deploy producción panel y respaldo TUC
 
+# HOTFIX 2026-12-29: "Database error saving new user" (Google OAuth y Email)
+- [x] Diagnosticar recursión infinita por `trg_handle_new_app_membership` en `app_memberships` y bloqueo de guardias
+- [x] Aplicar `supabase/v2_9_fix_new_user_trigger.sql` y `v2_10_fix_trigger_recursion.sql` preservando Zero-Trust y service_role (v2_5)
+- [x] Probar altas Google/Email transaccionales (profiles + panel_profiles + app_memberships pending_payment) y guardia anti-mutación
+- [x] Correr `verify:all`, commit, push y respaldo TUC
+
 # AUDITORÍA CRÍTICA 2026-12-28 (post v2_4)
 - [x] Diagnosticar `not_authorized` real en producción y corregir `is_service_role_context()` (claims JWT nuevos)
 - [x] Aplicar migración `v2_5` idempotente: helper service_role, resolución SSOT de plan, límites DB reales, booking online plan-aware, grants
