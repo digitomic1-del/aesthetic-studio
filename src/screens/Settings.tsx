@@ -15,6 +15,7 @@ import { formatArPhone } from '../ar';
 import { SITE_URL } from '../config';
 import { DEV_TOOLS_ENABLED } from '../buildFlags';
 import { supabase } from '../cloud';
+import { usePlanFeatures } from '../entitlements';
 
 const MSG: Record<CheckResult, string> = {
   dev: 'Las actualizaciones solo funcionan en la app instalada (no en modo desarrollo).',
@@ -26,6 +27,13 @@ const MSG: Record<CheckResult, string> = {
 export default function Settings({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { bump } = useContext(DataCtx);
   const auth = useContext(AuthCtx);
+  const pf = usePlanFeatures();
+  const [pinCur, setPinCur] = useState('');
+  const [pinNew, setPinNew] = useState('');
+  const [pinRep, setPinRep] = useState('');
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinFeedback, setPinFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [staffLimitMsg, setStaffLimitMsg] = useState('');
   const [res, setRes] = useState<CheckResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [nativeBusy, setNativeBusy] = useState(false);
@@ -100,11 +108,12 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
     return () => { alive = false; void supabase.removeChannel(ch); };
   }, [auth.profile?.id]);
 
+  const settingsUid = auth.profile?.id;
   useEffect(() => {
-    if (!auth.profile?.id) return;
+    if (!settingsUid) return;
     let alive = true;
     (async () => {
-      const { data } = await supabase.from('booking_settings').select('address_text,google_maps_url,instagram_url,whatsapp_contact,schedule_summary,bio_description').eq('owner', auth.profile!.id).maybeSingle();
+      const { data } = await supabase.from('booking_settings').select('address_text,google_maps_url,instagram_url,whatsapp_contact,schedule_summary,bio_description').eq('owner', settingsUid).maybeSingle();
       if (!alive || !data) return;
       setPortal({
         address_text: String((data as any).address_text || ''),
@@ -116,7 +125,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       });
     })();
     return () => { alive = false; };
-  }, [auth.profile?.id]);
+  }, [settingsUid]);
 
   const refreshSignal = () => setSignalTick((n) => n + 1);
 
@@ -190,19 +199,51 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         {auth.session ? (
           <>
             <Text style={[S.sub, { marginVertical: 8 }]}>{auth.profile ? auth.profile.business_name : ''}{'\n'}{auth.session.user.email}{'\n'}{auth.profile?.phone ? formatArPhone(auth.profile.phone) : 'Sin celular cargado'}</Text>
-            <Btn kind="ghost" title="Sincronizar datos ahora" onPress={async () => {
-              if (!auth.profile?.id) return;
-              const r = await syncCloudBackup(auth.profile.id).catch((e: unknown) => ({ reason: e instanceof Error ? e.message : 'error' } as any));
-              if ((r as any).pulled) { bump(); Alert.alert('Datos restaurados', 'Se descargaron tus datos desde la nube.'); }
-              else if ((r as any).pushed) Alert.alert('Datos guardados', 'Se guardó una copia de tus datos en la nube.');
-              else Alert.alert('Sincronización', (r as any).reason ? 'No se pudo sincronizar: ' + (r as any).reason : 'No había cambios para sincronizar.');
-            }} />
-            <Btn kind="ghost" title="Cerrar sesión" onPress={async () => { await auth.signOut(); onClose(); }} style={{ marginTop: 10 }} />
+            {!pf.isReception ? (
+              <Btn kind="ghost" title="Sincronizar datos ahora" onPress={async () => {
+                if (!auth.profile?.id) return;
+                const r = await syncCloudBackup(auth.profile.id).catch((e: unknown) => ({ reason: e instanceof Error ? e.message : 'error' } as any));
+                if ((r as any).pulled) { bump(); Alert.alert('Datos restaurados', 'Se descargaron tus datos desde la nube.'); }
+                else if ((r as any).pushed) Alert.alert('Datos guardados', 'Se guardó una copia de tus datos en la nube.');
+                else Alert.alert('Sincronización', (r as any).reason ? 'No se pudo sincronizar: ' + (r as any).reason : 'No había cambios para sincronizar.');
+              }} />
+            ) : null}
+            <Btn kind="ghost" title="Cerrar sesión" onPress={async () => { await pf.clearReceptionOnSignOut(); await auth.signOut(); onClose(); }} style={{ marginTop: 10 }} />
+            {pf.isReception ? <Text style={[S.small, { marginTop: 8 }]}>Modo Recepción activo. Al cerrar sesión, el Dueño puede volver a entrar con su cuenta (Google o email) en Modo Dueño aunque haya olvidado el PIN.</Text> : null}
           </>
         ) : (
           <Text style={[S.sub, { marginTop: 8 }]}>Iniciá sesión para habilitar todas las funciones de la app.</Text>
         )}
       </View>
+      {pf.staffRolesEnabled && !pf.isReception ? (
+        <View style={S.card}>
+          <Text style={S.title}>PIN del Dueño y Modo Recepción</Text>
+          <Text style={[S.sub, { marginTop: 8, marginBottom: 10, lineHeight: 19 }]}>
+            {pf.hasOwnerPin
+              ? 'Tenés un PIN configurado. Cambialo cuando quieras o pasá al Modo Recepción para delegar agenda, cobros y fichas sin exponer balances ni costos.'
+              : 'Todavía no configuraste un PIN. Definilo ahora (4 a 6 dígitos) para poder activar el Modo Recepción de forma segura.'}
+          </Text>
+          {pf.hasOwnerPin ? <Field label="PIN actual" value={pinCur} onChangeText={setPinCur} keyboardType="number-pad" secureTextEntry maxLength={6} /> : null}
+          <Field label="Nuevo PIN (4 a 6 dígitos)" value={pinNew} onChangeText={setPinNew} keyboardType="number-pad" secureTextEntry maxLength={6} />
+          <Field label="Repetir nuevo PIN" value={pinRep} onChangeText={setPinRep} keyboardType="number-pad" secureTextEntry maxLength={6} />
+          {pinFeedback ? <Text style={{ color: pinFeedback.ok ? C.ok : C.danger, marginBottom: 10, fontSize: 13 }}>{pinFeedback.text}</Text> : null}
+          <Btn title={pinSaving ? 'Guardando...' : pf.hasOwnerPin ? 'Cambiar PIN del Dueño' : 'Guardar PIN del Dueño'} disabled={pinSaving} onPress={async () => {
+            if (pinSaving) return;
+            setPinFeedback(null);
+            if (!/^\d{4,6}$/.test(pinNew.trim())) { setPinFeedback({ ok: false, text: 'El PIN nuevo debe tener entre 4 y 6 dígitos.' }); return; }
+            if (pinNew.trim() !== pinRep.trim()) { setPinFeedback({ ok: false, text: 'La repetición del PIN no coincide.' }); return; }
+            if (pf.hasOwnerPin && !pinCur.trim()) { setPinFeedback({ ok: false, text: 'Ingresá tu PIN actual.' }); return; }
+            setPinSaving(true);
+            const r = await pf.saveOwnerPin(pinCur, pinNew);
+            setPinSaving(false);
+            if (!r.ok) { setPinFeedback({ ok: false, text: r.message || 'No se pudo guardar el PIN.' }); return; }
+            setPinCur(''); setPinNew(''); setPinRep('');
+            setPinFeedback({ ok: true, text: 'PIN guardado correctamente y cifrado en el servidor.' });
+          }} />
+          <Btn kind="ghost" title={pf.hasOwnerPin ? 'Activar Modo Recepción ahora' : 'Activar Modo Recepción (te pedirá crear PIN)'} onPress={() => { onClose(); pf.enterReception(); }} style={{ marginTop: 8 }} />
+        </View>
+      ) : null}
+      {!pf.isReception ? (
       <View style={S.card}>
         <Text style={S.title}>Perfil web (link en bio)</Text>
         <Text style={[S.sub, { marginVertical: 8 }]}>Estos datos se muestran en tu enlace público /reservar/[slug].</Text>
@@ -236,6 +277,8 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
           }
         }} />
       </View>
+      ) : null}
+      {!pf.isReception ? (
       <View style={S.card}>
         <Text style={S.title}>Equipo y comisiones</Text>
         <Text style={[S.sub, { marginVertical: 8 }]}>Profesionales del estudio. La comisión se calcula al completar/cobrar un turno asignado.</Text>
@@ -266,8 +309,17 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
           <Field label="Nombre del profesional" value={staffName} onChangeText={setStaffName} />
           <Field label="Especialidad / rol (opcional)" value={staffRole} onChangeText={setStaffRole} />
           <Field label="Comisión (%)" value={staffCommission} onChangeText={setStaffCommission} keyboardType="decimal-pad" />
+          {staffLimitMsg ? <Text style={{ color: C.danger, fontSize: 13, marginBottom: 8 }}>{staffLimitMsg}</Text> : null}
           <Btn kind="ghost" title={staffBusy ? 'Guardando...' : 'Agregar profesional'} disabled={staffBusy} onPress={async () => {
             if (!staffName.trim() || staffBusy) return;
+            setStaffLimitMsg('');
+            const activeCount = staff.filter((s) => s.is_active).length;
+            if (activeCount >= pf.maxStaff) {
+              setStaffLimitMsg(`Tu plan permite hasta ${pf.maxStaff} profesional(es) activo(s). Abrimos opciones para mejorar tu plan.`);
+              onClose();
+              setTimeout(() => pf.openUpgrade('staff'), 400);
+              return;
+            }
             setStaffBusy(true);
             try {
               const pct = Math.max(0, Math.min(100, Number(staffCommission.replace(',', '.') || 0)));
@@ -287,6 +339,8 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
             } finally { setStaffBusy(false); }
           }} />        </View>
       </View>
+      ) : null}
+      {pf.referralsEnabled && !pf.isReception ? (
       <View style={S.card}>
         <Text style={S.title}>Referidos</Text>
         <Text style={[S.sub, { marginVertical: 8 }]}>
@@ -297,7 +351,8 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
             : 'El programa de referidos no está activo en este momento.'}
         </Text>
       </View>
-      {auth.isRealDeveloper ? (
+      ) : null}
+      {auth.isRealDeveloper && !pf.isReception ? (
         <View style={S.card}>
           <Text style={S.title}>Vista de desarrollador</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 8 }}>
@@ -330,7 +385,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} · Versión: {Updates.runtimeVersion ?? '—'}</Text>
         <Btn kind="ghost" title={nativeBusy ? 'Buscando...' : 'Buscar versión nueva (APK)'} onPress={checkNative} style={{ marginTop: 10 }} />
       </View>
-      {isRealDev ? (<>
+      {isRealDev && !pf.isReception ? (<>
       <View style={S.card}>
         <Text style={S.title}>Diagnóstico y mejora continua</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 8 }}>
@@ -357,6 +412,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         <Btn kind="ghost" title="Términos del servicio" onPress={() => openLegal('terminos.html')} />
         <Btn kind="ghost" title="Política de privacidad" onPress={() => openLegal('privacidad.html')} style={{ marginTop: 8 }} />
       </View>
+      {!pf.isReception ? (
       <View style={S.card}>
         <Text style={S.title}>Datos</Text>
         <Text style={[S.sub, { marginVertical: 8 }]}>Respaldá clientas, trabajos, insumos y servicios. El backup se copia al portapapeles para guardarlo donde quieras; las fotos no se incluyen.</Text>
@@ -365,6 +421,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         <Text style={[S.sub, { marginTop: 16, marginBottom: 8 }]}>Borrá los datos de ejemplo para empezar de cero.</Text>
         <Btn kind="danger" title="Borrar datos de prueba" onPress={wipe} />
       </View>
+      ) : null}
     </Sheet>
   );
 }

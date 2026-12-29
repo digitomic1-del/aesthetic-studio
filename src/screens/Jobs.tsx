@@ -7,6 +7,7 @@ import { money, fmtDT, num, MONTHS } from '../utils';
 import { Client, ServiceFull, JobItem, StaffMember, listJobs, listClients, listServices, listStaff, saveClient, createJob, updateJob, voidJob, completeJob, restoreJob, getJobServices, getJobServiceIds, photoUri } from '../db';
 import { BellButton } from '../requests';
 import { S, DataCtx, Header, Btn, Field, Chip, Sheet, Photo, pickDateTime } from '../ui';
+import { usePlanFeatures } from '../entitlements';
 
 export function JobRow({ job, onPress }: { job: JobItem; onPress: () => void }) {
   return (
@@ -28,6 +29,7 @@ export function JobRow({ job, onPress }: { job: JobItem; onPress: () => void }) 
 
 export function JobDetail({ job, onClose, onEdit }: { job: JobItem | null; onClose: () => void; onEdit?: (job: JobItem) => void }) {
   const { bump } = useContext(DataCtx);
+  const { isReception } = usePlanFeatures();
   const [svcs, setSvcs] = useState<{ name: string; price: number }[]>([]);
   const [clientPhone, setClientPhone] = useState<string>('');
 
@@ -86,7 +88,7 @@ export function JobDetail({ job, onClose, onEdit }: { job: JobItem | null; onClo
           <Text style={S.title}>Cobrado</Text>
           <Text style={S.amount}>{money(job.price)}</Text>
         </View>
-        <Text style={[S.small, { marginTop: 6 }]}>Costo de insumos: {money(job.cost)}</Text>
+        {!isReception ? <Text style={[S.small, { marginTop: 6 }]}>Costo de insumos: {money(job.cost)}</Text> : null}
       </View>
       {job.details ? (
         <View style={S.card}>
@@ -108,6 +110,7 @@ export function JobDetail({ job, onClose, onEdit }: { job: JobItem | null; onClo
 
 function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: () => void; job?: JobItem | null }) {
   const { bump } = useContext(DataCtx);
+  const { isReception } = usePlanFeatures();
   const [clients, setClients] = useState<Client[]>([]);
   const [services, setServices] = useState<ServiceFull[]>([]);
   const [clientId, setClientId] = useState<number | null>(job ? job.client_id : null);
@@ -201,7 +204,7 @@ function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: 
           <Chip key={s.id} label={`${s.name} · ${money(s.price)}`} active={sel.includes(s.id)} onPress={() => toggle(s.id)} />
         ))}
       </View>
-      {!services.length ? <Text style={S.sub}>Primero creá servicios en la pestaña Balance.</Text> : null}
+      {!services.length ? <Text style={S.sub}>{isReception ? 'Primero creá servicios en Turnos → Servicios.' : 'Primero creá servicios en la pestaña Balance.'}</Text> : null}
 
       <Text style={[S.label, { marginTop: 12 }]}>Fecha y horario</Text>
       <Btn kind="ghost" title={fmtDT(date.toISOString())} icon={<CalendarDays size={18} color={C.text} />} onPress={() => pickDateTime(date, setDate)} style={{ marginBottom: 14 }} />
@@ -213,7 +216,7 @@ function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: 
             <Chip label="Sin asignar" active={!staffId} onPress={() => setStaffId(null)} />
             {staff.map((st) => <Chip key={st.id} label={`${st.name}${st.role_label ? ` (${st.role_label})` : ''}`} active={staffId === st.id} onPress={() => setStaffId(st.id)} />)}
           </View>
-          <Text style={[S.small, { marginBottom: 10 }]}>La comisión se calcula al cobrar/realizar el turno.</Text>
+          {!isReception ? <Text style={[S.small, { marginBottom: 10 }]}>La comisión se calcula al cobrar/realizar el turno.</Text> : null}
         </>
       ) : null}
 

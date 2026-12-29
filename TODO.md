@@ -46,12 +46,19 @@
 - [x] Corregir `src/cloud.ts` (localStorage en web, `detectSessionInUrl` web, `flowType: implicit`) y `src/auth.tsx` (`window.location.origin` misma pestaña en web, limpieza de hash/URL con `history.replaceState`, `emailRedirectTo`, listener deep link nativo, avisos visibles en web y copy Aesthetic Studio)
 - [x] Actualizar branding completo en login app, `web/index.html`, manifest PWA, `video-studio` y `apps` en DB (`v2_11` idempotente aplicado en remoto, mojibake corregido)
 - [x] Actualizar `panel/src/app/login/page.tsx` y `panel/src/app/auth/callback/route.ts` (`emailRedirectTo`, manejo de errores y open-redirect guard)
-- [x] Ejecutar `npm run verify:all` (exitoso), commit exacto, push a Git (en curso push)
-- [ ] Deploy PWA `aesthetic-studio-pc` y `panel` en Vercel, y `web/` en Cloudflare Pages (`estudio-unas` y `aestheticstudio`)
-- [ ] Publicar OTA en rama `production` (`fix: branding Aesthetic Studio y redireccion OAuth`) y sincronizar TUC
+- [x] Ejecutar `npm run verify:all` (exitoso), commit exacto `dcfb760`, push a Git `origin/master`
+- [x] Deploy PWA `aesthetic-studio-pc` y `panel` en Vercel, y `web/` en Cloudflare Pages (`estudio-unas` y `aestheticstudio`)
+- [x] Publicar OTA en rama `production` (`fix: branding Aesthetic Studio y redireccion OAuth`, update `01a2c1e3-d30d-76bf-8021-13c09b4df110`) y sincronizar TUC
 
 # FASE 7: Rentabilidad Real, Ciclo Completo de Suscripciones y OTA (V3.0)
 - [x] F7-1: Rentabilidad neta por turno/servicio, congelamiento de precios históricos y liquidación de comisiones (`advanced_reports`)
 - [x] F7-2: Ciclo completo de suscripciones Mercado Pago (actualización de precios en preapprovals, prevención doble cobro, gracia, autogestión)
 - [x] F7-3: Protocolo de extensibilidad (`ROADMAP_FASES.md` + `AGENTS.md`)
 - [x] F7-4: Publicación OTA / Web / APK (`npm run verify:all` exitoso, commit, push, sync TUC)
+
+# FASE 9: Switches por Plan, Protección Anti-Borrado y Modo Recepción con PIN
+- [x] F9-1: Migración `v2_12` (flags módulos, defaults planes, FKs RESTRICT + trigger, `resolve_app_membership_plan` seguro, `get_my_plan_entitlements`, `owner_pins` bcrypt + RPCs, `check_app_plan_limit`) aplicada y probada en remoto (ROLLBACK)
+- [x] F9-2: Panel `/dashboard/planes` matriz de switches, límites (`max_staff`, `advanced_reports`, `ad_free`), borrado bloqueado con conteos + Archivar (`is_active=false`), `saveAppPlanAction`, `fase2.ts` SSOT y gate `ai_assistant_enabled` en `/api/app/ai-assistant`
+- [x] F9-3: App `src/entitlements.tsx` (realtime `app_plans`/`app_memberships`, `AsyncStorage`, sin OTA) + switch Modo Dueño/Recepción con PIN bcrypt RPC + recuperación por re-login del Dueño; gating por switches en `App.tsx`, `Settings`, `Supplies`, `Jobs`, `Clients` (consentimientos, gift cards, fichas, paquetes, IA), `Balance` (`advanced_reports`), `Booking` (`online_booking_enabled`), `PlanLimitModal`
+- [x] F9-4: `npx tsc --noEmit`, `npx expo lint`, build panel, deploy panel producción, `npm run verify:all` en verde, `ARCHITECTURE_LOG.md` actualizado
+- [x] F9-5: Commit exacto `feat(v3-fase9): modular plan feature toggles, owner PIN reception mode and safe plan archiving`, push Git, deploy PWA `aesthetic-studio-pc` producción, OTA production con mensaje exacto, sync TUC y reporte en español

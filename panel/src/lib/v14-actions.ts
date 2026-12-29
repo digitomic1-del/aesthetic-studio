@@ -194,13 +194,14 @@ export async function saveTrialConfigAction(formData: FormData) {
   revalidatePath("/download");
 }
 
-export async function saveAppPlanAction(formData: FormData) {
+export async function saveAppPlanAction(formData: FormData): Promise<{ ok: boolean }> {
   await ensureDev();
   const id = String(formData.get("id") || "").trim() || null;
   const code = String(formData.get("code") || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_");
   const name = String(formData.get("name") || "").trim();
   const price = Math.max(0, Number(formData.get("price") || 0));
   const maxDevices = Math.max(1, Math.floor(Number(formData.get("max_devices") || 1)));
+  const maxStaff = Math.max(1, Math.min(500, Math.floor(Number(formData.get("max_staff") || 1))));
   const onlineBooking = formData.get("online_booking_enabled") === "on";
   const isActive = formData.get("is_active") === "on";
   const sortOrder = Math.floor(Number(formData.get("sort_order") || 0));
@@ -213,24 +214,122 @@ export async function saveAppPlanAction(formData: FormData) {
   const billingPeriod = validPeriods.has(billingPeriodRaw) ? billingPeriodRaw : "monthly";
   const isFeatured = formData.get("is_featured") === "on";
   const badge = String(formData.get("badge") || "").trim().slice(0, 40) || null;
-  const row = { code, name, price, currency: "ARS", max_devices: maxDevices, online_booking_enabled: onlineBooking, is_active: isActive, sort_order: sortOrder, duration_days: durationDays, billing_period: billingPeriod, is_featured: isFeatured, badge, features: features as any };
+  const row = {
+    code,
+    name,
+    price,
+    currency: "ARS",
+    max_devices: maxDevices,
+    max_staff: maxStaff,
+    online_booking_enabled: onlineBooking,
+    advanced_reports: formData.get("advanced_reports") === "on",
+    ad_free: formData.get("ad_free") === "on",
+    staff_roles_enabled: formData.get("staff_roles_enabled") === "on",
+    technical_sheets_enabled: formData.get("technical_sheets_enabled") === "on",
+    digital_consents_enabled: formData.get("digital_consents_enabled") === "on",
+    gift_cards_enabled: formData.get("gift_cards_enabled") === "on",
+    session_packages_enabled: formData.get("session_packages_enabled") === "on",
+    stock_alerts_enabled: formData.get("stock_alerts_enabled") === "on",
+    ai_assistant_enabled: formData.get("ai_assistant_enabled") === "on",
+    referrals_enabled: formData.get("referrals_enabled") === "on",
+    is_active: isActive,
+    sort_order: sortOrder,
+    duration_days: durationDays,
+    billing_period: billingPeriod,
+    is_featured: isFeatured,
+    badge,
+    features: features as any,
+  };
   const { error } = id
     ? await admin.from("app_plans").update(row).eq("id", id)
     : await admin.from("app_plans").insert(row);
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/planes");
   revalidatePath("/download");
+  return { ok: true };
 }
 
-export async function deleteAppPlanAction(formData: FormData) {
+export type PlanDeleteResult = {
+  ok: boolean;
+  deleted?: boolean;
+  blocked?: boolean;
+  code?: string;
+  message: string;
+  summary?: any;
+};
+
+export async function deleteAppPlanAction(formData: FormData): Promise<PlanDeleteResult> {
   await ensureDev();
   const id = String(formData.get("id") || "").trim();
   if (!id) throw new Error("Plan requerido");
   const admin = createAdminClient();
+  const { data: plan } = await admin.from("app_plans").select("id, code, name").eq("id", id).maybeSingle();
+  if (!plan) return { ok: false, deleted: false, message: "El plan ya no existe." };
+
+  const { data: summary, error: summaryError } = await admin.rpc("plan_linked_summary", {
+    p_plan_id: plan.id,
+    p_plan_code: plan.code,
+  });
+  const linkSummary: any = summary || null;
+  const blockedByLinks = summaryError ? true : Boolean(linkSummary?.has_links);
+  if (blockedByLinks) {
+    const members = Number(linkSummary?.members ?? 0);
+    const activeMembers = Number(linkSummary?.active_members ?? 0);
+    const checkouts = Number(linkSummary?.checkout_attempts ?? 0);
+    const historical = Number(linkSummary?.historical_events ?? 0) + Number(linkSummary?.manual_payments ?? 0);
+    return {
+      ok: false,
+      deleted: false,
+      blocked: true,
+      code: "plan_has_users",
+      summary: linkSummary,
+      message: `Borrado físico bloqueado: "${plan.name}" tiene ${members} usuario(s)/membresía(s) vinculada(s) (${activeMembers} activa/s), ${checkouts} intento(s) de checkout y ${historical} registro(s) histórico(s). Para proteger sus accesos, historial y cobros, usá Archivar.`,
+    };
+  }
+
   const { error } = await admin.from("app_plans").delete().eq("id", id);
+  if (error) {
+    if (String((error as any).code || "") === "23503" || /plan_has_linked_records|foreign key|violates/i.test(error.message || "")) {
+      return {
+        ok: false,
+        deleted: false,
+        blocked: true,
+        code: "plan_has_users",
+        message: `Borrado físico bloqueado por la base de datos (FK ON DELETE RESTRICT): "${plan.name}" recibió vínculos asociados. Usá Archivar (is_active = false).`,
+      };
+    }
+    throw new Error(error.message);
+  }
+  revalidatePath("/dashboard/planes");
+  revalidatePath("/download");
+  return { ok: true, deleted: true, message: `Plan "${plan.name}" eliminado físicamente (no tenía usuarios ni registros vinculados).` };
+}
+
+export async function archiveAppPlanAction(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  await ensureDev();
+  const id = String(formData.get("id") || "").trim();
+  if (!id) throw new Error("Plan requerido");
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("app_plans").update({ is_active: false }).eq("id", id).select("name").maybeSingle();
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/planes");
   revalidatePath("/download");
+  return {
+    ok: true,
+    message: `Plan "${data?.name || ""}" archivado (is_active = false): oculto en tienda/checkout para nuevos clientes; usuarios activos conservan permisos y renovaciones.`,
+  };
+}
+
+export async function restoreAppPlanAction(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  await ensureDev();
+  const id = String(formData.get("id") || "").trim();
+  if (!id) throw new Error("Plan requerido");
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("app_plans").update({ is_active: true }).eq("id", id).select("name").maybeSingle();
+  if (error) throw new Error(error.message);
+  revalidatePath("/dashboard/planes");
+  revalidatePath("/download");
+  return { ok: true, message: `Plan "${data?.name || ""}" reactivado (visible en tienda).` };
 }
 
 function clearBookingProfileCacheAll() {}

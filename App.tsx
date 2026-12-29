@@ -1,7 +1,7 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StatusBar, AppState, Platform, Linking } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CalendarDays, Users, Package, Wallet, CalendarClock } from 'lucide-react-native';
+import { CalendarDays, Users, Package, Wallet, CalendarClock, Settings as Gear, Lock } from 'lucide-react-native';
 import { getDb, ensureSeed, listJobs } from './src/db';
 import { scheduleJobReminders } from './src/notifications';
 import { C } from './src/theme';
@@ -12,6 +12,8 @@ import Clients from './src/screens/Clients';
 import Supplies from './src/screens/Supplies';
 import Balance from './src/screens/Balance';
 import Booking from './src/screens/Booking';
+import SettingsSheet from './src/screens/Settings';
+import { PlanFeaturesProvider, usePlanFeatures } from './src/entitlements';
 import { AuthProvider, AuthGate, AuthCtx } from './src/auth';
 import { RequestsProvider } from './src/requests';
 import { initTelemetry, TelemetryBoundary } from './src/telemetry';
@@ -52,6 +54,7 @@ function SimulationPill() {
 }
 
 function SponsorBanner() {
+  const { adFree } = usePlanFeatures();
   const [sponsor, setSponsor] = useState<Sponsor>(null);
   const load = useCallback(async () => {
     try {
@@ -78,7 +81,7 @@ function SponsorBanner() {
     return () => { void supabase.removeChannel(ch); };
   }, [load]);
 
-  if (!sponsor) return null;
+  if (adFree || !sponsor) return null;
   return (
     <View style={{ marginHorizontal: 16, marginTop: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, gap: 4 }}>
       <Text style={{ color: C.accent, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 }}>SPONSOR EXCLUSIVO</Text>
@@ -103,12 +106,14 @@ function SponsorBanner() {
   );
 }
 
-const TABS = [
-  { label: 'Agenda', Icon: CalendarDays },
-  { label: 'Clientas', Icon: Users },
-  { label: 'Insumos', Icon: Package },
-  { label: 'Balance', Icon: Wallet },
-  { label: 'Turnos', Icon: CalendarClock },
+type TabKey = 'jobs' | 'clients' | 'supplies' | 'balance' | 'booking';
+
+const TABS: { key: TabKey; label: string; Icon: typeof CalendarDays }[] = [
+  { key: 'jobs', label: 'Agenda', Icon: CalendarDays },
+  { key: 'clients', label: 'Clientas', Icon: Users },
+  { key: 'supplies', label: 'Insumos', Icon: Package },
+  { key: 'balance', label: 'Balance', Icon: Wallet },
+  { key: 'booking', label: 'Turnos', Icon: CalendarClock },
 ];
 
 export default function App() {
@@ -117,7 +122,9 @@ export default function App() {
       <SafeAreaProvider>
         <AuthProvider>
           <AuthGate>
-            <AuthenticatedApp />
+            <PlanFeaturesProvider>
+              <AuthenticatedApp />
+            </PlanFeaturesProvider>
           </AuthGate>
         </AuthProvider>
       </SafeAreaProvider>
@@ -127,10 +134,14 @@ export default function App() {
 
 function AuthenticatedApp() {
   const { profile } = useContext(AuthCtx);
+  const pf = usePlanFeatures();
   const [ready, setReady] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState<TabKey>('jobs');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [tick, setTick] = useState(0);
+  const visibleTabs = useMemo(() => TABS.filter((t) => pf.mode === 'owner' || t.key !== 'balance'), [pf.mode]);
+  const activeTab: TabKey = visibleTabs.some((t) => t.key === tab) ? tab : 'jobs';
   const bump = useCallback(() => setTick((t) => t + 1), []);
   const ctx = useMemo(() => ({ tick, bump }), [tick, bump]);
 
@@ -164,9 +175,8 @@ function AuthenticatedApp() {
 
   useEffect(() => {
     if (!DEV_TOOLS_ENABLED) return;
-    const names = ['Agenda', 'Clientas', 'Insumos', 'Balance', 'Turnos'];
-    trackAppCommandScreen(names[tab] || 'Tab');
-  }, [tab]);
+    trackAppCommandScreen(TABS.find((t) => t.key === activeTab)?.label || 'Tab');
+  }, [activeTab]);
 
   useEffect(() => {
     getDb()
@@ -206,26 +216,68 @@ function AuthenticatedApp() {
             <Text style={{ color: C.accent, fontSize: 13, fontWeight: '700', letterSpacing: 3 }}>STUDIO</Text>
             {DEV_TOOLS_ENABLED ? <AppModeBadge /> : null}
           </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8, gap: 8 }}>
+            {pf.staffRolesEnabled ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: pf.mode === 'reception' ? C.ok : C.accent, backgroundColor: C.card }}>
+                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pf.mode === 'reception' ? C.ok : C.accent }} />
+                <Text style={{ color: C.text, fontSize: 12, fontWeight: '600' }}>{pf.mode === 'reception' ? 'Modo Recepción' : 'Modo Dueño'}</Text>
+              </View>
+            ) : <View />}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {pf.staffRolesEnabled ? (
+                pf.mode === 'owner' ? (
+                  <TouchableOpacity
+                    onPress={pf.enterReception}
+                    accessibilityRole="button"
+                    accessibilityLabel="Activar Modo Recepción"
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 10, backgroundColor: C.card, borderWidth: 1, borderColor: C.border }}
+                  >
+                    <Text style={{ color: C.text, fontSize: 12, fontWeight: '600' }}>Pasar a Recepción</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    onPress={pf.requestExitReception}
+                    accessibilityRole="button"
+                    accessibilityLabel="Volver a Modo Dueño con PIN"
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 10, backgroundColor: C.accentDark, borderWidth: 1, borderColor: C.accentDark }}
+                  >
+                    <Lock size={13} color="#fff" />
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Dueño (PIN)</Text>
+                  </TouchableOpacity>
+                )
+              ) : null}
+              <TouchableOpacity
+                onPress={() => setSettingsOpen(true)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir Ajustes"
+                style={{ padding: 6, borderRadius: 10, backgroundColor: C.card, borderWidth: 1, borderColor: C.border }}
+              >
+                <Gear size={18} strokeWidth={1.8} color={C.text} />
+              </TouchableOpacity>
+            </View>
+          </View>
           <SponsorBanner />
           <UpdateBanner />
           <NativeUpdateBanner />
           <View style={{ flex: 1 }}>
-            {tab === 0 && <Jobs />}
-            {tab === 1 && <Clients />}
-            {tab === 2 && <Supplies />}
-            {tab === 3 && <Balance />}
-            {tab === 4 && <Booking />}
+            {activeTab === 'jobs' && <Jobs />}
+            {activeTab === 'clients' && <Clients />}
+            {activeTab === 'supplies' && <Supplies />}
+            {activeTab === 'balance' && pf.mode === 'owner' && <Balance />}
+            {activeTab === 'booking' && <Booking />}
             {DEV_TOOLS_ENABLED ? <SimulationPill /> : null}
             {DEV_TOOLS_ENABLED ? <FeedbackButton /> : null}
           </View>
           <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card, paddingVertical: 8 }}>
-            {TABS.map(({ label, Icon }, i) => (
-              <TouchableOpacity key={label} accessibilityRole="tab" accessibilityState={{ selected: tab === i }} accessibilityLabel={label} style={{ flex: 1, alignItems: 'center', gap: 3 }} onPress={() => setTab(i)}>
-                <Icon size={22} strokeWidth={1.6} color={tab === i ? C.accent : C.sub} />
-                <Text style={{ fontSize: 11, color: tab === i ? C.text : C.sub, fontWeight: tab === i ? '600' : '400' }}>{label}</Text>
+            {visibleTabs.map(({ key, label, Icon }) => (
+              <TouchableOpacity key={key} accessibilityRole="tab" accessibilityState={{ selected: activeTab === key }} accessibilityLabel={label} style={{ flex: 1, alignItems: 'center', gap: 3 }} onPress={() => setTab(key)}>
+                <Icon size={22} strokeWidth={1.6} color={activeTab === key ? C.accent : C.sub} />
+                <Text style={{ fontSize: 11, color: activeTab === key ? C.text : C.sub, fontWeight: activeTab === key ? '600' : '400' }}>{label}</Text>
               </TouchableOpacity>
             ))}
           </View>
+          <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
         </SafeAreaView>
       </RequestsProvider>
     </DataCtx.Provider>

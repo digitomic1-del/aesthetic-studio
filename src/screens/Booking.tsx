@@ -14,9 +14,10 @@ import { listServices, ServiceFull, JobItem, getJobServices, listJobsForCatalog,
 import AuthScreen, { AuthCtx, profileIncomplete, CompleteProfile } from '../auth';
 import { BellButton } from '../requests';
 import { S, DataCtx, Header, Btn, Field, Chip, Sheet } from '../ui';
+import { usePlanFeatures, ModuleGateCard } from '../entitlements';
 
 /* ---------- Enlace y QR ---------- */
-function LinkPanel() {
+function LinkPanel({ readOnly = false }: { readOnly?: boolean }) {
   const { profile, refreshProfile } = useContext(AuthCtx);
   if (!profile) return null;
   const slug = (profile.slug || '').trim();
@@ -47,8 +48,8 @@ function LinkPanel() {
           </>
         ) : (
           <>
-            <Text style={[S.sub, { marginVertical: 8 }]}>Todavía no tenés un enlace público. Generalo para que tus clientas puedan solicitar turnos.</Text>
-            <Btn title="Generar mi link de turnos" onPress={createLink} />
+            <Text style={[S.sub, { marginVertical: 8 }]}>{readOnly ? 'El enlace público todavía no fue generado. Pedile al Dueño que lo genere desde su Modo Dueño.' : 'Todavía no tenés un enlace público. Generalo para que tus clientas puedan solicitar turnos.'}</Text>
+            {!readOnly ? <Btn title="Generar mi link de turnos" onPress={createLink} /> : null}
           </>
         )}
       </View>
@@ -57,9 +58,10 @@ function LinkPanel() {
           <Btn title="Abrir mi página de turnos" onPress={() => Linking.openURL(url).catch(() => Alert.alert('No se pudo abrir el enlace'))} />
           <Btn kind="ghost" title="Copiar enlace" onPress={async () => { await Clipboard.setStringAsync(url); Alert.alert('Enlace copiado'); }} style={{ marginTop: 10 }} />
           <Btn kind="ghost" title="Compartir" onPress={() => Share.share({ message: `Reservá tu turno acá: ${url}` })} style={{ marginTop: 10 }} />
-          <Btn kind="ghost" title="Generar enlace nuevo" onPress={rotate} style={{ marginTop: 10 }} />
+          {!readOnly ? <Btn kind="ghost" title="Generar enlace nuevo" onPress={rotate} style={{ marginTop: 10 }} /> : null}
         </>
       ) : null}
+      {readOnly ? <Text style={[S.small, { marginTop: 16, lineHeight: 19 }]}>Estás en Modo Recepción: podés abrir, copiar y compartir el enlace de reserva. Las políticas, señas, Mercado Pago y horarios publicados solo los modifica el Dueño.</Text> : null}
     </ScrollView>
   );
 }
@@ -669,7 +671,9 @@ function ServicesPanel() {
 /* ---------- Pantalla principal ---------- */
 export default function Booking() {
   const a = useContext(AuthCtx);
+  const pf = usePlanFeatures();
   const [sub, setSub] = useState<'link' | 'slots' | 'catalog' | 'services' | 'settings'>('link');
+  const activeSub = pf.isReception ? 'link' : sub;
   if (a.loading) return <View style={[S.screen, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={C.accent} /></View>;
   if (!a.session) return <AuthScreen />;
   if (!a.profile) return <View style={[S.screen, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={C.accent} /></View>;
@@ -677,18 +681,28 @@ export default function Booking() {
   return (
     <View style={S.screen}>
       <Header title="Turnos online" right={<BellButton />} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20 }}>
-        <Chip label="Enlace y QR" active={sub === 'link'} onPress={() => setSub('link')} />
-        <Chip label="Horarios" active={sub === 'slots'} onPress={() => setSub('slots')} />
-        <Chip label="Catálogo" active={sub === 'catalog'} onPress={() => setSub('catalog')} />
-        <Chip label="Servicios" active={sub === 'services'} onPress={() => setSub('services')} />
-        <Chip label="Políticas" active={sub === 'settings'} onPress={() => setSub('settings')} />
-      </View>
-      {sub === 'link' && <LinkPanel />}
-      {sub === 'slots' && <SlotsPanel />}
-      {sub === 'catalog' && <CatalogPanel />}
-      {sub === 'services' && <ServicesPanel />}
-      {sub === 'settings' && <SettingsPanel />}
+      {!pf.isReception ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20 }}>
+          <Chip label="Enlace y QR" active={activeSub === 'link'} onPress={() => setSub('link')} />
+          <Chip label="Horarios" active={activeSub === 'slots'} onPress={() => setSub('slots')} />
+          <Chip label="Catálogo" active={activeSub === 'catalog'} onPress={() => setSub('catalog')} />
+          <Chip label="Servicios" active={activeSub === 'services'} onPress={() => setSub('services')} />
+          <Chip label="Políticas" active={activeSub === 'settings'} onPress={() => setSub('settings')} />
+        </View>
+      ) : null}
+      {!pf.onlineBookingEnabled && !( !pf.isReception && (activeSub === 'catalog' || activeSub === 'services') ) ? (
+        <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+          <ModuleGateCard resource="online_booking" />
+        </ScrollView>
+      ) : (
+        <>
+          {activeSub === 'link' && <LinkPanel readOnly={pf.isReception} />}
+          {activeSub === 'slots' && <SlotsPanel />}
+          {activeSub === 'catalog' && <CatalogPanel />}
+          {activeSub === 'services' && <ServicesPanel />}
+          {activeSub === 'settings' && !pf.isReception && <SettingsPanel />}
+        </>
+      )}
     </View>
   );
 }

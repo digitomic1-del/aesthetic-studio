@@ -14,6 +14,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "unauthorized", message: "Sesión inválida." }, { status: 401 });
   }
 
+  const { data: planRow, error: planError } = await admin.rpc("resolve_app_membership_plan", { p_user_id: auth.user.id });
+  if (planError) {
+    return NextResponse.json({ ok: false, error: "plan_verification_failed", message: "No se pudo verificar el plan para usar el asistente IA." }, { status: 503 });
+  }
+  if (planRow && planRow.ai_assistant_enabled === false) {
+    return NextResponse.json({ ok: false, error: "plan_upgrade_required", feature: "ai_assistant", message: "El Asistente IA no está incluido en tu plan actual. Podés habilitarlo desde Mejorar plan." }, { status: 403 });
+  }
+
   const body = await req.json().catch(() => ({} as any));
   const task = String(body?.task || "technical_notes");
   const prompt = String(body?.prompt || "").trim();

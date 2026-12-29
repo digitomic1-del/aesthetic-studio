@@ -1,14 +1,63 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, TextInput, Alert, Image } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, TextInput, Alert, Image, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Search, Plus, Phone, Camera, Image as ImageIcon } from 'lucide-react-native';
+import { Search, Plus, Phone, Camera, Image as ImageIcon, Sparkles } from 'lucide-react-native';
 import { C } from '../theme';
-import { money, fmtDT } from '../utils';
+import { money, fmtDT, num } from '../utils';
 import { Client, JobItem, ClientPackage, deleteClient, listClients, listJobs, saveClient, createJob, getClientTechProfile, saveClientTechProfile, listClientTechSessions, saveClientTechSession, markClientTechSessionSynced, listClientPackages, saveClientPackage, decrementClientPackage, markClientPackageSynced, photoUri } from '../db';
 import { S, DataCtx, Header, Btn, Field, Sheet, Chip } from '../ui';
 import { AuthCtx } from '../auth';
 import { supabase } from '../cloud';
+import { PANEL_URL } from '../config';
+import { usePlanFeatures, ModuleGateCard } from '../entitlements';
 import { JobRow, JobDetail } from './Jobs';
+
+type ClientTab = 'historial' | 'paquetes' | 'ficha' | 'consentimientos' | 'giftcards';
+
+type ConsentRow = {
+  id: string;
+  client_id: number | null;
+  client_name: string | null;
+  service_name: string | null;
+  consent_text: string | null;
+  signed_at: string | null;
+};
+
+type GiftCardRow = {
+  id: string;
+  code: string;
+  amount: number | string;
+  currency: string;
+  sender_name: string;
+  recipient_name: string;
+  is_redeemed: boolean;
+  redeemed_at: string | null;
+  expires_at: string | null;
+  created_at: string;
+};
+
+const DEFAULT_CONSENT_TEXT = 'Consentimiento informado para tratamiento estético. La clienta declara haber informado alergias, medicación y condiciones de salud relevantes, comprende el procedimiento indicado, sus cuidados posteriores y posibles efectos esperables, y acepta su realización de forma libre y voluntaria.';
+
+const newGiftCode = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 8; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return `GC-${s.slice(0, 4)}-${s.slice(4)}`;
+};
+
+function isExpiredIso(iso: string | null): boolean {
+  return !!iso && new Date(iso).getTime() < Date.now();
+}
+
+function confirmCross(title: string, message: string): Promise<boolean> {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+  return new Promise((resolve) => {
+    Alert.alert(title, message, [
+      { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Confirmar', onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) });
+  });
+}
 
 function ClientForm({ client, visible, onClose }: { client: Client | null; visible: boolean; onClose: () => void }) {
   const { bump } = useContext(DataCtx);
@@ -177,13 +226,29 @@ async function syncClientPackages(owner: string, clientId: number) {
 export default function Clients() {
   const { tick, bump } = useContext(DataCtx);
   const auth = useContext(AuthCtx);
+  const pf = usePlanFeatures();
   const [q, setQ] = useState('');
   const [list, setList] = useState<Client[]>([]);
   const [profile, setProfile] = useState<Client | null>(null);
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [form, setForm] = useState<{ open: boolean; client: Client | null }>({ open: false, client: null });
   const [detail, setDetail] = useState<JobItem | null>(null);
-  const [tab, setTab] = useState<'historial' | 'ficha' | 'paquetes'>('historial');
+  const [tab, setTab] = useState<ClientTab>('historial');
+  const [consents, setConsents] = useState<ConsentRow[]>([]);
+  const [consentService, setConsentService] = useState('');
+  const [consentText, setConsentText] = useState(DEFAULT_CONSENT_TEXT);
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [consentBusy, setConsentBusy] = useState(false);
+  const [consentMsg, setConsentMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [giftCards, setGiftCards] = useState<GiftCardRow[]>([]);
+  const [gcQuery, setGcQuery] = useState('');
+  const [gcRecipient, setGcRecipient] = useState('');
+  const [gcSender, setGcSender] = useState('');
+  const [gcAmount, setGcAmount] = useState('');
+  const [gcBusy, setGcBusy] = useState(false);
+  const [gcMsg, setGcMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMsg, setAiMsg] = useState('');
   const [techAllergies, setTechAllergies] = useState('');
   const [techNotes, setTechNotes] = useState('');
   const [techSaving, setTechSaving] = useState(false);
@@ -206,14 +271,15 @@ export default function Clients() {
   }, [q, tick]);
 
   useEffect(() => {
-    if (!profile) return;
-    listJobs(profile.id).then(setJobs);
+    const pid = profile?.id;
+    if (!pid) return;
+    listJobs(pid).then(setJobs);
     listClients().then((all) => {
-      const fresh = all.find((c) => c.id === profile.id);
-      if (fresh && (fresh.name !== profile.name || fresh.phone !== profile.phone || fresh.notes !== profile.notes)) setProfile(fresh);
+      const fresh = all.find((c) => c.id === pid);
+      if (fresh) setProfile((prev) => (prev && prev.id === pid ? fresh : prev));
     });
     const reload = async () => {
-      const [p, rows, pkgs] = await Promise.all([getClientTechProfile(profile.id), listClientTechSessions(profile.id), listClientPackages(profile.id)]);
+      const [p, rows, pkgs] = await Promise.all([getClientTechProfile(pid), listClientTechSessions(pid), listClientPackages(pid)]);
       setTechAllergies(p?.allergies_warnings || '');
       setTechNotes(p?.technical_notes || '');
       setSessions(rows);
@@ -221,26 +287,188 @@ export default function Clients() {
     };
     void reload();
     if (auth.profile?.id) {
-      void Promise.all([syncTechRecords(auth.profile.id, profile.id), syncClientPackages(auth.profile.id, profile.id)]).then(reload).catch(() => {});
+      void Promise.all([syncTechRecords(auth.profile.id, pid), syncClientPackages(auth.profile.id, pid)]).then(reload).catch(() => {});
     }
   }, [profile?.id, auth.profile?.id, tick]);
+
+  const profileId = profile?.id ?? null;
+
+  useEffect(() => {
+    const owner = auth.profile?.id;
+    if (!owner || !profileId || tab !== 'consentimientos' || !pf.digitalConsentsEnabled) return;
+    let alive = true;
+    const load = () => {
+      supabase.from('client_consents')
+        .select('id, client_id, client_name, service_name, consent_text, signed_at')
+        .eq('owner', owner).eq('client_id', profileId)
+        .order('signed_at', { ascending: false }).limit(50)
+        .then(({ data }) => { if (alive) setConsents((data as ConsentRow[] | null) || []); });
+    };
+    load();
+    const ch = supabase.channel(`consents-${owner}-${profileId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'client_consents', filter: `owner=eq.${owner}` }, load)
+      .subscribe();
+    return () => { alive = false; void supabase.removeChannel(ch); };
+  }, [auth.profile?.id, profileId, tab, pf.digitalConsentsEnabled]);
+
+  useEffect(() => {
+    const owner = auth.profile?.id;
+    if (!owner || !profileId || tab !== 'giftcards' || !pf.giftCardsEnabled) return;
+    let alive = true;
+    const load = () => {
+      supabase.from('gift_cards')
+        .select('id, code, amount, currency, sender_name, recipient_name, is_redeemed, redeemed_at, expires_at, created_at')
+        .eq('owner', owner).order('created_at', { ascending: false }).limit(100)
+        .then(({ data }) => { if (alive) setGiftCards((data as GiftCardRow[] | null) || []); });
+    };
+    load();
+    const ch = supabase.channel(`giftcards-${owner}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'gift_cards', filter: `owner=eq.${owner}` }, load)
+      .subscribe();
+    return () => { alive = false; void supabase.removeChannel(ch); };
+  }, [auth.profile?.id, profileId, tab, pf.giftCardsEnabled]);
+
+  const openProfile = (c: Client | null) => {
+    setTab('historial');
+    setProfile(c);
+    setGcRecipient(c?.name || '');
+    setConsentAccepted(false);
+    setConsentMsg(null);
+    setGcMsg(null);
+    setAiMsg('');
+  };
+
+  const saveConsent = async () => {
+    const owner = auth.profile?.id;
+    if (!profile || !owner || consentBusy) return;
+    setConsentMsg(null);
+    if (!consentService.trim()) { setConsentMsg({ ok: false, text: 'Indicá el servicio o tratamiento al que aplica el consentimiento.' }); return; }
+    if (consentText.trim().length < 20) { setConsentMsg({ ok: false, text: 'El texto del consentimiento es demasiado breve.' }); return; }
+    if (!consentAccepted) { setConsentMsg({ ok: false, text: 'Confirmá que la clienta leyó y aceptó el consentimiento.' }); return; }
+    setConsentBusy(true);
+    try {
+      const { error } = await supabase.from('client_consents').insert({
+        owner, client_id: profile.id, client_name: profile.name,
+        service_name: consentService.trim(), consent_text: consentText.trim(),
+        signed_at: new Date().toISOString(),
+      });
+      if (error) throw error;
+      setConsentService('');
+      setConsentAccepted(false);
+      setConsentMsg({ ok: true, text: 'Consentimiento guardado con fecha y hora.' });
+    } catch (e: any) {
+      setConsentMsg({ ok: false, text: e?.message || 'No se pudo guardar el consentimiento.' });
+    } finally {
+      setConsentBusy(false);
+    }
+  };
+
+  const emitGiftCard = async () => {
+    const owner = auth.profile?.id;
+    if (!profile || !owner || gcBusy) return;
+    setGcMsg(null);
+    const amount = num(gcAmount);
+    if (amount <= 0) { setGcMsg({ ok: false, text: 'Ingresá un importe mayor a 0.' }); return; }
+    setGcBusy(true);
+    try {
+      let lastErr: any = null;
+      let createdCode = '';
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const code = newGiftCode();
+        const { error } = await supabase.from('gift_cards').insert({
+          owner, code, amount, currency: 'ARS',
+          sender_name: gcSender.trim(), recipient_name: gcRecipient.trim() || profile.name,
+        });
+        if (!error) { lastErr = null; createdCode = code; break; }
+        lastErr = error;
+        if ((error as any).code !== '23505') break;
+      }
+      if (lastErr) throw lastErr;
+      setGcAmount(''); setGcSender('');
+      setGcMsg({ ok: true, text: `Gift Card emitida. Código: ${createdCode} (${money(amount)}).` });
+    } catch (e: any) {
+      setGcMsg({ ok: false, text: e?.message || 'No se pudo emitir la Gift Card.' });
+    } finally {
+      setGcBusy(false);
+    }
+  };
+
+  const redeemGift = async (card: GiftCardRow) => {
+    const owner = auth.profile?.id;
+    if (!owner || gcBusy || card.is_redeemed) return;
+    setGcMsg(null);
+    if (isExpiredIso(card.expires_at)) {
+      setGcMsg({ ok: false, text: 'Esta Gift Card está vencida y no puede canjearse.' });
+      return;
+    }
+    const okConfirm = await confirmCross('Canjear Gift Card', `¿Confirmás el canje de la tarjeta ${card.code} por ${money(Number(card.amount))}? Esta acción no se puede deshacer.`);
+    if (!okConfirm) return;
+    setGcBusy(true);
+    try {
+      const { data, error } = await supabase.from('gift_cards')
+        .update({ is_redeemed: true, redeemed_at: new Date().toISOString() })
+        .eq('id', card.id).eq('owner', owner).eq('is_redeemed', false)
+        .select('id');
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        setGcMsg({ ok: false, text: 'La tarjeta ya fue canjeada desde otro dispositivo.' });
+      } else {
+        setGcMsg({ ok: true, text: `Gift Card ${card.code} canjeada por ${money(Number(card.amount))}. Aplicá ese saldo como forma de pago al cobrar el turno.` });
+      }
+    } catch (e: any) {
+      setGcMsg({ ok: false, text: e?.message || 'No se pudo canjear la Gift Card.' });
+    } finally {
+      setGcBusy(false);
+    }
+  };
+
+  const askAiNote = async () => {
+    if (aiBusy) return;
+    setAiBusy(true);
+    setAiMsg('');
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setAiMsg('Tu sesión venció. Volvé a ingresar para usar el Asistente IA.'); return; }
+      const promptParts = [
+        `Servicio: ${sessService.trim() || 'tratamiento estético'}`,
+        techAllergies.trim() ? `Alergias/advertencias: ${techAllergies.trim()}` : '',
+        sessNotes.trim() ? `Notas previas: ${sessNotes.trim()}` : '',
+      ].filter(Boolean);
+      const res = await fetch(`${PANEL_URL}/api/app/ai-assistant`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ task: 'technical_notes', prompt: promptParts.join('. ') }),
+      });
+      const j = await res.json().catch(() => ({} as any));
+      if (res.status === 403) {
+        await pf.refresh();
+        setAiMsg(j?.message || 'El Asistente IA no está incluido en tu plan actual.');
+        return;
+      }
+      if (!res.ok || !j?.ok) { setAiMsg(j?.message || 'No se pudo consultar al Asistente IA.'); return; }
+      const text = String(j.result || '').trim();
+      if (text) {
+        setSessNotes((prev) => (prev.trim() ? `${prev.trim()}\n${text}` : text));
+        setAiMsg('Sugerencia agregada a las notas de la sesión. Revisala antes de guardar.');
+      }
+    } catch (e: any) {
+      setAiMsg(e?.message || 'No se pudo conectar con el Asistente IA.');
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const valid = jobs.filter((j) => !j.voided && j.status === 'done');
   const spent = valid.reduce((a, j) => a + j.price, 0);
 
   const remove = (client: Client) => {
-    Alert.alert('Eliminar clienta', `Se eliminará "${client.name}". Sus trabajos no se borran, pero quedarán sin clienta asignada.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteClient(client.id);
-          setProfile(null);
-          bump();
-        },
-      },
-    ]);
+    void confirmCross('Eliminar clienta', `Se eliminará "${client.name}". Sus trabajos no se borran, pero quedarán sin clienta asignada.`).then(async (ok) => {
+      if (!ok) return;
+      await deleteClient(client.id);
+      setProfile(null);
+      bump();
+    });
   };
 
   const photoSrc = (v: string | null | undefined) => (v ? (v.includes('/') ? v : photoUri(v)) : null);
@@ -348,7 +576,7 @@ export default function Clients() {
         keyExtractor={(c) => String(c.id)}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
         renderItem={({ item }) => (
-          <TouchableOpacity style={S.card} activeOpacity={0.75} onPress={() => setProfile(item)}>
+          <TouchableOpacity style={S.card} activeOpacity={0.75} onPress={() => openProfile(item)}>
             <Text style={S.title}>{item.name}</Text>
             {item.phone ? <Text style={S.sub}>{item.phone}</Text> : null}
           </TouchableOpacity>
@@ -356,7 +584,7 @@ export default function Clients() {
         ListEmptyComponent={<Text style={[S.sub, { textAlign: 'center', marginTop: 40 }]}>No hay clientas para mostrar.</Text>}
       />
 
-      <Sheet visible={!!profile} title={profile ? profile.name : ''} onClose={() => setProfile(null)}>
+      <Sheet visible={!!profile} title={profile ? profile.name : ''} onClose={() => openProfile(null)}>
         {profile ? (
           <>
             <View style={S.card}>
@@ -369,7 +597,7 @@ export default function Clients() {
               <Text style={S.label}>Notas técnicas</Text>
               <Text style={{ color: C.text, lineHeight: 21 }}>{profile.notes || 'Sin notas.'}</Text>
               <Btn kind="ghost" title="Editar ficha" onPress={() => setForm({ open: true, client: profile })} style={{ marginTop: 14 }} />
-              <Btn kind="danger" title="Eliminar clienta" onPress={() => remove(profile)} style={{ marginTop: 10 }} />
+              {!pf.isReception ? <Btn kind="danger" title="Eliminar clienta" onPress={() => remove(profile)} style={{ marginTop: 10 }} /> : null}
             </View>
             <View style={[S.row, { gap: 12, marginBottom: 12 }]}>
               <View style={[S.card, { flex: 1, marginBottom: 0 }]}>
@@ -381,10 +609,12 @@ export default function Clients() {
                 <Text style={S.amount}>{valid.length}</Text>
               </View>
             </View>
-            <View style={[S.row, { marginBottom: 12 }]}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
               <Chip label="Historial" active={tab === 'historial'} onPress={() => setTab('historial')} />
-              <Chip label="Paquetes y sesiones" active={tab === 'paquetes'} onPress={() => setTab('paquetes')} />
-              <Chip label="Ficha técnica y evolución" active={tab === 'ficha'} onPress={() => setTab('ficha')} />
+              <Chip label="Paquetes" active={tab === 'paquetes'} onPress={() => setTab('paquetes')} />
+              <Chip label="Ficha técnica" active={tab === 'ficha'} onPress={() => setTab('ficha')} />
+              <Chip label="Consentimientos" active={tab === 'consentimientos'} onPress={() => setTab('consentimientos')} />
+              <Chip label="Gift Cards" active={tab === 'giftcards'} onPress={() => setTab('giftcards')} />
             </View>
             {tab === 'historial' ? (
               <>
@@ -392,6 +622,7 @@ export default function Clients() {
                 {jobs.length ? jobs.map((j) => <JobRow key={j.id} job={j} onPress={() => setDetail(j)} />) : <Text style={S.sub}>Todavía no tiene trabajos.</Text>}
               </>
             ) : tab === 'paquetes' ? (
+              !pf.sessionPackagesEnabled ? <ModuleGateCard resource="session_packages" style={{ marginHorizontal: 0 }} /> : (
               <>
                 <Text style={[S.h2, { marginVertical: 8 }]}>Paquetes y sesiones prepago</Text>
                 <View style={S.card}>
@@ -403,7 +634,7 @@ export default function Clients() {
                     <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: C.accent, backgroundColor: pkgLinkBalance ? C.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                       {pkgLinkBalance ? <Text style={{ color: C.bg, fontSize: 13, fontWeight: '700' }}>✓</Text> : null}
                     </View>
-                    <Text style={{ color: C.text, flex: 1, fontSize: 13 }}>Registrar el cobro en Balance</Text>
+                    <Text style={{ color: C.text, flex: 1, fontSize: 13 }}>Registrar el cobro del paquete ahora</Text>
                   </TouchableOpacity>
                   <Btn title={pkgBusy ? 'Guardando...' : 'Vender paquete'} disabled={pkgBusy} onPress={savePackage} />
                 </View>
@@ -435,7 +666,9 @@ export default function Clients() {
                   );
                 }) : <Text style={S.sub}>Todavía no vendiste paquetes a esta clienta.</Text>}
               </>
-            ) : (
+              )
+            ) : tab === 'ficha' ? (
+              !pf.technicalSheetsEnabled ? <ModuleGateCard resource="technical_sheets" style={{ marginHorizontal: 0 }} /> : (
               <>
                 <Text style={[S.h2, { marginVertical: 8 }]}>Ficha técnica permanente</Text>
                 <Field label="Alergias / advertencias" value={techAllergies} onChangeText={setTechAllergies} multiline />
@@ -444,6 +677,12 @@ export default function Clients() {
                 <Text style={[S.h2, { marginVertical: 8 }]}>Evolución (antes / después)</Text>
                 <View style={S.card}>
                   <Field label="Servicio" value={sessService} onChangeText={setSessService} placeholder="Ej: extensiones, gelish..." />
+                  {pf.aiAssistantEnabled && !pf.isReception ? (
+                    <View style={{ marginBottom: 10 }}>
+                      <Btn kind="ghost" title={aiBusy ? 'Consultando Asistente IA...' : 'Sugerir nota técnica con IA'} icon={<Sparkles size={16} color={C.accent} />} disabled={aiBusy} onPress={askAiNote} />
+                      {aiMsg ? <Text style={[S.small, { marginTop: 6, color: C.accent2 }]}>{aiMsg}</Text> : null}
+                    </View>
+                  ) : null}
                   <Field label="Notas de la sesión" value={sessNotes} onChangeText={setSessNotes} multiline />
                   <View style={[S.row, { gap: 10, marginVertical: 10 }]}>
                     <TouchableOpacity style={[S.row, { flex: 1, gap: 6, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: C.border }]} onPress={() => pickPhoto(setBeforePhoto)}>
@@ -478,6 +717,77 @@ export default function Clients() {
                   </View>
                 )) : <Text style={S.sub}>Todavía no registraste sesiones de evolución.</Text>}
               </>
+              )
+            ) : tab === 'consentimientos' ? (
+              !pf.digitalConsentsEnabled ? <ModuleGateCard resource="digital_consents" style={{ marginHorizontal: 0 }} /> : (
+              <>
+                <Text style={[S.h2, { marginVertical: 8 }]}>Consentimientos informados</Text>
+                <View style={S.card}>
+                  <Field label="Servicio / tratamiento" value={consentService} onChangeText={setConsentService} placeholder="Ej: extensiones de pestañas, gelish..." />
+                  <Field label="Texto del consentimiento" value={consentText} onChangeText={setConsentText} multiline numberOfLines={5} />
+                  <TouchableOpacity onPress={() => setConsentAccepted((v) => !v)} style={[S.row, { gap: 8, alignItems: 'center', marginVertical: 10 }]} accessibilityRole="checkbox" accessibilityState={{ checked: consentAccepted }}>
+                    <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: C.accent, backgroundColor: consentAccepted ? C.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                      {consentAccepted ? <Text style={{ color: C.bg, fontSize: 13, fontWeight: '700' }}>✓</Text> : null}
+                    </View>
+                    <Text style={{ color: C.text, flex: 1, fontSize: 13 }}>La clienta leyó y acepta el consentimiento informado</Text>
+                  </TouchableOpacity>
+                  {consentMsg ? <Text style={[S.small, { marginBottom: 8, color: consentMsg.ok ? C.ok : C.danger }]}>{consentMsg.text}</Text> : null}
+                  <Btn title={consentBusy ? 'Guardando...' : 'Registrar consentimiento'} disabled={consentBusy} onPress={saveConsent} />
+                </View>
+                {consents.length ? consents.map((c) => (
+                  <View key={c.id} style={S.card}>
+                    <View style={[S.row, { justifyContent: 'space-between', gap: 8 }]}>
+                      <Text style={[S.title, { flex: 1 }]}>{c.service_name || 'Consentimiento'}</Text>
+                      <Text style={S.small}>{c.signed_at ? fmtDT(c.signed_at) : ''}</Text>
+                    </View>
+                    {c.consent_text ? <Text style={[S.small, { color: C.text, marginTop: 6, lineHeight: 19 }]}>{c.consent_text}</Text> : null}
+                  </View>
+                )) : <Text style={S.sub}>Todavía no hay consentimientos registrados para esta clienta.</Text>}
+              </>
+              )
+            ) : (
+              !pf.giftCardsEnabled ? <ModuleGateCard resource="gift_cards" style={{ marginHorizontal: 0 }} /> : (
+              <>
+                <Text style={[S.h2, { marginVertical: 8 }]}>Gift Cards del estudio</Text>
+                <View style={S.card}>
+                  <Text style={[S.label, { marginBottom: 8 }]}>Emitir nueva Gift Card</Text>
+                  <Field label="Importe ($)" value={gcAmount} onChangeText={setGcAmount} keyboardType="decimal-pad" placeholder="Ej: 15000" />
+                  <Field label="Destinataria" value={gcRecipient} onChangeText={setGcRecipient} placeholder={profile.name} />
+                  <Field label="Quién la regala (opcional)" value={gcSender} onChangeText={setGcSender} />
+                  {gcMsg ? <Text style={[S.small, { marginBottom: 8, color: gcMsg.ok ? C.ok : C.danger }]}>{gcMsg.text}</Text> : null}
+                  <Btn title={gcBusy ? 'Procesando...' : 'Emitir Gift Card'} disabled={gcBusy} onPress={emitGiftCard} />
+                </View>
+                <View style={[S.row, { paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, gap: 8, marginBottom: 12 }]}>
+                  <Search size={16} color={C.sub} />
+                  <TextInput value={gcQuery} onChangeText={setGcQuery} placeholder="Buscar por código, destinataria o remitente" placeholderTextColor={C.sub} style={{ flex: 1, paddingVertical: 12, color: C.text, fontSize: 14 }} />
+                </View>
+                {(() => {
+                  const qNorm = gcQuery.trim().toLowerCase();
+                  const filtered = giftCards.filter((g) => !qNorm || g.code.toLowerCase().includes(qNorm) || (g.recipient_name || '').toLowerCase().includes(qNorm) || (g.sender_name || '').toLowerCase().includes(qNorm));
+                  if (!filtered.length) return <Text style={S.sub}>No hay Gift Cards para mostrar.</Text>;
+                  return filtered.map((g) => {
+                    const expired = isExpiredIso(g.expires_at);
+                    return (
+                      <View key={g.id} style={S.card}>
+                        <View style={[S.row, { justifyContent: 'space-between', gap: 8 }]}>
+                          <Text style={S.title}>{g.code}</Text>
+                          <Text style={S.amount}>{money(Number(g.amount || 0))}</Text>
+                        </View>
+                        <Text style={[S.small, { marginTop: 4 }]}>
+                          {g.is_redeemed
+                            ? `Canjeada ${g.redeemed_at ? `el ${fmtDT(g.redeemed_at)}` : ''}`
+                            : expired ? 'Vencida' : 'Disponible para canjear'}
+                        </Text>
+                        {(g.recipient_name || g.sender_name) ? (
+                          <Text style={[S.small, { marginTop: 4 }]}>{g.recipient_name ? `Para: ${g.recipient_name}` : ''}{g.sender_name ? ` · De: ${g.sender_name}` : ''}</Text>
+                        ) : null}
+                        {!g.is_redeemed && !expired ? <Btn kind="ghost" title="Canjear Gift Card" disabled={gcBusy} onPress={() => redeemGift(g)} style={{ marginTop: 10 }} /> : null}
+                      </View>
+                    );
+                  });
+                })()}
+              </>
+              )
             )}
           </>
         ) : null}

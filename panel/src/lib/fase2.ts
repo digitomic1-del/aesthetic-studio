@@ -7,6 +7,16 @@ export type Fase2Capabilities = {
   max_monthly_jobs: number;
   advanced_reports: boolean;
   ad_free: boolean;
+  online_booking: boolean;
+  staff_roles_enabled: boolean;
+  technical_sheets_enabled: boolean;
+  digital_consents_enabled: boolean;
+  gift_cards_enabled: boolean;
+  session_packages_enabled: boolean;
+  stock_alerts_enabled: boolean;
+  ai_assistant_enabled: boolean;
+  referrals_enabled: boolean;
+  staff_roles_available: boolean;
   plan_code: string | null;
   plan_name: string | null;
 };
@@ -72,6 +82,16 @@ const DEFAULT_CAPS: Fase2Capabilities = {
   max_monthly_jobs: 0,
   advanced_reports: false,
   ad_free: false,
+  online_booking: false,
+  staff_roles_enabled: false,
+  technical_sheets_enabled: true,
+  digital_consents_enabled: false,
+  gift_cards_enabled: false,
+  session_packages_enabled: false,
+  stock_alerts_enabled: false,
+  ai_assistant_enabled: false,
+  referrals_enabled: true,
+  staff_roles_available: false,
   plan_code: null,
   plan_name: null,
 };
@@ -82,29 +102,45 @@ export function normalizeReferralCode(raw: unknown): string {
 
 export function resolveCapabilities(plan: any): Fase2Capabilities {
   if (!plan) return { ...DEFAULT_CAPS };
+  const maxStaff = Math.max(1, Number(plan.max_staff ?? 1) || 1);
+  const staffRolesEnabled = Boolean(plan.staff_roles_enabled);
   return {
-    max_staff: Math.max(1, Number(plan.max_staff ?? 1) || 1),
+    max_staff: maxStaff,
     max_branches: Math.max(1, Number(plan.max_branches ?? 1) || 1),
     max_services: Math.max(0, Number(plan.max_services ?? 20) || 0),
     max_monthly_jobs: Math.max(0, Number(plan.max_monthly_jobs ?? 0) || 0),
     advanced_reports: Boolean(plan.advanced_reports),
     ad_free: Boolean(plan.ad_free),
+    online_booking: Boolean(plan.online_booking_enabled),
+    staff_roles_enabled: staffRolesEnabled,
+    technical_sheets_enabled: Boolean(plan.technical_sheets_enabled ?? true),
+    digital_consents_enabled: Boolean(plan.digital_consents_enabled),
+    gift_cards_enabled: Boolean(plan.gift_cards_enabled),
+    session_packages_enabled: Boolean(plan.session_packages_enabled),
+    stock_alerts_enabled: Boolean(plan.stock_alerts_enabled),
+    ai_assistant_enabled: Boolean(plan.ai_assistant_enabled),
+    referrals_enabled: Boolean(plan.referrals_enabled ?? true),
+    staff_roles_available: staffRolesEnabled || maxStaff > 1,
     plan_code: plan.code || null,
     plan_name: plan.name || null,
   };
 }
 
 export async function loadFase2Context(admin: any, userId: string, membership: any) {
-  const [{ data: app }, { data: plans }, { data: providers }, { data: onboarding }] = await Promise.all([
+  const [{ data: app }, { data: plans }, { data: providers }, { data: onboarding }, resolvedRes] = await Promise.all([
     admin.from("apps").select("*").order("created_at", { ascending: true }).limit(1).maybeSingle(),
     admin.from("app_plans").select("*").eq("is_active", true).order("sort_order", { ascending: true }),
     admin.from("official_providers").select("*").eq("is_active", true).order("sort_order", { ascending: true }).order("name", { ascending: true }),
     admin.from("app_onboarding").select("*").eq("user_id", userId).maybeSingle(),
+    admin.rpc("resolve_app_membership_plan", { p_user_id: userId }),
   ]);
   const cfg: any = app || {};
   const activePlans: any[] = plans || [];
-  const basePlan = activePlans[0] || null;
-  let plan = activePlans.find((p) => (membership?.plan_id && p.id === membership.plan_id) || (membership?.plan_code && p.code === membership.plan_code)) || null;
+  const basePlan = activePlans.find((p) => p.code === "inicial") || activePlans[0] || null;
+  let plan: any = (resolvedRes as any)?.error ? null : ((resolvedRes as any)?.data || null);
+  if (!plan) {
+    plan = activePlans.find((p) => (membership?.plan_id && p.id === membership.plan_id) || (membership?.plan_code && p.code === membership.plan_code)) || null;
+  }
   if (!plan && membership?.plan_code) {
     const { data } = await admin.from("app_plans").select("*").eq("code", membership.plan_code).maybeSingle();
     plan = data || null;
@@ -164,7 +200,7 @@ export async function loadFase2Context(admin: any, userId: string, membership: a
         : [],
     },
     referrals: {
-      enabled: Boolean(cfg.referral_enabled && Number(cfg.referral_reward_days || 0) > 0),
+      enabled: Boolean(cfg.referral_enabled && Number(cfg.referral_reward_days || 0) > 0 && capabilities.referrals_enabled),
       code: referralCode,
       reward_days: Math.max(0, Math.floor(Number(cfg.referral_reward_days || 0))),
       share_text: String(cfg.referral_share_text || "Probá mi estudio con este código: {code} {link}"),
@@ -195,7 +231,11 @@ export async function loadFase2Context(admin: any, userId: string, membership: a
 }
 
 export async function checkPlanLimit(admin: any, userId: string, resource: string, used: number) {
-  const allowedResources = ["staff", "branches", "services", "monthly_jobs", "advanced_reports"];
+  const allowedResources = [
+    "staff", "branches", "services", "monthly_jobs", "advanced_reports",
+    "online_booking", "staff_roles", "technical_sheets", "digital_consents",
+    "gift_cards", "session_packages", "stock_alerts", "ai_assistant", "referrals",
+  ];
   if (!allowedResources.includes(resource)) {
     return { allowed: false, reason: "unknown_resource", resource, limit: 0, used, plan_code: null, plan_name: null, ad_free: false };
   }

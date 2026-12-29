@@ -8,6 +8,7 @@ import { S, DataCtx, Header, Btn, Field, Chip, Sheet, pickDate } from '../ui';
 import SettingsSheet from './Settings';
 import { AuthCtx } from '../auth';
 import { supabase } from '../cloud';
+import { usePlanFeatures } from '../entitlements';
 
 /* ---------- Catálogo ---------- */
 function ServiceForm({ service, visible, onClose }: { service: ServiceFull | null; visible: boolean; onClose: () => void }) {
@@ -119,6 +120,7 @@ const PERIODS: { key: Period; label: string }[] = [
 
 function BalanceView() {
   const { tick } = useContext(DataCtx);
+  const { advancedReports, openUpgrade } = usePlanFeatures();
   const [period, setPeriod] = useState<Period>('month');
   const [from, setFrom] = useState(new Date());
   const [to, setTo] = useState(new Date());
@@ -169,6 +171,7 @@ function BalanceView() {
         </View>
       ) : null}
 
+      {advancedReports ? (
       <View style={S.card}>
         <Text style={S.title}>Cuota de inversión del mes</Text>
         <View style={{ height: 8, borderRadius: 4, backgroundColor: C.border, marginVertical: 12, overflow: 'hidden' }}>
@@ -195,8 +198,17 @@ function BalanceView() {
           <Text style={S.small}>Lo que queda libre tras los insumos cubre primero la cuota; recién después suma a la ganancia.</Text>
         )}
       </View>
+      ) : null}
 
       <View style={S.card}><Text style={S.small}>Ingresos brutos</Text><Text style={S.big}>{money(calc.gross)}</Text></View>
+      {!advancedReports ? (
+        <View style={[S.card, { borderColor: C.accent }]}>
+          <Text style={S.title}>Reportes avanzados y rentabilidad</Text>
+          <Text style={[S.sub, { marginTop: 8, lineHeight: 19 }]}>Tu plan actual muestra los ingresos brutos cobrados. Para ver costos de insumos, comisiones, cuota de inversión y ganancia neta real, mejorá tu plan.</Text>
+          <Btn title="Ver planes y desbloquear reportes" onPress={() => openUpgrade('advanced_reports')} style={{ marginTop: 14 }} />
+        </View>
+      ) : (
+      <>
       <View style={S.card}><Text style={S.small}>(−) Costo de insumos gastados</Text><Text style={S.big}>{money(calc.cost)}</Text></View>
             <View style={S.card}><Text style={S.small}>(-) Comisiones de equipo</Text><Text style={S.big}>{money(calc.commission)}</Text></View>
       <View style={[S.card, { borderColor: C.accent }]}>
@@ -216,13 +228,17 @@ function BalanceView() {
           </View>
         )) : <Text style={S.sub}>No hay comisiones registradas en este período.</Text>}
       </View>
+      </>
+      )}
     </ScrollView>
   );
 }
 
 export default function Balance() {
+  const pf = usePlanFeatures();
   const [sub, setSub] = useState<'catalog' | 'balance'>('balance');
   const [settings, setSettings] = useState(false);
+  if (pf.mode === 'reception') return null;
   return (
     <View style={S.screen}>
       <Header title="Servicios y balance" right={<TouchableOpacity onPress={() => setSettings(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Ajustes de balance" accessibilityRole="button"><Gear size={24} strokeWidth={1.6} color={C.text} /></TouchableOpacity>} />

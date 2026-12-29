@@ -26,7 +26,18 @@ export type MembershipPlan = {
   price: number;
   currency: string;
   max_devices: number;
+  max_staff?: number;
   online_booking_enabled: boolean;
+  advanced_reports?: boolean;
+  ad_free?: boolean;
+  staff_roles_enabled?: boolean;
+  technical_sheets_enabled?: boolean;
+  digital_consents_enabled?: boolean;
+  gift_cards_enabled?: boolean;
+  session_packages_enabled?: boolean;
+  stock_alerts_enabled?: boolean;
+  ai_assistant_enabled?: boolean;
+  referrals_enabled?: boolean;
   features: string[];
   is_active: boolean;
   sort_order: number;
@@ -94,7 +105,7 @@ export async function fetchActivePlans(): Promise<MembershipPlan[]> {
   if (!cloudConfigured) return [];
   const { data, error } = await supabase
     .from("app_plans")
-    .select("id,code,name,price,currency,max_devices,online_booking_enabled,features,is_active,sort_order,duration_days,billing_period")
+    .select("id,code,name,price,currency,max_devices,max_staff,online_booking_enabled,advanced_reports,ad_free,staff_roles_enabled,technical_sheets_enabled,digital_consents_enabled,gift_cards_enabled,session_packages_enabled,stock_alerts_enabled,ai_assistant_enabled,referrals_enabled,features,is_active,sort_order,duration_days,billing_period")
     .eq("is_active", true)
     .order("sort_order", { ascending: true })
     .order("price", { ascending: true });
@@ -106,7 +117,18 @@ export async function fetchActivePlans(): Promise<MembershipPlan[]> {
     price: Number(p.price || 0),
     currency: String(p.currency || "ARS"),
     max_devices: Math.max(1, Number(p.max_devices || 1)),
+    max_staff: Math.max(1, Number(p.max_staff || 1)),
     online_booking_enabled: !!p.online_booking_enabled,
+    advanced_reports: !!p.advanced_reports,
+    ad_free: !!p.ad_free,
+    staff_roles_enabled: !!p.staff_roles_enabled,
+    technical_sheets_enabled: p.technical_sheets_enabled !== false,
+    digital_consents_enabled: !!p.digital_consents_enabled,
+    gift_cards_enabled: !!p.gift_cards_enabled,
+    session_packages_enabled: !!p.session_packages_enabled,
+    stock_alerts_enabled: !!p.stock_alerts_enabled,
+    ai_assistant_enabled: !!p.ai_assistant_enabled,
+    referrals_enabled: p.referrals_enabled !== false,
     features: Array.isArray(p.features) ? p.features.map((f: any) => String(f)) : [],
     is_active: p.is_active !== false,
     sort_order: Number(p.sort_order || 0),
