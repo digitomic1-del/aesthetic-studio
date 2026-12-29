@@ -2,9 +2,10 @@
 
 import { useState, type ChangeEvent } from "react";
 
-const APK_URL = process.env.NEXT_PUBLIC_APK_DOWNLOAD_URL || "https://expo.dev/artifacts/eas/FEp159jTK2AiygSa9Vqv_9SBV5xXNVsdYEVoJzcKvpM.apk";
+const APK_DOWNLOAD_PATH = "/api/download/apk";
 const EXPECTED_SHA256 = "D1E993284D18597A3CF7F767355F6521C8778157E53989ED6D1C01D615C88B3F";
 const VERSION = "1.3.0";
+const APK_FILENAME = `Aesthetic-Studio-v${VERSION.replace(/^v/i, "")}.apk`;
 
 type Status = "idle" | "checking" | "ok" | "bad" | "error";
 
@@ -45,7 +46,8 @@ export default function DownloadPage() {
         </div>
 
         <section className="space-y-3">
-          <a className="btn-primary inline-flex" href={APK_URL} target="_blank" rel="noreferrer" download>Descargar APK</a>
+          <a className="btn-primary inline-flex" href={APK_DOWNLOAD_PATH} download={APK_FILENAME}>Descargar APK</a>
+          <p className="text-xs text-muted">Archivo oficial: <code className="text-text">{APK_FILENAME}</code></p>
           <p className="text-xs text-muted">La app se instala como APK. En Android puede ser necesario permitir instalaciones de fuentes desconocidas.</p>
         </section>
 

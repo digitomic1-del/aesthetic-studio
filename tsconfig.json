@@ -3,5 +3,5 @@
   "compilerOptions": {
     "strict": true
   },
-  "exclude": ["node_modules", "supabase", "web", "panel", "pc-agent"]
+  "exclude": ["node_modules", "supabase", "web", "panel", "pc-agent", "dist"]
 }

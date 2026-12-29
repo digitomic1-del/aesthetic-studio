@@ -2,6 +2,34 @@
 
 Bitácora viva de arquitectura/decisiones. Leer al inicio de cada sesión y actualizar al cierre de tareas relevantes.
 
+## [2026-12-29] - FIX Web Download: SPA Fallback en `/auth-callback` y Nombre Limpio de APK vía Stream Proxy
+- **1) OAuth Web Google -> `404 NOT_FOUND` en `/auth-callback` (causa raíz y fix E2E):**
+  - Causa: la PWA se deployaba como carpeta estática (`vercel deploy --prebuilt --prod` desde `dist/`), que solo tenía `/index.html` en disco. Cualquier URL directa a `/auth-callback` caía en `404` de Vercel porque no existía la ruta estática ni fallback SPA (`rewrites` en `vercel.json` fuente se ignora en Build Output API v3 sin `config.json` de rutas).
+  - Fix build/config:
+    - `vercel.json` (raíz, nuevo): `rewrites: [{ source: "/(.*)", destination: "/index.html" }]` para deploys fuente estándar.
+    - `scripts/pwa-postbuild.mjs`: además de manifest/favicon/meta, escribe `dist/vercel.json`, genera `dist/.vercel/project.json` (desde `.vercel/project.json` raíz con fallback a `aesthetic-studio-pc`), arma `dist/.vercel/output/static/` (copia limpia de `dist` sin `.vercel` ni `.gitignore`) y `dist/.vercel/output/config.json` con `{ version: 3, routes: [{ handle: "filesystem" }, { src: "/(.*)", dest: "/index.html" }] }`. Así `vercel deploy --prebuilt --prod --yes` (ejecutado **con `workdir=dist`**, nunca `vercel dist` que crea proyecto nuevo `dist` por no tener `package.json`/build prebuilt compatible) sirve estáticos reales primero (`/manifest.json`, `/favicon.png`, `/_expo/...`) y devuelve `index.html` con HTTP **200** en `/auth-callback` y cualquier subruta.
+  - Fix `src/auth.tsx` (solo `Platform.OS === 'web'`, flujo nativo `Linking.createURL('auth-callback')` / scheme `estudiounas://` intacto):
+    - `authRedirectUrl()` en web devuelve `window.location.origin` (sin `/auth-callback`); verificado en vivo que Supabase `/auth/v1/authorize?provider=google&redirect_to=https://aesthetic-studio-pc.vercel.app` responde **302 a Google** conservando `redirect_to`.
+    - `cleanWebAuthCallbackUrl()` limpia hashes/queries de tokens/auth o rutas `/auth-callback` reemplazando URL a `'/'` mediante `window.history.replaceState(window.history.state, '', '/')`.
+    - `consumeWebAuthHashSession()` procesa `#access_token`/`refresh_token` vía `supabase.auth.setSession` antes de `getSession()` como respaldo explícito (`detectSessionInUrl: true` y `flowType: 'implicit'` en `src/cloud.ts` sin cambios).
+  - Verificado en producción (`https://aesthetic-studio-pc.vercel.app`): `/auth-callback`, `/auth-callback?code=test123` y `/subruta/arbitraria` -> **HTTP 200 `text/html`** con `id="root"` y bundle nuevo (`index-d2726ee...js`); `/manifest.json` (`application/json`) y bundle JS (`application/javascript`) siguen 200 sin reescritura a HTML.
+- **2) Descarga APK con nombre limpio y SHA-256 idéntico (sin tocar binario ni checkout/webhooks):**
+  - Nuevo endpoint `panel/src/app/api/download/apk/route.ts` (`runtime='nodejs'`, `dynamic='force-dynamic'`, `maxDuration=300`, `GET` y `HEAD`):
+    - Consulta `app_releases` activa (`platform='android'`, `is_active=true`, `environment='end_user'` con fallback) via `createAdminClient()` (`SUPABASE_SERVICE_ROLE_KEY` server-only) para obtener `version` y `apk_url` reales (SSOT, sin hardcodear versión/URL).
+    - `fetch` al `apk_url` de Expo con `redirect: 'follow'` y **streaming directo** `new Response(upstream.body, ...)` (nunca `.arrayBuffer()`; respuestas streameadas no están sujetas al límite de 4.5 MB de Vercel).
+    - Headers: `Content-Type: application/vnd.android.package-archive`, `Content-Disposition: attachment; filename="Aesthetic-Studio-v${version}.apk"` (versión sanitizada sin `v` duplicada), `Cache-Control: public, max-age=60, s-maxage=60`. Errores reales devueltos en JSON (500/404/502).
+  - `panel/src/lib/supabase/middleware.ts`: `publicPath` ahora incluye `path.startsWith("/api/download/apk")` para que anónimos puedan descargar la APK sin ser redirigidos (`307`) a `/login`.
+  - `panel/src/app/download/page.tsx`: botón `href="/api/download/apk"` (`download="Aesthetic-Studio-v1.3.0.apk"`), muestra `Archivo oficial: Aesthetic-Studio-v1.3.0.apk`; conserva verificador local `SHA-256` (`EXPECTED_SHA256` y `VERSION`).
+  - `scripts/sync-release.mjs`: normaliza `cleanVersion` (sin `v` inicial) para `version` en `app_releases` y `release_notes`, mantiene `apk_url` crudo de Expo en DB, y en `page.tsx` deja `APK_DOWNLOAD_PATH = "/api/download/apk"`, `VERSION` y `EXPECTED_SHA256` actualizados.
+  - Verificado en producción (`https://panel-five-ecru.vercel.app`): `HEAD`/`curl` sin seguir redirects -> **HTTP 200** directo, `Content-Disposition: attachment; filename="Aesthetic-Studio-v1.3.0.apk"`, `Content-Type: application/vnd.android.package-archive`. Descarga completa (87,657,270 bytes) da SHA-256 `D1E993284D18597A3CF7F767355F6521C8778157E53989ED6D1C01D615C88B3F`, **idéntico** al descargado directamente de Expo.
+- **3) Fix de tooling `tsc` + `verify:all` y deploys:**
+  - `tsconfig.json`: agregado `"dist"` a `exclude`. Causa raíz del `RangeError: Maximum call stack size exceeded` de `tsc`: `expo/tsconfig.base` tiene `allowJs: true` y tras `expo export` TypeScript estaba chequeando el bundle minificado de 3.7 MB en `dist/_expo/static/js/web/*.js` (agotando pila en `getEffectsSignature`). Con `"dist"` excluido, `npx tsc --noEmit` (y el `tsc` interno de `verify-all.mjs`) pasa en stack normal con exit 0.
+  - `npm run verify:all` -> exit **0** (`VERIFICACIÓN INTEGRAL COMPLETADA CON ÉXITO`): `tsc` + `expo lint` OK, `next build` del panel OK (`/api/download/apk` compilada), endpoints prod (`access`/`checkout`/`ai-assistant` 401, `mp/webhook` 200), cabeceras HSTS/X-Frame-Options/X-Content-Type-Options OK, SSOT `app_plans` ($100/$200/$300) OK.
+  - Deploys producción:
+    - PWA `aesthetic-studio-pc`: deployment `dpl_EptsWdUgJjbkfQQq18UosEyGoyvC` (`https://aesthetic-studio-pc.vercel.app`).
+    - Panel `panel`: deployment `dpl_BAUN8Gs2PVGpty9wpEZGq6Fduq4D` (`https://panel-five-ecru.vercel.app`, redeploy post-fix de middleware `publicPath`).
+  - No se publicó nueva OTA nativa (pedido explícito solo PWA + panel; `version`/`versionCode`/`runtimeVersion`/`app.json`/`app.base.json` sin tocar, sin gasto $0, sin cambios en checkout ni `/api/mp/webhook` ni `v2_8`).
+
 ## [2026-12-29] - FASE 9: Switches Modulares por Plan (SSOT en Vivo), Protección Anti-Borrado de Planes y Modo Recepción con PIN
 - **Migración SQL `supabase/v2_12_plan_modules_and_reception_roles.sql` (idempotente, APLICADA en producción `kptynmsmelbvonxavmau`):**
   - **Flags en `app_plans` (SSOT):** `staff_roles_enabled`, `technical_sheets_enabled`, `digital_consents_enabled`, `gift_cards_enabled`, `session_packages_enabled`, `stock_alerts_enabled`, `online_booking_enabled`, `ai_assistant_enabled`, `referrals_enabled`, `advanced_reports` (ya existía), `ad_free` (ya existía) y `max_staff`. Defaults aplicados solo a filas existentes con valores coherentes:

@@ -21,15 +21,20 @@ async function main() {
   const checksum = crypto.createHash("sha256").update(buffer).digest("hex").toUpperCase();
   console.log(`[Release Sync] APK descargada. Tamaño: ${fileSize} bytes. SHA-256: ${checksum}`);
 
-  // Actualizar panel/src/app/download/page.tsx
+  const cleanVersion = String(versionName).replace(/^v/i, "").trim();
+  const cleanApkFileName = `Aesthetic-Studio-v${cleanVersion}.apk`;
+
+  // Actualizar panel/src/app/download/page.tsx (usa siempre el endpoint local con nombre limpio)
   const downloadPagePath = path.join(process.cwd(), "panel", "src", "app", "download", "page.tsx");
   if (fs.existsSync(downloadPagePath)) {
     let content = fs.readFileSync(downloadPagePath, "utf8");
-    content = content.replace(/const APK_URL = process\.env\.NEXT_PUBLIC_APK_DOWNLOAD_URL \|\| ".*"/, `const APK_URL = process.env.NEXT_PUBLIC_APK_DOWNLOAD_URL || "${apkUrl}"`);
+    content = content.replace(/const APK_URL = .*\r?\n/, "");
+    content = content.replace(/const APK_DOWNLOAD_PATH = ".*";/, 'const APK_DOWNLOAD_PATH = "/api/download/apk";');
+    content = content.replace(/href=\{APK_URL\}/g, "href={APK_DOWNLOAD_PATH}");
     content = content.replace(/const EXPECTED_SHA256 = ".*"/, `const EXPECTED_SHA256 = "${checksum}"`);
-    content = content.replace(/const VERSION = ".*"/, `const VERSION = "${versionName}"`);
+    content = content.replace(/const VERSION = ".*"/, `const VERSION = "${cleanVersion}"`);
     fs.writeFileSync(downloadPagePath, content, "utf8");
-    console.log("[Release Sync] panel/src/app/download/page.tsx actualizado con URL y SHA-256.");
+    console.log(`[Release Sync] panel/src/app/download/page.tsx actualizado -> ${cleanApkFileName} vía /api/download/apk (SHA-256 ${checksum}).`);
   }
 
   // Cargar env de panel/.env.local para Supabase service role
@@ -57,14 +62,14 @@ async function main() {
     
     const { data, error } = await supabase.from("app_releases").upsert({
       environment: "end_user",
-      version: versionName,
+      version: cleanVersion,
       build_number: versionCode,
       apk_url: apkUrl,
       file_size: fileSize,
       checksum,
       platform: "android",
-      release_notes: `Versión oficial v${versionName} (Build #${versionCode}) - Fases 1 a 7 completas con dictado por voz y mejoras de rentabilidad/suscripciones.`,
-      changelog: `Versión oficial v${versionName} (Build #${versionCode})`,
+      release_notes: `Versión oficial v${cleanVersion} (Build #${versionCode}) - Fases 1 a 7 completas con dictado por voz y mejoras de rentabilidad/suscripciones.`,
+      changelog: `Versión oficial v${cleanVersion} (Build #${versionCode})`,
       is_active: true,
       release_type: "apk",
       published_at: now,
@@ -80,6 +85,7 @@ async function main() {
     console.warn("⚠️ No se encontró SUPABASE_SERVICE_ROLE_KEY; se omitió el upsert en Supabase, pero se actualizó la página de descarga.");
   }
 
+  console.log(`[Release Sync] Descarga pública limpia: /api/download/apk -> Content-Disposition filename="${cleanApkFileName}"`);
   console.log("=== SINCRONIZACIÓN DE RELEASE COMPLETADA ===");
 }
 

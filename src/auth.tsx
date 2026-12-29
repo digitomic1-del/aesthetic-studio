@@ -51,14 +51,31 @@ function cleanWebAuthCallbackUrl() {
   try {
     const url = new URL(window.location.href);
     const hash = url.hash || '';
-    const hasAuthHash = hash.length > 1 || hash === '#';
-    const hasAuthQuery = ['code', 'error', 'error_description', 'error_code'].some((k) => url.searchParams.has(k));
-    if (!hasAuthHash && !hasAuthQuery) return;
-    url.hash = '';
-    for (const k of ['code', 'error', 'error_description', 'error_code']) url.searchParams.delete(k);
-    const qs = url.searchParams.toString();
-    window.history.replaceState(window.history.state, '', url.pathname + (qs ? `?${qs}` : ''));
+    const isAuthPath = url.pathname === '/auth-callback' || url.pathname.endsWith('/auth-callback');
+    const authHashKeys = ['access_token', 'refresh_token', 'expires_in', 'token_type', 'provider_token', 'error', 'error_description'];
+    const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+    const hasAuthHash = authHashKeys.some((k) => hashParams.has(k)) || (hash.length > 1 && isAuthPath);
+    const hasAuthQuery = ['code', 'access_token', 'refresh_token', 'error', 'error_description', 'error_code'].some((k) => url.searchParams.has(k));
+    if (!isAuthPath && !hasAuthHash && !hasAuthQuery) return;
+    window.history.replaceState(window.history.state, '', '/');
   } catch {}
+}
+
+async function consumeWebAuthHashSession(): Promise<void> {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    const hash = (window.location.hash || '').replace(/^#/, '');
+    if (!hash) return;
+    const params = new URLSearchParams(hash);
+    const at = params.get('access_token');
+    const rt = params.get('refresh_token');
+    if (at && rt) {
+      const { error } = await supabase.auth.setSession({ access_token: at, refresh_token: rt });
+      if (error) console.warn('[auth.web.hash]', error.message);
+    }
+  } catch (e: any) {
+    console.warn('[auth.web.hash]', e?.message || e);
+  }
 }
 
 async function handleNativeAuthUrl(rawUrl: string | null) {
@@ -167,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         if (cloudConfigured) {
+          await consumeWebAuthHashSession();
           const { data } = await supabase.auth.getSession();
           cleanWebAuthCallbackUrl();
           if (webUrlError) notifyAuth('No se pudo iniciar sesión', webUrlError);
@@ -194,7 +212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       if (!alive) return;
-      if (_event === 'SIGNED_IN') cleanWebAuthCallbackUrl();
+      if (_event === 'SIGNED_IN' || _event === 'TOKEN_REFRESHED' || _event === 'INITIAL_SESSION') cleanWebAuthCallbackUrl();
       const uid = s?.user?.id ?? null;
       const changed = uid !== activeUidRef.current;
       activeUidRef.current = uid;

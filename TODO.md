@@ -62,3 +62,9 @@
 - [x] F9-3: App `src/entitlements.tsx` (realtime `app_plans`/`app_memberships`, `AsyncStorage`, sin OTA) + switch Modo Dueño/Recepción con PIN bcrypt RPC + recuperación por re-login del Dueño; gating por switches en `App.tsx`, `Settings`, `Supplies`, `Jobs`, `Clients` (consentimientos, gift cards, fichas, paquetes, IA), `Balance` (`advanced_reports`), `Booking` (`online_booking_enabled`), `PlanLimitModal`
 - [x] F9-4: `npx tsc --noEmit`, `npx expo lint`, build panel, deploy panel producción, `npm run verify:all` en verde, `ARCHITECTURE_LOG.md` actualizado
 - [x] F9-5: Commit exacto `feat(v3-fase9): modular plan feature toggles, owner PIN reception mode and safe plan archiving`, push Git, deploy PWA `aesthetic-studio-pc` producción, OTA production con mensaje exacto, sync TUC y reporte en español
+
+# FIX 2026-12-29: OAuth SPA fallback (`/auth-callback`) + nombre limpio APK
+- [x] D1: `vercel.json` raíz + `scripts/pwa-postbuild.mjs` (`config.json` Build Output API con filesystem + SPA fallback) y `src/auth.tsx` (`redirectTo` origin y limpieza a `/` con `replaceState`)
+- [x] D2: Endpoint `panel/src/app/api/download/apk/route.ts` (stream Expo byte-exacto, `Content-Disposition` `Aesthetic-Studio-vX.Y.Z.apk` desde `app_releases`) + excepción pública en `panel/src/lib/supabase/middleware.ts`
+- [x] D3: Botón de `download/page.tsx` a ruta limpia y `scripts/sync-release.mjs` manteniendo nombre limpio (y `tsconfig.json` excluyendo `dist` de `tsc`)
+- [x] D4: `npm run verify:all` exit 0, verificación en vivo (`/auth-callback` 200, filename y SHA-256 idéntico `D1E99328...88B3F` sobre 87.657.270 bytes), deploy PWA y panel, commit `fix(web-download): SPA fallback for Google OAuth and clean APK filename`, push y sync TUC

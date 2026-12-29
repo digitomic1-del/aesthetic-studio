@@ -34,4 +34,49 @@ if (!html.includes('rel="manifest"')) {
   html = html.replace("</head>", '<link rel="manifest" href="/manifest.json" />\n<link rel="icon" href="/favicon.png" />\n</head>');
 }
 fs.writeFileSync(indexPath, html, "utf8");
-console.log("PWA manifest y favicon listos en dist/");
+
+const vercelConfig = {
+  rewrites: [{ source: "/(.*)", destination: "/index.html" }],
+};
+fs.writeFileSync(path.join(dist, "vercel.json"), JSON.stringify(vercelConfig, null, 2), "utf8");
+
+const defaultProject = {
+  projectId: "prj_qshmjVIYGdX1eqv1Vd0ShIEAhHso",
+  orgId: "team_QcMJ0QT3GJZiP5l3TyaR4AdD",
+  projectName: "aesthetic-studio-pc",
+};
+const rootProjectPath = path.join(root, ".vercel", "project.json");
+let projectInfo = defaultProject;
+if (fs.existsSync(rootProjectPath)) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(rootProjectPath, "utf8"));
+    if (parsed?.projectId && parsed?.orgId) projectInfo = parsed;
+  } catch {
+    projectInfo = defaultProject;
+  }
+}
+
+const distVercelDir = path.join(dist, ".vercel");
+const outputDir = path.join(distVercelDir, "output");
+const staticDir = path.join(outputDir, "static");
+fs.rmSync(outputDir, { recursive: true, force: true });
+fs.mkdirSync(staticDir, { recursive: true });
+fs.writeFileSync(path.join(distVercelDir, "project.json"), JSON.stringify(projectInfo, null, 2), "utf8");
+
+for (const entry of fs.readdirSync(dist, { withFileTypes: true })) {
+  if (entry.name === ".vercel" || entry.name === ".gitignore") continue;
+  const src = path.join(dist, entry.name);
+  const dest = path.join(staticDir, entry.name);
+  fs.cpSync(src, dest, { recursive: true });
+}
+
+const buildOutputConfig = {
+  version: 3,
+  routes: [
+    { handle: "filesystem" },
+    { src: "/(.*)", dest: "/index.html" },
+  ],
+};
+fs.writeFileSync(path.join(outputDir, "config.json"), JSON.stringify(buildOutputConfig, null, 2), "utf8");
+
+console.log("PWA manifest, favicon, rewrite SPA (.vercel/output/config.json y vercel.json) listos en dist/ para vercel deploy --prebuilt --prod");
