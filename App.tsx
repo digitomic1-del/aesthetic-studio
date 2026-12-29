@@ -21,6 +21,7 @@ import { startPublicServicesSync } from './src/publicServicesSync';
 import { DEV_TOOLS_ENABLED } from './src/buildFlags';
 import { useLiveAppSync } from './src/liveSync';
 import { supabase } from './src/cloud';
+import * as Updates from 'expo-updates';
 
 type Sponsor = { id: string; title: string; rubro: string; cta_type: string; cta_text: string; url: string } | null;
 function normalizeSponsorUrl(raw: string | null | undefined) {
@@ -127,6 +128,7 @@ export default function App() {
 function AuthenticatedApp() {
   const { profile } = useContext(AuthCtx);
   const [ready, setReady] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
   const [tab, setTab] = useState(0);
   const [tick, setTick] = useState(0);
   const bump = useCallback(() => setTick((t) => t + 1), []);
@@ -136,6 +138,23 @@ function AuthenticatedApp() {
   useLiveAppSync({ userId: profile?.id, onData: bump, onServices: bump, onAppointments: bump, onMembership: bump });
 
   useEffect(() => startPublicServicesSync(profile?.id, bump), [profile?.id, bump]);
+
+  useEffect(() => {
+    if (__DEV__) return;
+    void (async () => {
+      try {
+        if (!Updates.isEnabled) return;
+        const r = await Updates.checkForUpdateAsync();
+        if (r.isAvailable) {
+          setIsUpdating(true);
+          await Updates.fetchUpdateAsync();
+          await Updates.reloadAsync();
+        }
+      } catch {
+        setIsUpdating(false);
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     if (!DEV_TOOLS_ENABLED) return;
@@ -158,6 +177,16 @@ function AuthenticatedApp() {
       })
       .catch(() => setReady(true));
   }, []);
+
+  if (isUpdating) {
+    return (
+      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <ActivityIndicator size="large" color={C.accent} />
+        <Text style={{ color: C.text, fontSize: 16, fontWeight: '600', marginTop: 16 }}>Aplicando actualización...</Text>
+        <Text style={{ color: C.sub, fontSize: 12, marginTop: 6, textAlign: 'center' }}>La app se reiniciará automáticamente con la nueva versión.</Text>
+      </View>
+    );
+  }
 
   if (!ready) {
     return (

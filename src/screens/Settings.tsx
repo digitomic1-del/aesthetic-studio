@@ -122,8 +122,24 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
 
   const check = async () => {
     setBusy(true);
-    setRes(await checkForUpdate());
-    setBusy(false);
+    try {
+      const result = await checkForUpdate();
+      setRes(result);
+      if (result === 'none') {
+        Alert.alert('Estás al día', 'Ya tenés la última versión instalada.');
+      } else if (result === 'available') {
+        Alert.alert('Actualización encontrada', 'Aplicando mejoras y reiniciando...', [{ text: 'OK' }]);
+        await applyUpdate();
+      } else if (result === 'dev') {
+        Alert.alert('Modo desarrollo', 'Las actualizaciones OTA funcionan en builds de producción.');
+      } else {
+        Alert.alert('Error', 'No se pudo consultar. Revisá tu conexión a internet.');
+      }
+    } catch {
+      Alert.alert('Error', 'No se pudo consultar la actualización.');
+    } finally {
+      setBusy(false);
+    }
   };
   const checkNative = async () => {
     setNativeBusy(true);
