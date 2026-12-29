@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get("authorization") || "";
@@ -38,32 +39,77 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Provider cascade attempt (Gemini -> Groq -> Mistral -> OpenRouter)
-  const keys = [
-    { name: "gemini", key: process.env.GEMNI_API_KEY || process.env.GEMINI_API_KEY },
+  const systemPrompt = "Actuá como asistente de estética profesional. Respondé en español claro, breve y útil para la profesional.";
+  const userPrompt = `Tarea: ${task}. Contexto/datos: ${prompt || "generá una sugerencia profesional"}`;
+
+  const providers = [
+    { name: "gemini", key: process.env.GEMINI_API_KEY || process.env.GEMNI_API_KEY },
     { name: "groq", key: process.env.GROQ_API_KEY },
     { name: "mistral", key: process.env.MISTRAL_API_KEY },
     { name: "openrouter", key: process.env.OPENROUTER_API_KEY },
   ];
 
-  for (const p of keys) {
+  let usedProvider = "deterministic_fallback_0cost";
+  for (const p of providers) {
     if (!p.key) continue;
     try {
+      let r: Response;
+      let t = "";
       if (p.name === "gemini") {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${p.key}`, {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${p.key}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: `Actuá como asistente de estética profesional. ${prompt || task}` }] }] }),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ parts: [{ text: userPrompt }] }],
+            generationConfig: { maxOutputTokens: 600, temperature: 0.4 },
+          }),
+          signal: AbortSignal.timeout(12000),
         });
         const j = await r.json().catch(() => ({}));
-        const t = j?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (r.ok && t) {
-          responseText = t.trim();
-          break;
+        t = String(j?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+        if (!r.ok || !t) console.warn(`[ai-assistant] gemini HTTP ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+      } else {
+        const cfg: Record<string, { url: string; models: string[] }> = {
+          groq: { url: "https://api.groq.com/openai/v1/chat/completions", models: ["llama-3.3-70b-versatile"] },
+          mistral: { url: "https://api.mistral.ai/v1/chat/completions", models: ["mistral-small-latest"] },
+          openrouter: { url: "https://openrouter.ai/api/v1/chat/completions", models: ["google/gemma-4-26b-a4b-it:free", "openrouter/free"] },
+        };
+        const target = cfg[p.name];
+        for (const model of target.models) {
+          r = await fetch(target.url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
+            body: JSON.stringify({
+              model,
+              messages: [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: userPrompt },
+              ],
+              max_tokens: 600,
+              temperature: 0.4,
+            }),
+            signal: AbortSignal.timeout(12000),
+          });
+          const j = await r.json().catch(() => ({}));
+          t = String(j?.choices?.[0]?.message?.content || "").trim();
+          if (!r.ok || !t) {
+            console.warn(`[ai-assistant] ${p.name} (${model}) HTTP ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+          } else {
+            usedProvider = `${p.name}:${model}`;
+            break;
+          }
         }
       }
-    } catch {}
+      if (t) {
+        responseText = t;
+        if (!usedProvider.includes(":")) usedProvider = p.name;
+        break;
+      }
+    } catch (err: any) {
+      console.warn(`[ai-assistant] ${p.name} falló, pasando al siguiente proveedor gratuito:`, err?.message || String(err));
+    }
   }
 
-  return NextResponse.json({ ok: true, result: responseText, provider: "ai_cascade_0cost" });
+  return NextResponse.json({ ok: true, result: responseText, provider: "ai_cascade_0cost", engine: usedProvider });
 }

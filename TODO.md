@@ -68,3 +68,8 @@
 - [x] D2: Endpoint `panel/src/app/api/download/apk/route.ts` (stream Expo byte-exacto, `Content-Disposition` `Aesthetic-Studio-vX.Y.Z.apk` desde `app_releases`) + excepción pública en `panel/src/lib/supabase/middleware.ts`
 - [x] D3: Botón de `download/page.tsx` a ruta limpia y `scripts/sync-release.mjs` manteniendo nombre limpio (y `tsconfig.json` excluyendo `dist` de `tsc`)
 - [x] D4: `npm run verify:all` exit 0, verificación en vivo (`/auth-callback` 200, filename y SHA-256 idéntico `D1E99328...88B3F` sobre 87.657.270 bytes), deploy PWA y panel, commit `fix(web-download): SPA fallback for Google OAuth and clean APK filename`, push y sync TUC
+
+# CHORE 2026-12-29: Pool unificado big-pickle + reglas de despliegue unificado y modelos $0
+- [x] R1: `~/.config/opencode/opencode.json` (`model`/`small_model`/agentes en `opencode/big-pickle`, `plugins` + `plugin` para OpenCode 1.19.1) y `opencode-fallback.jsonc` (7 modelos en orden exacto, timeouts/cooldown/intentos/patrones, `HOME` User en Windows), validados sin BOM con `JSON.parse`/`jsonc-parser` y simulación real del plugin
+- [x] R2: Reglas permanentes en `AGENTS.md` (`Despliegue Unificado Multiplataforma` y `Concentración y Rotación de Modelos Gratuitos (Costo $0)`) y cascada gratuita multi-proveedor real en `/api/app/ai-assistant`
+- [x] R3: `npm run verify:all`, deploy panel (cambio server-only que alcanza app y web sin tocar bundles cliente) verificado en vivo, commit exacto `chore(rules-ai): unify free model token pool under big-pickle and enforce multiplatform deploy rule`, push `origin/master` y sync TUC
