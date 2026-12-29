@@ -1,0 +1,15 @@
+node_modules/
+.git/
+.expo/
+panel/
+video-studio/
+pc-agent/
+scripts/
+*.apk
+*.log
+.tuc-sync.log
+*.bak
+src/
+assets/
+android/
+ios/
