@@ -44,6 +44,10 @@ async function attributeReferral(admin: any, userId: string, raw: unknown) {
   }
 }
 
+export async function OPTIONS() {
+  return NextResponse.json({}, { status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization, x-app-version, x-device-id, x-app-key" } });
+}
+
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
   const rl = rateLimit("app-checkout:", 30, 60_000);

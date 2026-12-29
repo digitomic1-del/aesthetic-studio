@@ -28,9 +28,9 @@ try {
   async function checkEndpoint(path, expectedStatus) {
     try {
       const res = await fetch(`${panelUrl}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-      console.log(`  GET/POST ${path} -> Status: ${res.status} (Esperado: ${expectedStatus})`);
-      if (res.status === 500) {
-        throw new Error(`Endpoint ${path} devolvió error 500 (Server Error).`);
+      console.log(`  POST ${path} -> Status: ${res.status} (Esperado: ${expectedStatus})`);
+      if (res.status !== expectedStatus) {
+        throw new Error(`Endpoint ${path} devolvió status ${res.status} (Esperado ${expectedStatus}).`);
       }
     } catch (e) {
       console.error(`  Error probando ${path}:`, e.message);
@@ -41,7 +41,7 @@ try {
   await checkEndpoint("/api/app/access", 401);
   await checkEndpoint("/api/app/checkout", 401);
   await checkEndpoint("/api/app/ai-assistant", 401);
-  await checkEndpoint("/api/mp/webhook", 400);
+  await checkEndpoint("/api/mp/webhook", 200);
 
   // 4. Supabase SSOT
   console.log("\n--- 4. Verificando Supabase SSOT (app_plans) ---");

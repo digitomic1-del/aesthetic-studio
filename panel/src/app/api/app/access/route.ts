@@ -32,6 +32,10 @@ function makeTrialPatch(email: string, source: string, trial: { enabled: boolean
   return { ...base, status: "pending_payment", expires_at: null, trial_ends_at: null, auto_renews: false };
 }
 
+export async function OPTIONS() {
+  return NextResponse.json({}, { status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization, x-app-version, x-device-id, x-app-key" } });
+}
+
 export async function POST(req: Request) {
   const ip = getClientIp(req);
   const rl = rateLimit("app-access:", 120, 60_000);

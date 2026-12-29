@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  skipTrailingSlashRedirect: true,
   outputFileTracingRoot: path.resolve(__dirname, "."),
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
