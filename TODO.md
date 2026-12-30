@@ -82,3 +82,13 @@
 - [x] F10-5: Descargo legal integral (`panel/src/app/disclaimer/page.tsx`, `web/descargo.html`), actualización de `terms`/`privacy` (Panel + `web/` + `PRIVACY_MANIFEST.json`) y `src/screens/Settings.tsx` bajo Código Civil y Comercial, Ley 25.326 y Ley 24.240
 - [x] F10-6: `scripts/verify-all.mjs` con check Zero-Card-Data en código + `assert_zero_card_data_schema()` remoto + `/disclaimer` HTTP 200; `ROADMAP_FASES.md` y `ARCHITECTURE_LOG.md` actualizados
 - [x] F10-7: `npm run verify:all`, commit exacto `feat(v3-fase10): end-to-end PII/financial data shield, legal disclaimer and clean login`, push `origin/master`, deploy Panel/PWA Vercel, OTA Android `production`, espejo `web/` y sync TUC
+
+# FASE 11: Corrección Sistémica de Extensión Manual `+X días` + Rediseño Visual Moderno de AppCommand Center + Limpieza Funcional
+- [x] F11-1: Auditar todas las acciones de extensión/activación manual y el esquema/RLS remoto (`app_memberships`, `app_plans`, triggers)
+- [x] F11-2: Corregir sistémicamente extensión manual (`+1/+7/+15/+30/+X`, fecha personalizada, cobro manual, activar plan) para fijar `status='active'` + `plan_id`/`plan_code` válido + evento `manual_days_extended` cuando `expires_at > now()`
+- [x] F11-3: Verificar revalidación/desbloqueo inmediato en app (`src/access.ts`, `src/entitlements.tsx`) y prueba transaccional real (`BEGIN; ... ROLLBACK;`) con `/api/app/access` `200 OK`
+- [x] F11-4: Rediseño visual SaaS 2026 (sidebar fija + menú móvil, tipografía `tabular-nums`, pills semánticas, modales/drawers, transiciones) en `/`, `/login`, `/dashboard/**` y páginas legales
+- [x] F11-5: Limpieza funcional de `/dashboard/memberships` y CommandCenter (KPIs compactos, buscador instantáneo, tabla clara, menú de acciones limpio, sin bloques redundantes)
+- [x] F11-6: Registrar Fase 11 en `ROADMAP_FASES.md` y `ARCHITECTURE_LOG.md`
+- [ ] F11-7: `npm run verify:all` en verde, commit `feat(v3-fase11): modernize AppCommand Center UI, streamline memberships and activate status on +X days`, push `origin/master`
+- [ ] F11-8: Despliegue unificado multiplataforma (Panel Vercel, PWA build+postbuild+Vercel, OTA Android `production`, sync TUC)

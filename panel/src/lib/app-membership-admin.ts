@@ -4,8 +4,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper } from "@/lib/auth-profile";
 import { revalidatePath } from "next/cache";
 import { logMembershipEvent } from "@/lib/membership-events";
+import { grantMembershipDays, resolveAppPlan } from "@/lib/membership-grant";
 
 export type AppMembershipStatus = "pending_payment" | "active" | "expired" | "disabled" | "free_override";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function listAppMemberships() {
   await requireDeveloper();
@@ -20,7 +22,9 @@ export async function listAppMemberships() {
 }
 
 export async function setAppMembershipStatusAction(formData: FormData) {
-  await requireDeveloper();
+  const state = await requireDeveloper();
+  const actor = state.profile;
+  if (!actor) throw new Error("No autenticado");
   const admin = createAdminClient();
   const userId = String(formData.get("user_id") || "").trim();
   const status = String(formData.get("status") || "") as AppMembershipStatus;
@@ -29,24 +33,45 @@ export async function setAppMembershipStatusAction(formData: FormData) {
   if (!allowed.includes(status)) throw new Error("Estado inválido");
 
   const nowIso = new Date().toISOString();
+  const { data: prev } = await admin.from("app_memberships").select("email,plan_code,plan_name,billing_type,status,expires_at,plan_id").eq("user_id", userId).maybeSingle();
+  const daysRaw = formData.get("days");
+  const days = daysRaw === null || String(daysRaw) === "" ? 0 : Number(daysRaw);
+
+  if (status === "active" && Number.isFinite(days) && days > 0) {
+    await grantMembershipDays(admin, {
+      userId,
+      days,
+      planCode: String(formData.get("plan_code") || "").trim() || null,
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      sourceAction: "admin_activate_plan",
+      note: `Activación manual con plan: +${days} días → activo`,
+    });
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/memberships");
+    return;
+  }
+
   const patch: any = { status, updated_at: nowIso };
 
   if (status === "active") {
-    // Regla de negocio: "activar" desde admin = habilitado para elegir plan/pagar, con 0 días de acceso.
-    // El acceso real se concede solo por webhook de pago confirmado o acciones manuales explícitas de extensión/cobro.
     patch.status = "pending_payment";
     patch.expires_at = null;
     patch.trial_ends_at = null;
     patch.next_billing_at = null;
     patch.auto_renews = false;
   } else if (status === "free_override") {
-    const daysRaw = formData.get("days");
-    const days = daysRaw === null || String(daysRaw) === "" ? 0 : Number(daysRaw);
     if (Number.isFinite(days) && days > 0) {
+      const plan = await resolveAppPlan(admin, String(formData.get("plan_code") || "").trim() || null, null, prev);
       patch.expires_at = new Date(Date.now() + Math.max(1, days) * 86400000).toISOString();
       patch.paid_at = nowIso;
+      if (plan) {
+        patch.plan_id = plan.id;
+        patch.plan_code = plan.code;
+        patch.plan_name = plan.name;
+        patch.max_devices = Math.max(1, Number(plan.max_devices || 1));
+      }
     } else {
-      // 0 días => sin acceso hasta pago/gestión explícita
       patch.expires_at = null;
     }
   } else if (status === "pending_payment" || status === "expired" || status === "disabled") {
@@ -58,11 +83,9 @@ export async function setAppMembershipStatusAction(formData: FormData) {
     }
   }
 
-  const { data: prev } = await admin.from("app_memberships").select("email,plan_code,plan_name,billing_type,status,expires_at").eq("user_id", userId).maybeSingle();
   const { error } = await admin.from("app_memberships").update(patch).eq("user_id", userId);
   if (error) throw new Error(error.message);
 
-  // Mantener panel_profiles alineado para vistas legacy/panel.
   const profilePatch: any = { updated_at: nowIso };
   if (patch.status === "pending_payment") { profilePatch.access_status = "pending_payment"; profilePatch.subscription_end = null; }
   if (patch.status === "disabled") { profilePatch.access_status = "disabled"; profilePatch.subscription_end = null; }
@@ -75,9 +98,8 @@ export async function setAppMembershipStatusAction(formData: FormData) {
     await admin.from("panel_profiles").update(profilePatch).eq("id", userId);
   }
 
-  const actor = (await requireDeveloper()).profile;
   const eventType = status === "active" ? "admin_activated" : status === "free_override" ? "admin_free_override" : status === "disabled" ? "admin_suspended" : status === "pending_payment" ? "admin_reset_days" : "admin_status_changed";
-  await logMembershipEvent({ userId, email: prev?.email, eventType, status: patch.status, planCode: prev?.plan_code, planName: prev?.plan_name, billingType: prev?.billing_type, source: "admin", actorUserId: actor?.id, actorEmail: actor?.email, note: `Acción admin: ${status}`, metadata: { requested_status: status, previous_status: prev?.status || null, expires_at: patch.expires_at ?? null } });
+  await logMembershipEvent({ userId, email: prev?.email, eventType, status: patch.status, planCode: patch.plan_code || prev?.plan_code, planName: patch.plan_name || prev?.plan_name, billingType: prev?.billing_type, source: "admin", actorUserId: actor.id, actorEmail: actor.email, note: `Acción admin: ${status}`, metadata: { requested_status: status, previous_status: prev?.status || null, expires_at: patch.expires_at ?? null } });
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
@@ -90,9 +112,7 @@ export async function resetMembershipDaysAction(formData: FormData) {
   const admin = createAdminClient();
   const userId = String(formData.get("user_id") || "").trim();
   if (!userId) throw new Error("Usuario requerido");
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
-    throw new Error("Usuario inválido");
-  }
+  if (!UUID_RE.test(userId)) throw new Error("Usuario inválido");
 
   const { data: appRow, error: appErr } = await admin
     .from("apps")
@@ -157,3 +177,95 @@ export async function resetMembershipDaysAction(formData: FormData) {
   revalidatePath("/dashboard/memberships");
 }
 
+export async function changeMembershipPlanAction(formData: FormData) {
+  const state = await requireDeveloper();
+  const actor = state.profile;
+  if (!actor) throw new Error("No autenticado");
+  const admin = createAdminClient();
+  const userId = String(formData.get("user_id") || "").trim();
+  const planCode = String(formData.get("plan_code") || "").trim();
+  const daysRaw = formData.get("days");
+  const days = daysRaw === null || String(daysRaw) === "" ? null : Number(daysRaw);
+  if (!UUID_RE.test(userId)) throw new Error("Usuario inválido");
+  if (!planCode) throw new Error("Plan requerido");
+
+  if (days !== null && Number.isFinite(days) && days > 0) {
+    await grantMembershipDays(admin, {
+      userId,
+      days,
+      planCode,
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      sourceAction: "admin_change_plan",
+      note: `Cambio de plan a ${planCode} +${days} días → activo`,
+    });
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/memberships");
+    return;
+  }
+
+  const { data: before } = await admin.from("app_memberships").select("email,status,plan_code,plan_name,plan_id,expires_at,billing_type").eq("user_id", userId).maybeSingle();
+  const plan = await resolveAppPlan(admin, planCode, null, before);
+  if (!plan) throw new Error("Plan no encontrado en app_plans (SSOT)");
+  const { error } = await admin.from("app_memberships").update({
+    plan_id: plan.id,
+    plan_code: plan.code,
+    plan_name: plan.name,
+    max_devices: Math.max(1, Number(plan.max_devices || 1)),
+    updated_at: new Date().toISOString(),
+  }).eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  await admin.from("admin_audit_logs").insert({
+    admin_user_id: actor.id,
+    target_user_id: userId,
+    action_type: "change_membership_plan",
+    details: { from_plan_code: before?.plan_code || null, to_plan_code: plan.code, to_plan_id: plan.id },
+  });
+  await logMembershipEvent({
+    userId,
+    email: before?.email,
+    eventType: "admin_plan_changed",
+    status: before?.status || null,
+    planCode: plan.code,
+    planName: plan.name,
+    billingType: before?.billing_type || null,
+    source: "admin",
+    actorUserId: actor.id,
+    actorEmail: actor.email,
+    note: `Plan cambiado a ${plan.name}`,
+    metadata: { previous_plan_code: before?.plan_code || null, previous_plan_name: before?.plan_name || null, plan_id: plan.id, plan_code: plan.code },
+  });
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/memberships");
+}
+
+export async function reactivateMembershipAction(formData: FormData) {
+  const state = await requireDeveloper();
+  const actor = state.profile;
+  if (!actor) throw new Error("No autenticado");
+  const admin = createAdminClient();
+  const userId = String(formData.get("user_id") || "").trim();
+  if (!UUID_RE.test(userId)) throw new Error("Usuario inválido");
+
+  const { data: before } = await admin.from("app_memberships").select("email,status,plan_code,plan_id,plan_type,expires_at,billing_type").eq("user_id", userId).maybeSingle();
+  const plan = await resolveAppPlan(admin, null, null, before);
+  if (!plan) throw new Error("No hay planes configurados en app_plans (SSOT)");
+  const now = Date.now();
+  const hasFuture = Boolean(before?.expires_at && new Date(before.expires_at).getTime() > now);
+  const days = Math.max(1, Number(plan.duration_days || 30));
+
+  await grantMembershipDays(admin, {
+    userId,
+    days,
+    expiresAt: hasFuture ? before?.expires_at : null,
+    planCode: plan.code,
+    actorUserId: actor.id,
+    actorEmail: actor.email,
+    sourceAction: "admin_reactivate",
+    note: hasFuture
+      ? `Reactivación manual conservando vencimiento → activo (${plan.name})`
+      : `Reactivación manual: +${days} días → activo (${plan.name})`,
+  });
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/memberships");
+}

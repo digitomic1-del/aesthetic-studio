@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper, setPreviewMode } from "@/lib/auth-profile";
 import { logMembershipEvent } from "@/lib/membership-events";
+import { grantMembershipDays } from "@/lib/membership-grant";
 
 export async function setPreviewModeAction(formData: FormData) {
   await requireDeveloper();
@@ -50,6 +51,15 @@ export async function updateUserAccessAction(formData: FormData) {
   const { error } = await admin.from("panel_profiles").update(patch).eq("id", userId);
   if (error) throw new Error(error.message);
   const actor = await requireDeveloper();
+  if (extend_days > 0) {
+    await grantMembershipDays(admin, {
+      userId,
+      days: extend_days,
+      actorUserId: actor.profile?.id,
+      actorEmail: actor.profile?.email,
+      sourceAction: "panel_profiles_extend_days",
+    });
+  }
   const status = String(patch.access_status || prev?.access_status || "");
   const eventType = status === "active_paid" ? "admin_activated" : status === "free_override" ? "admin_free_override" : status === "disabled" ? "admin_suspended" : status === "pending_payment" ? "admin_reset_days" : status === "expired" ? "access_expired" : "admin_status_changed";
   await logMembershipEvent({ userId, email: prev?.email, eventType, status, source: "admin", actorUserId: actor.profile?.id, actorEmail: actor.profile?.email, note: "Acción admin (panel_profiles)", metadata: { patch, previous_status: prev?.access_status || null, subscription_end: patch.subscription_end ?? prev?.subscription_end ?? null } });

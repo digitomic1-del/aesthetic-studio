@@ -5,6 +5,7 @@ import { logMembershipEvent } from "@/lib/membership-events";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper } from "@/lib/auth-profile";
 import { getAppIdsForOwner, getPrimaryApp } from "@/lib/primary-app";
+import { grantMembershipDays } from "@/lib/membership-grant";
 
 async function ensureDev() {
   const state = await requireDeveloper();
@@ -16,18 +17,6 @@ function firstApp(rows: any[] | null) {
   return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 }
 
-function normalizeUrl(value: string) {
-  const raw = value.trim();
-  if (!raw) return null;
-  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-  try {
-    const u = new URL(withScheme);
-    if (!/^https?:$/.test(u.protocol)) return null;
-    return u.toString().slice(0, 500);
-  } catch {
-    return null;
-  }
-}
 
 async function writeAuditLog(adminId: string, targetUserId: string | null, actionType: string, details: Record<string, unknown>) {
   try {
@@ -58,15 +47,25 @@ export async function recordManualPaymentAction(formData: FormData) {
   if (!["transferencia", "efectivo", "cortesia"].includes(method)) throw new Error("Medio de pago inválido");
 
   const admin = createAdminClient();
-  const { data: member } = await admin.from("app_memberships").select("expires_at,status").eq("user_id", userId).maybeSingle();
-  const now = new Date();
-  const base = (member as any)?.expires_at && new Date((member as any).expires_at).getTime() > now.getTime() ? new Date((member as any).expires_at) : now;
-  const expiresAt = new Date(base.getTime() + days * 86400000).toISOString();
+  const { days: grantedDays, expiresAt, plan, previousStatus } = await grantMembershipDays(admin, {
+    userId,
+    days,
+    planCode: planCode === "manual" ? null : planCode,
+    actorUserId: adminId,
+    actorEmail: state.profile.email,
+    sourceAction: "manual_payment",
+    amount,
+    currency: "ARS",
+    billingType: "one_time",
+    paymentMethod: method,
+    paymentType: "manual",
+    eventType: "manual_payment",
+  });
 
   const { error: payErr } = await admin.from("manual_subscription_payments").insert({
     user_id: userId,
-    plan_code: planCode,
-    days_granted: days,
+    plan_code: plan.code,
+    days_granted: grantedDays,
     amount_ars: amount,
     payment_method: method,
     notes,
@@ -74,22 +73,7 @@ export async function recordManualPaymentAction(formData: FormData) {
   });
   if (payErr) throw new Error(payErr.message);
 
-  const { error: memErr } = await admin.from("app_memberships").update({
-    status: "active",
-    expires_at: expiresAt,
-    paid_at: now.toISOString(),
-    updated_at: now.toISOString(),
-  }).eq("user_id", userId);
-  if (memErr) throw new Error(memErr.message);
-
-  await admin.from("panel_profiles").update({
-    access_status: "active_paid",
-    payment_type: "manual",
-    subscription_end: expiresAt,
-    updated_at: now.toISOString(),
-  }).eq("id", userId);
-
-  await writeAuditLog(adminId, userId, "manual_payment", { plan_code: planCode, days_granted: days, amount_ars: amount, payment_method: method, expires_at: expiresAt });
+  await writeAuditLog(adminId, userId, "manual_payment", { plan_code: plan.code, days_granted: grantedDays, amount_ars: amount, payment_method: method, expires_at: expiresAt, previous_status: previousStatus });
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }
@@ -110,25 +94,28 @@ export async function resetSponsorClicksAction() {
 export async function extendMembershipDaysAction(formData: FormData) {
   const state = await ensureDev();
   const userId = String(formData.get("user_id") || "").trim();
-  const days = Number(formData.get("days") || 0);
-  if (!userId || !Number.isFinite(days) || days <= 0) throw new Error("Datos inválidos");
+  const daysRaw = String(formData.get("days") || "").trim();
+  const expiresAtRaw = String(formData.get("expires_at") || "").trim();
+  const planCode = String(formData.get("plan_code") || "").trim() || null;
+  const days = daysRaw === "" && expiresAtRaw ? 0 : Number(daysRaw || 0);
+  if (!userId || ((!Number.isFinite(days) || days <= 0) && !expiresAtRaw)) throw new Error("Datos inválidos");
   const admin = createAdminClient();
-  const { data: member } = await admin.from("app_memberships").select("expires_at,status").eq("user_id", userId).maybeSingle();
-  const now = new Date();
-  const base = (member as any)?.expires_at && new Date((member as any).expires_at).getTime() > now.getTime() ? new Date((member as any).expires_at) : now;
-  const expiresAt = new Date(base.getTime() + days * 86400000).toISOString();
-  const currentStatus = String((member as any)?.status || "");
-  const nextStatus = currentStatus === "disabled" || currentStatus === "expired" || !member ? "active" : currentStatus;
-  const { error } = await admin.from("app_memberships").update({
-    status: nextStatus,
-    expires_at: expiresAt,
-    updated_at: now.toISOString(),
-  }).eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  await admin.from("panel_profiles").update({ access_status: "active_paid", subscription_end: expiresAt, updated_at: now.toISOString() }).eq("id", userId);
-  await writeAuditLog(state.profile.id, userId, "extend_membership_days", { days, expires_at: expiresAt });
-  const { data: m1 } = await admin.from("app_memberships").select("email,plan_code,plan_name,billing_type").eq("user_id", userId).maybeSingle();
-  await logMembershipEvent({ userId, email: m1?.email, eventType: "admin_extended", status: nextStatus, planCode: m1?.plan_code, planName: m1?.plan_name, billingType: m1?.billing_type, source: "admin", actorUserId: state.profile.id, actorEmail: state.profile.email, note: "Extensión manual:  días", metadata: { days, expires_at: expiresAt } });
+  const result = await grantMembershipDays(admin, {
+    userId,
+    days,
+    expiresAt: expiresAtRaw || null,
+    planCode,
+    actorUserId: state.profile.id,
+    actorEmail: state.profile.email,
+    sourceAction: expiresAtRaw ? "custom_expiry_date" : "extend_membership_days",
+  });
+  await writeAuditLog(state.profile.id, userId, "extend_membership_days", {
+    days: result.days,
+    expires_at: result.expiresAt,
+    plan_code: result.plan.code,
+    previous_status: result.previousStatus,
+    custom_date: Boolean(expiresAtRaw),
+  });
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/memberships");
 }

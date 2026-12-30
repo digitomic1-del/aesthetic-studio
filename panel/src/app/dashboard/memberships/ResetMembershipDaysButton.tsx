@@ -13,7 +13,7 @@ export default function ResetMembershipDaysButton({ userId }: { userId: string }
     <div className="flex items-center gap-2">
       <button
         type="button"
-        className="btn-ghost text-xs text-amber-300"
+        className="btn-secondary text-xs py-1 px-2 text-amber-300"
         disabled={pending}
         onClick={() => {
           setMsg("");
