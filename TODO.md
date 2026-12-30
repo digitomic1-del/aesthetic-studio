@@ -90,5 +90,5 @@
 - [x] F11-4: Rediseño visual SaaS 2026 (sidebar fija + menú móvil, tipografía `tabular-nums`, pills semánticas, modales/drawers, transiciones) en `/`, `/login`, `/dashboard/**` y páginas legales
 - [x] F11-5: Limpieza funcional de `/dashboard/memberships` y CommandCenter (KPIs compactos, buscador instantáneo, tabla clara, menú de acciones limpio, sin bloques redundantes)
 - [x] F11-6: Registrar Fase 11 en `ROADMAP_FASES.md` y `ARCHITECTURE_LOG.md`
-- [ ] F11-7: `npm run verify:all` en verde, commit `feat(v3-fase11): modernize AppCommand Center UI, streamline memberships and activate status on +X days`, push `origin/master`
-- [ ] F11-8: Despliegue unificado multiplataforma (Panel Vercel, PWA build+postbuild+Vercel, OTA Android `production`, sync TUC)
+- [x] F11-7: `npm run verify:all` en verde, commit `feat(v3-fase11): modernize AppCommand Center UI, streamline memberships and activate status on +X days`, push `origin/master`
+- [x] F11-8: Despliegue unificado multiplataforma (Panel Vercel, PWA build+postbuild+Vercel, OTA Android `production`, sync TUC)
