@@ -98,4 +98,4 @@
 - [x] T11E-2: Migración `supabase/v2_14_fase11_global_trial_signup.sql` aplicada: trial global SSOT + plan `app_plans` + `status='trial'` / `pending_payment` + evento de auditoría
 - [x] T11E-3: Sincronización SSOT en Panel (`syncGlobalTrialConfig`) y `/api/app/access` (plan canónico + reparación legacy `pending_payment` con `expires_at > now()`)
 - [x] T11E-4: Prueba transaccional real `BEGIN; ... ROLLBACK;` en Supabase remoto (Google/Email × `trial_days=7`/`0`, expiración, `resolve_app_membership_plan`, config restaurada, 0 filas residuales)
-- [ ] T11E-5: `npm run verify:all` en verde, commit/push `origin/master`, despliegue unificado (Panel/PWA/OTA si corresponde), E2E HTTP `/api/app/access` y sync TUC
+- [x] T11E-5: `npm run verify:all` en verde, commit/push `origin/master`, despliegue unificado (Panel/PWA/OTA si corresponde), E2E HTTP `/api/app/access` y sync TUC
