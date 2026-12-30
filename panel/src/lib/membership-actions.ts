@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper, setPreviewMode } from "@/lib/auth-profile";
 import { logMembershipEvent } from "@/lib/membership-events";
-import { grantMembershipDays } from "@/lib/membership-grant";
+import { grantMembershipDays, syncGlobalTrialConfig } from "@/lib/membership-grant";
 
 export async function setPreviewModeAction(formData: FormData) {
   await requireDeveloper();
@@ -17,15 +17,16 @@ export async function saveMembershipConfigAction(formData: FormData) {
   const admin = createAdminClient();
   const currency = String(formData.get("currency") || "ARS").slice(0, 8) || "ARS";
   const billing_cycle_days = Math.max(1, Number(formData.get("billing_cycle_days") || 30));
-  const trial_days = Math.max(0, Number(formData.get("trial_days") || 0));
+  const trial_days = Math.max(0, Math.floor(Number(formData.get("trial_days") || 0)));
   const allow_one_time_payment = formData.get("allow_one_time_payment") === "on";
   const allow_recurring_subscription = formData.get("allow_recurring_subscription") === "on";
-  // Precio se define por plan (app_plans). No se guarda precio global suelto.
   const { error } = await admin.from("panel_membership_config").upsert({
     id: 1, currency, billing_cycle_days, trial_days, allow_one_time_payment, allow_recurring_subscription, updated_by: state.profile?.id || null,
   });
   if (error) throw new Error(error.message);
+  await syncGlobalTrialConfig(admin, trial_days);
   revalidatePath("/dashboard/memberships");
+  revalidatePath("/dashboard/planes");
 }
 
 export async function updateUserAccessAction(formData: FormData) {

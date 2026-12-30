@@ -92,3 +92,10 @@
 - [x] F11-6: Registrar Fase 11 en `ROADMAP_FASES.md` y `ARCHITECTURE_LOG.md`
 - [x] F11-7: `npm run verify:all` en verde, commit `feat(v3-fase11): modernize AppCommand Center UI, streamline memberships and activate status on +X days`, push `origin/master`
 - [x] F11-8: Despliegue unificado multiplataforma (Panel Vercel, PWA build+postbuild+Vercel, OTA Android `production`, sync TUC)
+
+# FASE 11 EXT: Prueba Gratis Global (`trial_days > 0`) en altas Google OAuth y Email/Contraseña
+- [x] T11E-1: Auditar `handle_new_user`, `handle_new_app_membership`, `handle_new_panel_user`, `apps`/`panel_membership_config` y `/api/app/access` en remoto
+- [x] T11E-2: Migración `supabase/v2_14_fase11_global_trial_signup.sql` aplicada: trial global SSOT + plan `app_plans` + `status='trial'` / `pending_payment` + evento de auditoría
+- [x] T11E-3: Sincronización SSOT en Panel (`syncGlobalTrialConfig`) y `/api/app/access` (plan canónico + reparación legacy `pending_payment` con `expires_at > now()`)
+- [x] T11E-4: Prueba transaccional real `BEGIN; ... ROLLBACK;` en Supabase remoto (Google/Email × `trial_days=7`/`0`, expiración, `resolve_app_membership_plan`, config restaurada, 0 filas residuales)
+- [ ] T11E-5: `npm run verify:all` en verde, commit/push `origin/master`, despliegue unificado (Panel/PWA/OTA si corresponde), E2E HTTP `/api/app/access` y sync TUC

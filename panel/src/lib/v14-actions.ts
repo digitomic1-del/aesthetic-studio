@@ -5,16 +5,12 @@ import { logMembershipEvent } from "@/lib/membership-events";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireDeveloper } from "@/lib/auth-profile";
 import { getAppIdsForOwner, getPrimaryApp } from "@/lib/primary-app";
-import { grantMembershipDays } from "@/lib/membership-grant";
+import { grantMembershipDays, syncGlobalTrialConfig } from "@/lib/membership-grant";
 
 async function ensureDev() {
   const state = await requireDeveloper();
   if (!state.profile) throw new Error("No autenticado");
   return state as typeof state & { profile: NonNullable<typeof state.profile> };
-}
-
-function firstApp(rows: any[] | null) {
-  return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 }
 
 
@@ -167,15 +163,9 @@ export async function unlinkAppDeviceAction(formData: FormData) {
 export async function saveTrialConfigAction(formData: FormData) {
   await ensureDev();
   const enabled = formData.get("free_trial_enabled") === "on";
-  const days = Math.max(0, Math.min(365, Math.floor(Number(formData.get("free_trial_days") || 0))));
+  const days = enabled ? Math.max(0, Math.min(365, Math.floor(Number(formData.get("free_trial_days") || 0)))) : 0;
   const admin = createAdminClient();
-  const { data: apps } = await admin.from("apps").select("id").order("created_at", { ascending: true }).limit(1);
-  const app = firstApp(apps as any[] | null);
-  if (app?.id) {
-    const { error } = await admin.from("apps").update({ free_trial_enabled: enabled, free_trial_days: days, updated_at: new Date().toISOString() }).eq("id", app.id);
-    if (error) throw new Error(error.message);
-  }
-  await admin.from("panel_membership_config").upsert({ id: 1, trial_days: days }, { onConflict: "id" });
+  await syncGlobalTrialConfig(admin, days);
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/planes");
   revalidatePath("/download");

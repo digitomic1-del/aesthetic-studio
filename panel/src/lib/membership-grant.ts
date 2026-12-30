@@ -48,6 +48,23 @@ export async function resolveAppPlan(admin: any, preferredCode?: string | null, 
   );
 }
 
+export async function syncGlobalTrialConfig(admin: any, daysInput: number) {
+  const days = Math.max(0, Math.min(365, Math.floor(Number(daysInput) || 0)));
+  const { error: cfgErr } = await admin.from("panel_membership_config").upsert({ id: 1, trial_days: days }, { onConflict: "id" });
+  if (cfgErr) throw new Error(cfgErr.message);
+  const { data: apps, error: appsErr } = await admin.from("apps").select("id").order("created_at", { ascending: true }).limit(1);
+  if (appsErr) throw new Error(appsErr.message);
+  const app = (apps || [])[0];
+  if (app?.id) {
+    const { error } = await admin
+      .from("apps")
+      .update({ free_trial_enabled: days > 0, free_trial_days: days, updated_at: new Date().toISOString() })
+      .eq("id", app.id);
+    if (error) throw new Error(error.message);
+  }
+  return days;
+}
+
 export async function grantMembershipDays(admin: any, input: ManualGrantInput) {
   const userId = String(input.userId || "").trim();
   if (!UUID_RE.test(userId)) throw new Error("Usuario inválido");

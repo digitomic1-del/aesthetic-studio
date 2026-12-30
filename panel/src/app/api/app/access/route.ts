@@ -13,21 +13,48 @@ async function getTrialConfig(admin: any) {
       admin.from("apps").select("free_trial_enabled,free_trial_days").order("created_at", { ascending: true }).limit(1).maybeSingle(),
       admin.from("panel_membership_config").select("trial_days").eq("id", 1).maybeSingle(),
     ]);
-    const enabled = Boolean((app as any)?.free_trial_enabled);
-    const daysRaw = Number((app as any)?.free_trial_days ?? (cfg as any)?.trial_days ?? 0);
+    const daysRaw = Number((cfg as any)?.trial_days ?? (app as any)?.free_trial_days ?? 0);
     const days = Number.isFinite(daysRaw) ? Math.max(0, Math.min(365, Math.floor(daysRaw))) : 0;
-    return { enabled, days };
-  } catch {
+    const enabled = (app as any)?.free_trial_enabled === undefined ? days > 0 : Boolean((app as any)?.free_trial_enabled);
+    return { enabled, days: enabled ? days : 0 };
+  } catch (e: any) {
+    console.warn("[app-access] getTrialConfig failed", e?.message || e);
     return { enabled: false, days: 0 };
   }
 }
 
-function makeTrialPatch(email: string, source: string, trial: { enabled: boolean; days: number }) {
+async function resolveDefaultPlan(admin: any) {
+  try {
+    const { data } = await admin.rpc("resolve_app_membership_plan", { p_user_id: null });
+    const row = Array.isArray(data) ? data[0] : data;
+    if (row?.id) return row;
+  } catch (e: any) {
+    console.warn("[app-access] resolve_app_membership_plan fallback", e?.message || e);
+  }
+  const { data } = await admin
+    .from("app_plans")
+    .select("id,code,name,max_devices,currency,price")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  return data || null;
+}
+
+async function makeTrialPatch(email: string, source: string, trial: { enabled: boolean; days: number }, admin: any) {
   const now = new Date();
-  const base: any = { email, source, updated_at: now.toISOString(), plan_type: "monthly" };
+  const plan = await resolveDefaultPlan(admin);
+  const base: any = { email, source, updated_at: now.toISOString(), plan_type: plan?.code || "monthly" };
+  if (plan) {
+    base.plan_id = plan.id;
+    base.plan_code = plan.code;
+    base.plan_name = plan.name;
+    base.max_devices = Math.max(1, Number(plan.max_devices || 1));
+    base.currency = plan.currency || "ARS";
+  }
   if (trial.enabled && trial.days > 0) {
     const ends = new Date(now.getTime() + trial.days * 86400000).toISOString();
-    return { ...base, status: "trial", expires_at: ends, trial_ends_at: ends, paid_at: null, auto_renews: false };
+    return { ...base, status: "trial", expires_at: ends, trial_ends_at: ends, paid_at: null, auto_renews: false, billing_type: "trial" };
   }
   return { ...base, status: "pending_payment", expires_at: null, trial_ends_at: null, auto_renews: false };
 }
@@ -114,7 +141,7 @@ export async function POST(req: Request) {
     membership = m || null;
     if (!membership) {
       const trial = await getTrialConfig(admin);
-      const row = { user_id: user.id, ...makeTrialPatch(email, "app_access", trial) };
+      const row = { user_id: user.id, ...(await makeTrialPatch(email, "app_access", trial, admin)) };
       const { data: createdM } = await admin.from("app_memberships").upsert(row, { onConflict: "user_id" }).select("*").single();
       membership = createdM || row;
       await logMembershipEvent({
@@ -128,6 +155,11 @@ export async function POST(req: Request) {
         metadata: { trial_days: trial.days, trial_enabled: trial.enabled, expires_at: row.expires_at || null },
         dedupeKey: `app_access:${user.id}:${row.status}`,
       });
+    } else if (membership.status === "pending_payment" && membership.expires_at && new Date(membership.expires_at).getTime() > Date.now()) {
+      const fixedStatus = membership.paid_at ? "active" : "trial";
+      await admin.from("app_memberships").update({ status: fixedStatus, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+      membership.status = fixedStatus;
+      await logMembershipEvent({ userId: user.id, email, eventType: "signup_trial_repaired", status: fixedStatus, planCode: membership.plan_code, planName: membership.plan_name, source: "app_access", metadata: { previous_status: "pending_payment", expires_at: membership.expires_at } });
     } else if (membership.status === "active" && membership.expires_at && new Date(membership.expires_at).getTime() <= Date.now()) {
       await admin.from("app_memberships").update({ status: "expired", updated_at: new Date().toISOString() }).eq("user_id", user.id);
       membership.status = "expired";
