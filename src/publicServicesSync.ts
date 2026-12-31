@@ -1,5 +1,6 @@
 import { cloudConfigured, supabase } from './cloud';
 import { getDb } from './db';
+import { createRealtimeChannel } from './realtime';
 
 type RemoteService = {
   owner: string;
@@ -50,23 +51,27 @@ export function startPublicServicesSync(ownerId: string | undefined, onChange: (
 
   void syncPublicServicesFromCloud(ownerId).then(changed).catch(() => {});
 
-  const channel = supabase
-    .channel(`public-services-global-${ownerId}`)
-    .on(
+  const off = createRealtimeChannel(`public-services-global-${ownerId}`, (ch) =>
+    ch.on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'public_services', filter: `owner=eq.${ownerId}` },
       (payload: any) => {
-        if (payload.eventType === 'DELETE') {
-          void applyRemote(payload.old as RemoteService, true, ownerId).then(changed).catch(() => {});
-        } else {
-          void applyRemote((payload.new || payload.old) as RemoteService, false, ownerId).then(changed).catch(() => {});
+        try {
+          if (payload.eventType === 'DELETE') {
+            void applyRemote(payload.old as RemoteService, true, ownerId).then(changed).catch((err) => console.warn('[publicServicesSync] delete realtime fallÃ³:', err instanceof Error ? err.message : String(err)));
+          } else {
+            void applyRemote((payload.new || payload.old) as RemoteService, false, ownerId).then(changed).catch((err) => console.warn('[publicServicesSync] upsert realtime fallÃ³:', err instanceof Error ? err.message : String(err)));
+          }
+        } catch (err) {
+          console.warn('[publicServicesSync] handler realtime fallÃ³:', err instanceof Error ? err.message : String(err));
         }
       }
     )
-    .subscribe();
+  );
 
   return () => {
     alive = false;
-    void supabase.removeChannel(channel);
+    try { off?.(); } catch (err) { console.warn('[publicServicesSync] cleanup realtime fallÃ³:', err instanceof Error ? err.message : String(err)); }
   };
 }
+

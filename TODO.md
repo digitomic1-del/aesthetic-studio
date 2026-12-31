@@ -99,3 +99,12 @@
 - [x] T11E-3: Sincronización SSOT en Panel (`syncGlobalTrialConfig`) y `/api/app/access` (plan canónico + reparación legacy `pending_payment` con `expires_at > now()`)
 - [x] T11E-4: Prueba transaccional real `BEGIN; ... ROLLBACK;` en Supabase remoto (Google/Email × `trial_days=7`/`0`, expiración, `resolve_app_membership_plan`, config restaurada, 0 filas residuales)
 - [x] T11E-5: `npm run verify:all` en verde, commit/push `origin/master`, despliegue unificado (Panel/PWA/OTA si corresponde), E2E HTTP `/api/app/access` y sync TUC
+
+# HOTFIX 2026-12-30: Crash al presionar Balance + Blindaje General + ErrorBoundary legible
+- [x] B1: Diagnosticar causa raíz en telemetría real (`settings-app` / `settings-staff` duplicado por doble montaje de `Settings` en `App.tsx` y `Balance.tsx`)
+- [ ] B2: Helper Realtime seguro global (topics únicos por instancia, try/catch, cleanup async seguro) en todos los `supabase.channel` de `src/`
+- [ ] B3: Corregir `Balance.tsx`, `Settings.tsx`, `utils.ts`, `db.ts` (valores por defecto seguros, 0 movimientos, cualquier plan, fechas/números NaN-safe)
+- [ ] B4: Blindar render en `Jobs`, `Clients`, `Supplies`, `Booking`, `Settings`, `Paywall`/`BlockedAccess`
+- [ ] B5: Mejorar `ErrorBoundary` global (alto contraste, botón Reintentar / Volver a Agenda, código compacto, reporte real también en stub prod)
+- [ ] B6: `npm run verify:all` en verde, commit exacto y push `origin/master`
+- [ ] B7: Despliegue Unificado Multiplataforma (PWA Vercel, OTA Android production, Panel si corresponde) + sync TUC verificado

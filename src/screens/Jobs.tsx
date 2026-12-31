@@ -34,28 +34,39 @@ export function JobDetail({ job, onClose, onEdit }: { job: JobItem | null; onClo
   const [clientPhone, setClientPhone] = useState<string>('');
 
   useEffect(() => {
-    if (job) {
-      getJobServices(job.id).then(setSvcs);
-      if (job.client_id) {
-        listClients().then((clients) => {
-          const found = clients.find((c) => c.id === job.client_id);
-          if (found?.phone) setClientPhone(found.phone);
-        });
-      }
+    let alive = true;
+    if (!job) {
+      void Promise.resolve().then(() => { if (alive) { setSvcs([]); setClientPhone(''); } });
+      return () => { alive = false; };
     }
+    getJobServices(job.id)
+      .then((rows) => { if (alive) setSvcs(Array.isArray(rows) ? rows : []); })
+      .catch((err) => { console.warn('[jobs] getJobServices fallÃ³:', err instanceof Error ? err.message : String(err)); if (alive) setSvcs([]); });
+    if (job.client_id) {
+      listClients()
+        .then((clients) => {
+          if (!alive) return;
+          const found = (Array.isArray(clients) ? clients : []).find((c) => c.id === job.client_id);
+          setClientPhone(found?.phone ? String(found.phone) : '');
+        })
+        .catch((err) => { console.warn('[jobs] cargar telÃ©fono clienta fallÃ³:', err instanceof Error ? err.message : String(err)); });
+    } else {
+      void Promise.resolve().then(() => { if (alive) setClientPhone(''); });
+    }
+    return () => { alive = false; };
   }, [job]);
 
   if (!job) return null;
 
   const openWhatsApp = (msg: string) => {
-    if (!clientPhone) return Alert.alert('Sin teléfono', 'Esta clienta no tiene número de WhatsApp registrado.');
+    if (!clientPhone) return Alert.alert('Sin telÃ©fono', 'Esta clienta no tiene nÃºmero de WhatsApp registrado.');
     const phone = clientPhone.replace(/\D/g, '');
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
     Linking.openURL(url).catch(() => Alert.alert('Error', 'No se pudo abrir WhatsApp.'));
   };
 
   const confirmVoid = () =>
-    Alert.alert('Anular', 'Podés deshacerlo durante 1 hora; después desaparece de la lista. Se devuelve al stock lo descontado y deja de contar en el balance.', [
+    Alert.alert('Anular', 'PodÃ©s deshacerlo durante 1 hora; despuÃ©s desaparece de la lista. Se devuelve al stock lo descontado y deja de contar en el balance.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Anular', style: 'destructive', onPress: async () => { await voidJob(job.id); bump(); onClose(); } },
     ]);
@@ -76,7 +87,7 @@ export function JobDetail({ job, onClose, onEdit }: { job: JobItem | null; onClo
       ) : null}
       <Text style={S.h2}>{job.client_name ?? 'Clienta eliminada'}</Text>
       <Text style={[S.sub, { marginBottom: 14 }]}>{fmtDT(job.date)}</Text>
-      {job.voided ? <Text style={{ color: C.danger, marginBottom: 12 }}>Este trabajo está anulado.</Text> : null}
+      {job.voided ? <Text style={{ color: C.danger, marginBottom: 12 }}>Este trabajo estÃ¡ anulado.</Text> : null}
       <View style={S.card}>
         {svcs.map((s, i) => (
           <View key={i} style={[S.row, { justifyContent: 'space-between', paddingVertical: 4 }]}>
@@ -99,9 +110,9 @@ export function JobDetail({ job, onClose, onEdit }: { job: JobItem | null; onClo
       {clientPhone ? (
         <View style={[S.card, { gap: 8 }]}>
           <Text style={S.label}>WhatsApp / Recordatorios ($0)</Text>
-          <Btn kind="ghost" title="📲 Confirmar turno por WhatsApp" onPress={() => openWhatsApp(`¡Hola ${job.client_name || 'clienta'}! Te escribimos de Aesthetic Studio para confirmarte tu turno el ${fmtDT(job.date)}. ¡Te esperamos!`)} />
-          <Btn kind="ghost" title="⏰ Recordatorio 24h por WhatsApp" onPress={() => openWhatsApp(`¡Hola ${job.client_name || 'clienta'}! Te recordamos tu turno en Aesthetic Studio para mañana a las ${fmtDT(job.date)}. ¡Por favor avísanos si necesitas reprogramar!`)} />
-          <Btn kind="ghost" title="🔄 Aviso de reprogramación" onPress={() => openWhatsApp(`¡Hola ${job.client_name || 'clienta'}! Queremos coordinar la reprogramación de tu turno agendado en Aesthetic Studio. ¿Qué horario te queda cómodo?`)} />
+          <Btn kind="ghost" title="ðŸ“² Confirmar turno por WhatsApp" onPress={() => openWhatsApp(`Â¡Hola ${job.client_name || 'clienta'}! Te escribimos de Aesthetic Studio para confirmarte tu turno el ${fmtDT(job.date)}. Â¡Te esperamos!`)} />
+          <Btn kind="ghost" title="â° Recordatorio 24h por WhatsApp" onPress={() => openWhatsApp(`Â¡Hola ${job.client_name || 'clienta'}! Te recordamos tu turno en Aesthetic Studio para maÃ±ana a las ${fmtDT(job.date)}. Â¡Por favor avÃ­sanos si necesitas reprogramar!`)} />
+          <Btn kind="ghost" title="ðŸ”„ Aviso de reprogramaciÃ³n" onPress={() => openWhatsApp(`Â¡Hola ${job.client_name || 'clienta'}! Queremos coordinar la reprogramaciÃ³n de tu turno agendado en Aesthetic Studio. Â¿QuÃ© horario te queda cÃ³modo?`)} />
         </View>
       ) : null}
     </Sheet>
@@ -131,35 +142,52 @@ function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: 
 
   useEffect(() => {
     if (!visible) return;
-    listClients().then(setClients);
-    listServices().then(setServices);
-    listStaff(true).then(setStaff);
-    if (job) getJobServiceIds(job.id).then(setSel);
+    let alive = true;
+    listClients().then((rows) => { if (alive) setClients(Array.isArray(rows) ? rows : []); }).catch((err) => { console.warn('[jobs] listClients fallÃ³:', err instanceof Error ? err.message : String(err)); if (alive) setClients([]); });
+    listServices().then((rows) => { if (alive) setServices(Array.isArray(rows) ? rows : []); }).catch((err) => { console.warn('[jobs] listServices fallÃ³:', err instanceof Error ? err.message : String(err)); if (alive) setServices([]); });
+    listStaff(true).then((rows) => { if (alive) setStaff(Array.isArray(rows) ? rows : []); }).catch((err) => { console.warn('[jobs] listStaff fallÃ³:', err instanceof Error ? err.message : String(err)); if (alive) setStaff([]); });
+    if (job) getJobServiceIds(job.id).then((ids) => { if (alive) setSel(Array.isArray(ids) ? ids.filter((n) => Number.isFinite(Number(n))).map(Number) : []); }).catch((err) => { console.warn('[jobs] getJobServiceIds fallÃ³:', err instanceof Error ? err.message : String(err)); if (alive) setSel([]); });
+    return () => { alive = false; };
   }, [visible, job]);
 
-  const total = services.filter((s) => sel.includes(s.id)).reduce((a, s) => a + s.price, 0);
+  const safeServices = Array.isArray(services) ? services : [];
+  const safeClients = Array.isArray(clients) ? clients : [];
+  const safeStaff = Array.isArray(staff) ? staff : [];
+  const total = safeServices.filter((s) => sel.includes(s.id)).reduce((a, s) => a + (Number(s.price) || 0), 0);
   const effectivePrice = touched ? price : total ? String(total) : '';
-  const photoSrc = photo ? (photo.includes('/') ? photo : photoUri(photo)) : null;
+  const safePhotoUri = photo && typeof photo === 'string' ? (photo.includes('/') ? photo : photoUri(photo)) : null;
 
   const toggle = (id: number) => setSel((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
 
   const takePhoto = async () => {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return Alert.alert('Sin permiso', 'Habilitá el acceso a la cámara en los ajustes del celular.');
-    const r = await ImagePicker.launchCameraAsync({ quality: 0.7 });
-    if (!r.canceled) setPhoto(r.assets[0].uri);
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) return Alert.alert('Sin permiso', 'HabilitÃ¡ el acceso a la cÃ¡mara en los ajustes del celular.');
+      const r = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+      const uri = !r.canceled ? r.assets?.[0]?.uri : null;
+      if (uri) setPhoto(uri);
+    } catch (err) {
+      console.warn('[jobs] cÃ¡mara fallÃ³:', err instanceof Error ? err.message : String(err));
+      Alert.alert('No se pudo abrir la cÃ¡mara', 'IntentÃ¡ de nuevo.');
+    }
   };
   const pickPhoto = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-    if (!r.canceled) setPhoto(r.assets[0].uri);
+    try {
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
+      const uri = !r.canceled ? r.assets?.[0]?.uri : null;
+      if (uri) setPhoto(uri);
+    } catch (err) {
+      console.warn('[jobs] galerÃ­a fallÃ³:', err instanceof Error ? err.message : String(err));
+      Alert.alert('No se pudo abrir la galerÃ­a', 'IntentÃ¡ de nuevo.');
+    }
   };
 
   const save = async () => {
     if (saving) return;
     let cid = clientId;
-    if (newMode && !nName.trim()) return Alert.alert('Falta el nombre', 'Escribí el nombre de la clienta nueva.');
-    if (!newMode && !cid) return Alert.alert('Falta la clienta', 'Elegí una clienta o creá una nueva.');
-    if (!sel.length) return Alert.alert('Falta el servicio', 'Elegí al menos un servicio.');
+    if (newMode && !nName.trim()) return Alert.alert('Falta el nombre', 'EscribÃ­ el nombre de la clienta nueva.');
+    if (!newMode && !cid) return Alert.alert('Falta la clienta', 'ElegÃ­ una clienta o creÃ¡ una nueva.');
+    if (!sel.length) return Alert.alert('Falta el servicio', 'ElegÃ­ al menos un servicio.');
     setSaving(true);
     try {
       if (newMode) cid = await saveClient({ name: nName.trim(), phone: nPhone.trim(), notes: nNotes.trim() });
@@ -173,7 +201,7 @@ function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: 
       onClose();
     } catch (e) {
       setSaving(false);
-      Alert.alert('No se pudo guardar', e instanceof Error ? e.message : 'Probá de nuevo.');
+      Alert.alert('No se pudo guardar', e instanceof Error ? e.message : 'ProbÃ¡ de nuevo.');
     }
   };
 
@@ -185,26 +213,26 @@ function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: 
       </View>
       <Text style={S.label}>Clienta</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {clients.map((c) => (
-          <Chip key={c.id} label={c.name} active={!newMode && clientId === c.id} onPress={() => { setNewMode(false); setClientId(c.id); }} />
+        {safeClients.map((c) => (
+          <Chip key={c.id} label={String(c.name || '')} active={!newMode && clientId === c.id} onPress={() => { setNewMode(false); setClientId(c.id); }} />
         ))}
         <Chip label="+ Nueva clienta" active={newMode} onPress={() => { setNewMode(true); setClientId(null); }} />
       </View>
       {newMode ? (
         <View style={[S.card, { marginTop: 4 }]}>
           <Field label="Nombre" value={nName} onChangeText={setNName} />
-          <Field label="Teléfono / WhatsApp" value={nPhone} onChangeText={setNPhone} keyboardType="phone-pad" />
-          <Field label="Notas sobre sus uñas" value={nNotes} onChangeText={setNNotes} multiline />
+          <Field label="TelÃ©fono / WhatsApp" value={nPhone} onChangeText={setNPhone} keyboardType="phone-pad" />
+          <Field label="Notas sobre sus uÃ±as" value={nNotes} onChangeText={setNNotes} multiline />
         </View>
       ) : null}
 
       <Text style={[S.label, { marginTop: 12 }]}>Servicios</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {services.map((s) => (
-          <Chip key={s.id} label={`${s.name} · ${money(s.price)}`} active={sel.includes(s.id)} onPress={() => toggle(s.id)} />
+        {safeServices.map((s) => (
+          <Chip key={s.id} label={`${String(s.name || '')} Â· ${money(Number(s.price) || 0)}`} active={sel.includes(s.id)} onPress={() => toggle(s.id)} />
         ))}
       </View>
-      {!services.length ? <Text style={S.sub}>{isReception ? 'Primero creá servicios en Turnos → Servicios.' : 'Primero creá servicios en la pestaña Balance.'}</Text> : null}
+      {!safeServices.length ? <Text style={S.sub}>{isReception ? 'Primero creÃ¡ servicios en Turnos â†’ Servicios.' : 'Primero creÃ¡ servicios en la pestaÃ±a Balance.'}</Text> : null}
 
       <Text style={[S.label, { marginTop: 12 }]}>Fecha y horario</Text>
       <Btn kind="ghost" title={fmtDT(date.toISOString())} icon={<CalendarDays size={18} color={C.text} />} onPress={() => pickDateTime(date, setDate)} style={{ marginBottom: 14 }} />
@@ -214,27 +242,30 @@ function JobForm({ visible, onClose, job = null }: { visible: boolean; onClose: 
           <Text style={S.label}>Profesional (opcional)</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             <Chip label="Sin asignar" active={!staffId} onPress={() => setStaffId(null)} />
-            {staff.map((st) => <Chip key={st.id} label={`${st.name}${st.role_label ? ` (${st.role_label})` : ''}`} active={staffId === st.id} onPress={() => setStaffId(st.id)} />)}
+            {safeStaff.map((st) => <Chip key={st.id} label={`${String(st.name || '')}${st.role_label ? ` (${String(st.role_label)})` : ''}`} active={staffId === st.id} onPress={() => setStaffId(st.id)} />)}
           </View>
-          {!isReception ? <Text style={[S.small, { marginBottom: 10 }]}>La comisión se calcula al cobrar/realizar el turno.</Text> : null}
+          {!isReception ? <Text style={[S.small, { marginBottom: 10 }]}>La comisiÃ³n se calcula al cobrar/realizar el turno.</Text> : null}
         </>
       ) : null}
 
       <Text style={S.label}>Foto del trabajo</Text>
       <View style={[S.row, { gap: 12, marginBottom: 14 }]}>
-        {photoSrc ? <Image source={{ uri: photoSrc }} style={{ width: 72, height: 72, borderRadius: 12 }} /> : <Photo name={null} size={72} />}
-        <Btn kind="ghost" title="Cámara" icon={<Camera size={18} color={C.text} />} onPress={takePhoto} />
-        <Btn kind="ghost" title="Galería" icon={<ImageIcon size={18} color={C.text} />} onPress={pickPhoto} />
+        {safePhotoUri ? <Image source={{ uri: safePhotoUri }} style={{ width: 72, height: 72, borderRadius: 12 }} /> : <Photo name={null} size={72} />}
+        <Btn kind="ghost" title="CÃ¡mara" icon={<Camera size={18} color={C.text} />} onPress={takePhoto} />
+        <Btn kind="ghost" title="GalerÃ­a" icon={<ImageIcon size={18} color={C.text} />} onPress={pickPhoto} />
       </View>
 
-      <Field label="Qué se hizo (colores, diseño, largo, observaciones)" value={details} onChangeText={setDetails} multiline />
+      <Field label="QuÃ© se hizo (colores, diseÃ±o, largo, observaciones)" value={details} onChangeText={setDetails} multiline />
       <Field label="Precio cobrado ($)" value={effectivePrice} onChangeText={(v) => { setTouched(true); setPrice(v); }} keyboardType="decimal-pad" />
     </Sheet>
   );
 }
 
-const minsLeft = (voidedAt: string, now: number) =>
-  Math.max(1, Math.ceil((new Date(voidedAt).getTime() + 3600000 - now) / 60000));
+const minsLeft = (voidedAt: string, now: number) => {
+  const t = new Date(String(voidedAt || '')).getTime();
+  if (!Number.isFinite(t)) return 1;
+  return Math.max(1, Math.ceil((t + 3600000 - (Number(now) || Date.now())) / 60000));
+};
 
 export default function Jobs() {
   const { tick, bump } = useContext(DataCtx);
@@ -247,7 +278,9 @@ export default function Jobs() {
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(() => {
-    listJobs().then((data) => { setJobs(data); setNow(Date.now()); });
+    listJobs()
+      .then((data) => { setJobs(Array.isArray(data) ? data : []); setNow(Date.now()); })
+      .catch((err) => { console.warn('[jobs] listJobs fallÃ³:', err instanceof Error ? err.message : String(err)); setJobs([]); setNow(Date.now()); });
   }, []);
   useEffect(() => { load(); }, [tick, load]);
   // cada 30 s se refresca: los anulados que pasan de 1 hora desaparecen solos
@@ -260,16 +293,18 @@ export default function Jobs() {
     setCursor((c) => (mode === 'month' ? new Date(c.getFullYear(), c.getMonth() + d, 1) : new Date(c.getFullYear() + d, c.getMonth(), 1)));
 
   const sections = useMemo(() => {
+    const safeJobs = Array.isArray(jobs) ? jobs : [];
     const inPeriod = (j: JobItem) => {
-      const d = new Date(j.date);
+      const d = new Date(String(j?.date || ''));
+      if (!Number.isFinite(d.getTime())) return false;
       return d.getFullYear() === cursor.getFullYear() && (mode === 'year' || d.getMonth() === cursor.getMonth());
     };
-    const inP = jobs.filter(inPeriod);
-    const pending = inP.filter((j) => !j.voided && j.status === 'scheduled').sort((a, b) => (a.date < b.date ? -1 : 1));
+    const inP = safeJobs.filter(inPeriod);
+    const pending = inP.filter((j) => !j.voided && j.status === 'scheduled').sort((a, b) => (String(a.date) < String(b.date) ? -1 : 1));
     const done = inP.filter((j) => !j.voided && j.status === 'done');
     const voided = inP.filter((j) => j.voided && j.voided_at);
     return [
-      { title: 'Próximos y pendientes', data: pending },
+      { title: 'PrÃ³ximos y pendientes', data: pending },
       { title: 'Realizados', data: done },
       { title: 'Anulados (se pueden deshacer durante 1 hora)', data: voided },
     ].filter((sec) => sec.data.length > 0);
@@ -285,7 +320,7 @@ export default function Jobs() {
       </View>
       <View style={{ flexDirection: 'row', paddingHorizontal: 20 }}>
         <Chip label="Mes" active={mode === 'month'} onPress={() => setMode('month')} />
-        <Chip label="Año" active={mode === 'year'} onPress={() => setMode('year')} />
+        <Chip label="AÃ±o" active={mode === 'year'} onPress={() => setMode('year')} />
       </View>
       <View style={[S.row, { justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 8 }]}>
         <TouchableOpacity onPress={() => shift(-1)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}><ChevronLeft size={26} strokeWidth={1.6} color={C.text} /></TouchableOpacity>
@@ -298,7 +333,7 @@ export default function Jobs() {
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
         renderSectionHeader={({ section }) => (
-          <Text style={[S.title, { marginTop: 12, marginBottom: 8, color: C.sub }]}>{section.title} · {section.data.length}</Text>
+          <Text style={[S.title, { marginTop: 12, marginBottom: 8, color: C.sub }]}>{section.title} Â· {section.data.length}</Text>
         )}
         renderItem={({ item }) => (
           <View>
@@ -306,7 +341,7 @@ export default function Jobs() {
             {item.voided && item.voided_at ? (
               <Btn
                 kind="ghost"
-                title={`Deshacer anulación · quedan ${minsLeft(item.voided_at, now)} min`}
+                title={`Deshacer anulaciÃ³n Â· quedan ${minsLeft(item.voided_at, now)} min`}
                 onPress={async () => {
                   const ok = await restoreJob(item.id);
                   if (!ok) Alert.alert('Ya no se puede deshacer');
@@ -317,10 +352,13 @@ export default function Jobs() {
             ) : null}
           </View>
         )}
-        ListEmptyComponent={<Text style={[S.sub, { textAlign: 'center', marginTop: 40 }]}>No hay trabajos ni turnos en este período.</Text>}
+        ListEmptyComponent={<Text style={[S.sub, { textAlign: 'center', marginTop: 40 }]}>No hay trabajos ni turnos en este perÃ­odo.</Text>}
       />
-      <JobForm key={open ? (editing ? `edit-${editing.id}` : 'new') : 'closed'} visible={open} job={editing} onClose={() => { setOpen(false); setEditing(null); }} />
+      {open ? <JobForm key={editing ? `edit-${editing.id}` : 'new'} visible={true} job={editing} onClose={() => { setOpen(false); setEditing(null); }} /> : null}
       <JobDetail job={detail} onClose={() => setDetail(null)} onEdit={(j) => { setDetail(null); setEditing(j); setOpen(true); }} />
     </View>
   );
 }
+
+
+

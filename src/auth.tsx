@@ -369,12 +369,17 @@ function BlockedAccess({ detail }: { detail?: string }) {
       try {
         const rows = await fetchActivePlans();
         if (!alive) return;
-        setPlans(rows);
+        const safeRows = Array.isArray(rows) ? rows.filter((p) => p && typeof p === 'object') : [];
+        setPlans(safeRows);
         const current = String(membership?.plan_code || '').trim();
-        const preferred = rows.find((p) => p.code === current)?.code || rows[0]?.code || '';
+        const preferred = safeRows.find((p) => p.code === current)?.code || safeRows[0]?.code || '';
         setSelected((prev) => prev || preferred);
       } catch (e: any) {
-        if (alive) setPlansError(e?.message || 'No se pudieron cargar los planes.');
+        if (alive) {
+          console.warn('[auth] cargar planes falló:', e?.message || e);
+          setPlansError(e?.message || 'No se pudieron cargar los planes.');
+          setPlans([]);
+        }
       } finally {
         if (alive) setPlansLoading(false);
       }
@@ -382,7 +387,7 @@ function BlockedAccess({ detail }: { detail?: string }) {
     return () => { alive = false; };
   }, [canPay, membership?.plan_code, loadKey]);
 
-  const selectedPlan = plans.find((p) => p.code === selected) || null;
+  const selectedPlan = (Array.isArray(plans) ? plans : []).find((p) => p && p.code === selected) || null;
   const pay = async (type: 'one_time' | 'recurring') => {
     try {
       if (!selectedPlan) return notifyAuth('Elegí un plan', 'Seleccioná una membresía antes de pagar.');
@@ -396,6 +401,12 @@ function BlockedAccess({ detail }: { detail?: string }) {
       setBusy(null);
     }
   };
+  const expiresLabel = (() => {
+    const raw = access?.subscription_end;
+    if (!raw) return '';
+    const d = new Date(raw);
+    return Number.isFinite(d.getTime()) ? d.toLocaleDateString('es-AR') : '';
+  })();
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 24, paddingTop: 36, paddingBottom: 40 }}>
@@ -403,8 +414,8 @@ function BlockedAccess({ detail }: { detail?: string }) {
       <Text style={[S.sub, { marginTop: 10 }]}>{reason}</Text>
       <Text style={[S.small, { marginTop: 8 }]}>La app se desbloquea recién cuando el pago queda confirmado.</Text>
       {access?.message ? <Text style={[S.small, { marginTop: 8 }]}>Detalle: {String(access.message)}</Text> : null}
-      {detail ? <Text style={[S.small, { marginTop: 8 }]}>Estado: {detail}</Text> : null}
-      {access?.subscription_end ? <Text style={[S.small, { marginTop: 8 }]}>Vence: {new Date(access.subscription_end).toLocaleDateString('es-AR')}</Text> : null}
+      {detail ? <Text style={[S.small, { marginTop: 8 }]}>Estado: {String(detail)}</Text> : null}
+      {expiresLabel ? <Text style={[S.small, { marginTop: 8 }]}>Vence: {expiresLabel}</Text> : null}
       {r === 'update_required' && access?.update_url ? (
         <Btn title="Descargar versión obligatoria" onPress={() => void Linking.openURL(String(access.update_url))} style={{ marginTop: 16, alignSelf: 'stretch' }} />
       ) : null}
@@ -419,25 +430,29 @@ function BlockedAccess({ detail }: { detail?: string }) {
               <Btn kind="ghost" title="Reintentar cargar planes" onPress={reloadPlans} style={{ alignSelf: 'stretch' }} />
             </View>
           ) : null}
-          {!plansLoading && !plans.length && !plansError ? (
+          {!plansLoading && (!Array.isArray(plans) || !plans.length) && !plansError ? (
             <View style={{ marginBottom: 12 }}>
               <Text style={[S.small, { marginBottom: 6 }]}>No hay planes activos cargados.</Text>
               <Btn kind="ghost" title="Reintentar cargar planes" onPress={reloadPlans} style={{ alignSelf: 'stretch' }} />
             </View>
           ) : null}
-          {plans.map((p) => {
-            const active = selected === p.code;
+          {(Array.isArray(plans) ? plans : []).map((p, idx) => {
+            const code = String(p?.code || `plan-${idx}`);
+            const active = selected === code;
+            const features = Array.isArray(p?.features) ? p.features : [];
+            const price = Number(p?.price);
+            const maxDevices = Math.max(1, Number.isFinite(Number(p?.max_devices)) ? Number(p.max_devices) : 1);
             return (
-              <TouchableOpacity key={p.code} onPress={() => setSelected(p.code)} style={[S.card, { marginBottom: 10, borderWidth: 1.5, borderColor: active ? C.accent : C.border, backgroundColor: active ? '#2A2328' : C.card }]}>
+              <TouchableOpacity key={code} onPress={() => setSelected(code)} style={[S.card, { marginBottom: 10, borderWidth: 1.5, borderColor: active ? C.accent : C.border, backgroundColor: active ? '#2A2328' : C.card }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: C.text, fontWeight: '700', fontSize: 16 }}>{p.name}</Text>
-                    <Text style={[S.small, { marginTop: 4 }]}>{p.max_devices} dispositivo{p.max_devices === 1 ? '' : 's'}{p.online_booking_enabled ? ' · agenda online' : ''}</Text>
-                    {p.features.slice(0, 4).map((f, i) => <Text key={i} style={[S.small, { marginTop: 2 }]}>• {f}</Text>)}
+                    <Text style={{ color: C.text, fontWeight: '700', fontSize: 16 }}>{String(p?.name || 'Plan')}</Text>
+                    <Text style={[S.small, { marginTop: 4 }]}>{maxDevices} dispositivo{maxDevices === 1 ? '' : 's'}{p?.online_booking_enabled ? ' · agenda online' : ''}</Text>
+                    {features.slice(0, 4).map((f, i) => <Text key={i} style={[S.small, { marginTop: 2 }]}>• {String(f ?? '')}</Text>)}
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ color: C.accent, fontWeight: '700', fontSize: 18 }}>${p.price.toLocaleString('es-AR')}</Text>
-                    <Text style={S.small}>{planPeriodLabel(p)}</Text>
+                    <Text style={{ color: C.accent, fontWeight: '700', fontSize: 18 }}>${Number.isFinite(price) ? Math.round(price).toLocaleString('es-AR') : '0'}</Text>
+                    <Text style={S.small}>{planPeriodLabel(p as any)}</Text>
                   </View>
                 </View>
               </TouchableOpacity>
@@ -696,6 +711,7 @@ export default function AuthScreen() {
     </KeyboardAvoidingView>
   );
 }
+
 
 
 

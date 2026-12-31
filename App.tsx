@@ -23,6 +23,7 @@ import { startPublicServicesSync } from './src/publicServicesSync';
 import { DEV_TOOLS_ENABLED } from './src/buildFlags';
 import { useLiveAppSync } from './src/liveSync';
 import { supabase } from './src/cloud';
+import { createRealtimeChannel } from './src/realtime';
 import * as Updates from 'expo-updates';
 
 type Sponsor = { id: string; title: string; rubro: string; cta_type: string; cta_text: string; url: string } | null;
@@ -75,10 +76,9 @@ function SponsorBanner() {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    const ch = supabase.channel('app-sponsor-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'apps' }, () => { void load(); })
-      .subscribe();
-    return () => { void supabase.removeChannel(ch); };
+    return createRealtimeChannel('app-sponsor-live', (ch) =>
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'apps' }, () => { void load(); })
+    ) || undefined;
   }, [load]);
 
   if (adFree || !sponsor) return null;
@@ -117,13 +117,25 @@ const TABS: { key: TabKey; label: string; Icon: typeof CalendarDays }[] = [
 ];
 
 export default function App() {
+  const [boundaryReset, setBoundaryReset] = useState(0);
   return (
-    <TelemetryBoundary>
+    <TelemetryBoundary
+      key={boundaryReset}
+      onReset={() => {
+        try {
+          const goAgenda = (globalThis as any).__AS_GO_AGENDA__;
+          if (typeof goAgenda === 'function') goAgenda();
+        } catch (err) {
+          console.warn('[app] volver a Agenda desde boundary falló:', err instanceof Error ? err.message : String(err));
+        }
+        try { setBoundaryReset((k) => k + 1); } catch (err) { console.warn('[app] reset boundary falló:', err instanceof Error ? err.message : String(err)); }
+      }}
+    >
       <SafeAreaProvider>
         <AuthProvider>
           <AuthGate>
             <PlanFeaturesProvider>
-              <AuthenticatedApp />
+              <AuthenticatedApp key={`app-${boundaryReset}`} />
             </PlanFeaturesProvider>
           </AuthGate>
         </AuthProvider>
@@ -140,6 +152,17 @@ function AuthenticatedApp() {
   const [tab, setTab] = useState<TabKey>('jobs');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const handler = () => { setTab('jobs'); };
+    try {
+      (globalThis as any).__AS_GO_AGENDA__ = handler;
+    } catch (err) {
+      console.warn('[app] no se pudo registrar handler de Agenda:', err instanceof Error ? err.message : String(err));
+    }
+    return () => {
+      try { if ((globalThis as any).__AS_GO_AGENDA__ === handler) delete (globalThis as any).__AS_GO_AGENDA__; } catch {}
+    };
+  }, []);
   const visibleTabs = useMemo(() => TABS.filter((t) => pf.mode === 'owner' || t.key !== 'balance'), [pf.mode]);
   const activeTab: TabKey = visibleTabs.some((t) => t.key === tab) ? tab : 'jobs';
   const bump = useCallback(() => setTick((t) => t + 1), []);
@@ -168,9 +191,8 @@ function AuthenticatedApp() {
   }, []);
 
   useEffect(() => {
-    if (!DEV_TOOLS_ENABLED) return;
     initTelemetry();
-    startAppCommand();
+    if (DEV_TOOLS_ENABLED) startAppCommand();
   }, []);
 
   useEffect(() => {
@@ -277,7 +299,7 @@ function AuthenticatedApp() {
               </TouchableOpacity>
             ))}
           </View>
-          <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+          {settingsOpen ? <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} /> : null}
         </SafeAreaView>
       </RequestsProvider>
     </DataCtx.Provider>

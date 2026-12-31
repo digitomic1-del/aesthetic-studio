@@ -391,16 +391,32 @@ function CatalogPanel() {
     supabase.from('catalog_items').select('id, service_name, title, price, media_path, media_type, published, source_job_id').eq('owner', owner).order('created_at', { ascending: false })
       .then(({ data }) => setRows((data as CatRow[] | null) ?? []));
   }, [profile?.id]);
-  const loadPending = useCallback(() => { listJobsForCatalog().then(setPending); }, []);
-  useEffect(() => { load(); loadPending(); listServices().then(setLocal); }, [load, loadPending]);
+  const loadPending = useCallback(() => {
+    listJobsForCatalog()
+      .then((rows) => setPending(Array.isArray(rows) ? rows : []))
+      .catch((err) => { console.warn('[booking] listJobsForCatalog falló:', err instanceof Error ? err.message : String(err)); setPending([]); });
+  }, []);
+  useEffect(() => {
+    load();
+    loadPending();
+    listServices()
+      .then((rows) => setLocal(Array.isArray(rows) ? rows : []))
+      .catch((err) => { console.warn('[booking] listServices falló:', err instanceof Error ? err.message : String(err)); setLocal([]); });
+  }, [load, loadPending]);
   const pub = (path: string) => supabase.storage.from('catalog').getPublicUrl(path).data.publicUrl;
 
   const choose = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.7, videoMaxDuration: 30, videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720 });
-    if (r.canceled) return;
-    const a = r.assets[0];
-    if (a.fileSize && a.fileSize > 25 * 1024 * 1024) return Alert.alert('Archivo muy pesado', 'El máximo es 25 MB. Elegí una foto o un video más corto.');
-    setAsset(a);
+    try {
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.7, videoMaxDuration: 30, videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720 });
+      if (r.canceled) return;
+      const a = r.assets?.[0];
+      if (!a?.uri) return;
+      if (a.fileSize && a.fileSize > 25 * 1024 * 1024) return Alert.alert('Archivo muy pesado', 'El máximo es 25 MB. Elegí una foto o un video más corto.');
+      setAsset(a);
+    } catch (err) {
+      console.warn('[booking] seleccionar media falló:', err instanceof Error ? err.message : String(err));
+      Alert.alert('No se pudo abrir la galería', 'Intentá de nuevo.');
+    }
   };
 
   const save = async () => {
@@ -426,14 +442,15 @@ function CatalogPanel() {
   };
 
   const openJob = async (j: JobItem) => {
-    const svcs = await getJobServices(j.id);
-    const top = svcs.slice().sort((a, b) => b.price - a.price)[0];
-    const base = top ? top.name : (j.services || '').split(',')[0].trim();
+    const svcsRaw = await getJobServices(j.id).catch((err) => { console.warn('[booking] getJobServices falló:', err instanceof Error ? err.message : String(err)); return []; });
+    const svcs = Array.isArray(svcsRaw) ? svcsRaw : [];
+    const top = svcs.slice().sort((a, b) => (Number(b?.price) || 0) - (Number(a?.price) || 0))[0];
+    const base = top?.name ? String(top.name) : String(j.services || '').split(',')[0]?.trim() || '';
     setJob(j);
     setJobServices(svcs);
     setJService(base.slice(0, 80));
-    setJTitle((j.details.trim() || base).slice(0, 80));
-    setJPrice(top ? String(top.price) : j.price ? String(j.price) : '');
+    setJTitle((String(j.details || '').trim() || base).slice(0, 80));
+    setJPrice(top ? String(Number(top.price) || 0) : j.price ? String(Number(j.price) || 0) : '');
   };
 
   const pickJobService = (name: string, p: number) => {

@@ -3,7 +3,7 @@ import { Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { MessageCircle } from 'lucide-react-native';
 import { C } from './theme';
 import { S, Btn, Chip, Sheet } from './ui';
-import { reportEvent, telemetryEnabled, DiagKind } from './telemetry';
+import { reportEvent, telemetryEnabled, DiagKind } from './telemetryCompat';
 import { pcCommandsEnabled, sendVoiceCommandToPC } from './pcCommands';
 import { DEV_TOOLS_ENABLED } from './buildFlags';
 

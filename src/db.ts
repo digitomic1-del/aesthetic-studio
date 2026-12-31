@@ -219,10 +219,12 @@ export async function getSettings(): Promise<Settings> {
   const t = await kvGet('quota_target');
   const m = await kvGet('quota_mode');
   const p = await kvGet('quota_pct');
+  const targetN = Number(t);
+  const pctN = Number(p);
   return {
-    target: t ? Number(t) : 150000,
+    target: Number.isFinite(targetN) && targetN >= 0 ? targetN : 150000,
     mode: m === 'percent' ? 'percent' : 'priority',
-    pct: p ? Number(p) : 30,
+    pct: Number.isFinite(pctN) ? Math.min(100, Math.max(0, pctN)) : 30,
   };
 }
 export async function isLegacyInstall(): Promise<boolean> {
@@ -270,9 +272,27 @@ function deleteOwnerPhotos() {
 }
 
 /* ---------- Clientas ---------- */
+function asArray<T>(v: unknown): T[] {
+  return Array.isArray(v) ? (v as T[]) : [];
+}
+function asFinite(v: unknown, fallback = 0): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+function asText(v: unknown, fallback = ''): string {
+  return typeof v === 'string' ? v : v === null || v === undefined ? fallback : String(v);
+}
+
 export async function listClients(q = ''): Promise<Client[]> {
   const db = await getDb();
-  return db.getAllAsync<Client>('SELECT * FROM clients WHERE name LIKE ? ORDER BY name COLLATE NOCASE', [`%${q.trim()}%`]);
+  const rows = await db.getAllAsync<Client>('SELECT * FROM clients WHERE name LIKE ? ORDER BY name COLLATE NOCASE', [`%${asText(q).trim()}%`]);
+  return asArray<Client>(rows).map((c) => ({
+    ...c,
+    id: asFinite((c as any).id, 0),
+    name: asText((c as any).name),
+    phone: asText((c as any).phone),
+    notes: asText((c as any).notes),
+  }));
 }
 export async function saveClient(c: { id?: number; name: string; phone: string; notes: string }): Promise<number> {
   const db = await getDb();
@@ -292,7 +312,16 @@ export async function deleteClient(id: number) {
 /* ---------- Insumos ---------- */
 export async function listSupplies(): Promise<Supply[]> {
   const db = await getDb();
-  return db.getAllAsync<Supply>('SELECT id, name, cost, uses_total, stock, COALESCE(min_stock,0) as min_stock FROM supplies ORDER BY name COLLATE NOCASE');
+  const rows = await db.getAllAsync<Supply>('SELECT id, name, cost, uses_total, stock, COALESCE(min_stock,0) as min_stock FROM supplies ORDER BY name COLLATE NOCASE');
+  return asArray<Supply>(rows).map((s) => ({
+    ...s,
+    id: asFinite((s as any).id, 0),
+    name: asText((s as any).name),
+    cost: asFinite((s as any).cost, 0),
+    uses_total: Math.max(0.0001, asFinite((s as any).uses_total, 1)),
+    stock: asFinite((s as any).stock, 0),
+    min_stock: Math.max(0, asFinite((s as any).min_stock, 0)),
+  }));
 }
 export async function saveSupply(s: { id?: number; name: string; cost: number; uses_total: number; stock: number; min_stock?: number }) {
   const db = await getDb();
@@ -315,15 +344,25 @@ export async function restockSupply(id: number) {
 /* ---------- Servicios ---------- */
 export async function listServices(): Promise<ServiceFull[]> {
   const db = await getDb();
-  const ss = await db.getAllAsync<{ id: number; name: string; price: number; active: number }>('SELECT * FROM services WHERE active = 1 ORDER BY name COLLATE NOCASE');
-  const rs = await db.getAllAsync<{ service_id: number; supply_id: number; uses: number; name: string; unit: number }>(
-    'SELECT r.service_id, r.supply_id, r.uses, s.name, s.cost * 1.0 / s.uses_total AS unit FROM recipe r JOIN supplies s ON s.id = r.supply_id'
+  const ss = asArray<{ id: number; name: string; price: number; active: number }>(
+    await db.getAllAsync<{ id: number; name: string; price: number; active: number }>('SELECT * FROM services WHERE active = 1 ORDER BY name COLLATE NOCASE')
+  );
+  const rs = asArray<{ service_id: number; supply_id: number; uses: number; name: string; unit: number }>(
+    await db.getAllAsync<{ service_id: number; supply_id: number; uses: number; name: string; unit: number }>(
+      'SELECT r.service_id, r.supply_id, r.uses, s.name, s.cost * 1.0 / s.uses_total AS unit FROM recipe r JOIN supplies s ON s.id = r.supply_id'
+    )
   );
   return ss.map((s) => {
     const recipe = rs
-      .filter((r) => r.service_id === s.id)
-      .map((r) => ({ supply_id: r.supply_id, name: r.name, uses: r.uses, unit: r.unit }));
-    return { ...s, recipe, cost: recipe.reduce((a, r) => a + r.uses * r.unit, 0) };
+      .filter((r) => asFinite((r as any).service_id, -1) === asFinite((s as any).id, -2))
+      .map((r) => ({
+        supply_id: asFinite((r as any).supply_id, 0),
+        name: asText((r as any).name),
+        uses: Math.max(0, asFinite((r as any).uses, 0)),
+        unit: Math.max(0, asFinite((r as any).unit, 0)),
+      }));
+    const cost = recipe.reduce((a, r) => a + asFinite(r.uses, 0) * asFinite(r.unit, 0), 0);
+    return { ...s, id: asFinite((s as any).id, 0), name: asText((s as any).name), price: asFinite((s as any).price, 0), active: asFinite((s as any).active, 0), recipe, cost };
   });
 }
 export async function saveService(s: { id?: number; name: string; price: number }, recipe: { supply_id: number; uses: number }[]) {
@@ -368,29 +407,58 @@ export async function purgeExpiredVoids() {
   }
 }
 
+function normalizeJobRow(row: any): JobItem {
+  return {
+    id: asFinite(row?.id, 0),
+    client_id: row?.client_id == null ? null : asFinite(row.client_id, 0),
+    client_name: row?.client_name == null ? null : asText(row.client_name),
+    date: asText(row?.date),
+    photo: row?.photo == null ? null : asText(row.photo),
+    details: asText(row?.details),
+    price: asFinite(row?.price, 0),
+    cost: asFinite(row?.cost, 0),
+    voided: asFinite(row?.voided, 0),
+    services: asText(row?.services),
+    status: asText(row?.status, 'done'),
+    voided_at: row?.voided_at == null ? null : asText(row.voided_at),
+    catalog_item_id: row?.catalog_item_id == null ? null : asText(row.catalog_item_id),
+    catalog_skipped: asFinite(row?.catalog_skipped, 0),
+    request_id: row?.request_id == null ? null : asText(row.request_id),
+    payment_method: (asText(row?.payment_method, 'efectivo') as PaymentMethod),
+    staff_id: row?.staff_id == null ? null : asText(row.staff_id),
+    staff_name: asText(row?.staff_name),
+    commission_percent: asFinite(row?.commission_percent, 0),
+    commission_amount: asFinite(row?.commission_amount, 0),
+  };
+}
+
 export async function listJobs(clientId?: number): Promise<JobItem[]> {
   const db = await getDb();
-  await purgeExpiredVoids();
-  if (clientId) return db.getAllAsync<JobItem>(`${JOB_SELECT} WHERE j.client_id = ? ORDER BY j.date DESC`, [clientId]);
-  return db.getAllAsync<JobItem>(`${JOB_SELECT} ORDER BY j.date DESC`);
+  try { await purgeExpiredVoids(); } catch (err) { console.warn('[db] purgeExpiredVoids falló:', err instanceof Error ? err.message : String(err)); }
+  const rows = clientId
+    ? await db.getAllAsync<JobItem>(`${JOB_SELECT} WHERE j.client_id = ? ORDER BY j.date DESC`, [clientId])
+    : await db.getAllAsync<JobItem>(`${JOB_SELECT} ORDER BY j.date DESC`);
+  return asArray<JobItem>(rows).map(normalizeJobRow);
 }
 export async function getJobServices(jobId: number) {
   const db = await getDb();
-  return db.getAllAsync<{ name: string; price: number }>('SELECT name, price FROM job_services WHERE job_id = ?', [jobId]);
+  const rows = await db.getAllAsync<{ name: string; price: number }>('SELECT name, price FROM job_services WHERE job_id = ?', [jobId]);
+  return asArray<{ name: string; price: number }>(rows).map((r) => ({ name: asText((r as any).name), price: asFinite((r as any).price, 0) }));
 }
 export async function getJobServiceIds(jobId: number): Promise<number[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<{ service_id: number | null }>('SELECT service_id FROM job_services WHERE job_id = ?', [jobId]);
-  return rows.map((r) => r.service_id).filter((id): id is number => id != null);
+  return asArray<{ service_id: number | null }>(rows).map((r) => r.service_id).filter((id): id is number => Number.isFinite(Number(id))).map((id) => Number(id));
 }
 
 /** Trabajos realizados, con foto y todavía sin publicar en el catálogo online. */
 export async function listJobsForCatalog(): Promise<JobItem[]> {
   const db = await getDb();
-  await purgeExpiredVoids();
-  return db.getAllAsync<JobItem>(
+  try { await purgeExpiredVoids(); } catch (err) { console.warn('[db] purgeExpiredVoids falló:', err instanceof Error ? err.message : String(err)); }
+  const rows = await db.getAllAsync<JobItem>(
     `${JOB_SELECT} WHERE j.voided = 0 AND j.status = 'done' AND j.photo IS NOT NULL AND j.catalog_item_id IS NULL AND j.catalog_skipped = 0 ORDER BY j.date DESC`
   );
+  return asArray<JobItem>(rows).map(normalizeJobRow);
 }
 
 /** Vincula un trabajo con el item del catálogo (uuid de Supabase) para no duplicarlo. */
@@ -631,12 +699,29 @@ export async function importData(text: string): Promise<{ clients: number; jobs:
 
 export async function balanceJobs(): Promise<{ date: string; price: number; cost: number; payment_method: PaymentMethod; staff_id: string | null; staff_name: string; commission_amount: number }[]> {
   const db = await getDb();
-  return db.getAllAsync("SELECT date, price, cost, COALESCE(payment_method,'efectivo') as payment_method, staff_id, COALESCE(staff_name,'') as staff_name, COALESCE(commission_amount,0) as commission_amount FROM jobs WHERE voided = 0 AND status = 'done'");
+  const rows = await db.getAllAsync<any>("SELECT date, price, cost, COALESCE(payment_method,'efectivo') as payment_method, staff_id, COALESCE(staff_name,'') as staff_name, COALESCE(commission_amount,0) as commission_amount FROM jobs WHERE voided = 0 AND status = 'done'");
+  return asArray<any>(rows).map((r) => ({
+    date: asText(r?.date),
+    price: asFinite(r?.price, 0),
+    cost: asFinite(r?.cost, 0),
+    payment_method: asText(r?.payment_method, 'efectivo') as PaymentMethod,
+    staff_id: r?.staff_id == null ? null : asText(r.staff_id),
+    staff_name: asText(r?.staff_name),
+    commission_amount: asFinite(r?.commission_amount, 0),
+  }));
 }
 
 export async function listCashMovements(): Promise<CashMovement[]> {
   const db = await getDb();
-  return db.getAllAsync<CashMovement>("SELECT id, kind, amount, method as method, note, date FROM cash_movements ORDER BY date DESC, id DESC");
+  const rows = await db.getAllAsync<CashMovement>("SELECT id, kind, amount, method as method, note, date FROM cash_movements ORDER BY date DESC, id DESC");
+  return asArray<any>(rows).map((r) => ({
+    id: asFinite(r?.id, 0),
+    kind: r?.kind === 'expense' ? 'expense' : 'income',
+    amount: asFinite(r?.amount, 0),
+    method: asText(r?.method, 'efectivo') as PaymentMethod,
+    note: asText(r?.note),
+    date: asText(r?.date),
+  }));
 }
 
 export async function saveCashMovement(m: { id?: number; kind: 'income' | 'expense'; amount: number; method: PaymentMethod; note: string; date: Date }) {
@@ -761,7 +846,17 @@ export async function listStaff(onlyActive = false): Promise<StaffMember[]> {
   const q = onlyActive
     ? "SELECT * FROM studio_staff WHERE is_active=1 ORDER BY name COLLATE NOCASE"
     : "SELECT * FROM studio_staff ORDER BY is_active DESC, name COLLATE NOCASE";
-  return db.getAllAsync<StaffMember>(q);
+  const rows = await db.getAllAsync<StaffMember>(q);
+  return asArray<any>(rows).map((r) => ({
+    id: asText(r?.id),
+    name: asText(r?.name),
+    role_label: asText(r?.role_label),
+    commission_percent: asFinite(r?.commission_percent, 0),
+    is_active: asFinite(r?.is_active, 0),
+    cloud_id: r?.cloud_id == null ? null : asText(r.cloud_id),
+    synced: asFinite(r?.synced, 0),
+    created_at: asText(r?.created_at),
+  }));
 }
 export async function saveStaff(p: { id?: string; name: string; role_label: string; commission_percent: number; is_active: boolean; cloudId?: string | null; synced?: number }): Promise<string> {
   const db = await getDb();
@@ -781,7 +876,22 @@ export async function deleteStaff(id: string) {
 /* ---------- Paquetes prepago ---------- */
 export async function listClientPackages(clientId: number): Promise<ClientPackage[]> {
   const db = await getDb();
-  return db.getAllAsync<ClientPackage>('SELECT * FROM client_packages WHERE client_id=? ORDER BY created_at DESC', [clientId]);
+  const rows = await db.getAllAsync<ClientPackage>('SELECT * FROM client_packages WHERE client_id=? ORDER BY created_at DESC', [clientId]);
+  return asArray<any>(rows).map((r) => ({
+    id: asText(r?.id),
+    client_id: asFinite(r?.client_id, 0),
+    client_name: asText(r?.client_name),
+    package_name: asText(r?.package_name),
+    service_name: asText(r?.service_name),
+    total_sessions: Math.max(0, asFinite(r?.total_sessions, 0)),
+    used_sessions: Math.max(0, asFinite(r?.used_sessions, 0)),
+    price_paid: asFinite(r?.price_paid, 0),
+    status: (asText(r?.status, 'active') as 'active' | 'completed' | 'cancelled'),
+    cloud_id: r?.cloud_id == null ? null : asText(r.cloud_id),
+    synced: asFinite(r?.synced, 0),
+    created_at: asText(r?.created_at),
+    updated_at: asText(r?.updated_at),
+  }));
 }
 export async function saveClientPackage(p: { id?: string; clientId: number; clientName: string; packageName: string; serviceName: string; totalSessions: number; pricePaid: number; usedSessions?: number; status?: string; cloudId?: string | null; synced?: number }): Promise<string> {
   const db = await getDb();

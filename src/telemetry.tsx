@@ -1,264 +1,315 @@
 import React from 'react';
-import { Platform, Text, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Updates from 'expo-updates';
+import { Platform, SafeAreaView, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { cloudConfigured, supabase } from './cloud';
+import { getDeviceId } from './device';
 
-/**
- * Vínculo gratuito dispositivo -> panel (sin cuentas ni servidores propios).
- * Las apps instaladas publican diagnósticos en un canal de ntfy.sh y PanelApps los
- * lee, los pasa al asistente IA y publica la corrección por OTA (EAS Update).
- * El identificador debe coincidir con TELEMETRY_TOPIC en panel/app.py.
- */
-export const TELEMETRY_TOPIC = 'aesthetic-studio-diag-9d6e2c7b4a1f';
-const NTFY = 'https://ntfy.sh';
-const QUEUE_KEY = 'diag_queue_v1';
-const ENABLED_KEY = 'diag_enabled_v1';
-const MAX_QUEUE = 40;
+const REPORT_ENDPOINT = 'https://panel-five-ecru.vercel.app/api/app/diagnostic';
 
-export type DiagKind = 'error' | 'crash' | 'suggestion' | 'test' | 'log';
+const TOPIC = 'aesthetic-studio-diag-9d6e2c7b4a1f';
+const APP_VERSION = '1.3.0';
+const FLUSH_MS = 15000;
 
-interface DiagEvent {
-  id: string;
-  ts: string;
-  kind: DiagKind;
-  appVersion: string;
-  channel: string;
-  platform: string;
-  message: string;
-  stack?: string;
-}
+type Kind = 'error' | 'crash' | 'log';
+type DiagEvent = { kind: Kind; ts: string; message: string; stack?: string; url?: string };
 
-let enabled = true;
+let events: DiagEvent[] = [];
+let lastFlush = 0;
+let lastSig = '';
+let lastSigAt = 0;
 let flushing = false;
-let started = false;
-let timer: ReturnType<typeof setTimeout> | null = null;
+let initDone = false;
+let hooksReady = false;
+let pendingForce = false;
 
-export type TelemetrySignal = {
-  topic: string;
-  url: string;
-  at: string;
-  ok: boolean | null;
-  kind: DiagKind | '';
-  message: string;
-  payload: string;
-};
-
-let lastSignal: TelemetrySignal | null = null;
-
-export function getTelemetrySignal(): TelemetrySignal | null {
-  return lastSignal;
+function shortHash(input: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).toUpperCase().padStart(8, '0').slice(0, 8);
 }
 
-function meta() {
-  return {
-    appVersion: String(Updates.runtimeVersion ?? '—'),
-    channel: String(Updates.channel ?? '—'),
-    platform: Platform.OS,
-  };
+function safeText(value: unknown, max = 320): string {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return 'Error inesperado';
+  return text.length > max ? `${text.slice(0, max - 1)}â€¦` : text;
 }
 
-function sanitize(value: unknown): string {
-  return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+function normalizeDiag(err: unknown, fallback = 'Error inesperado'): { message: string; stack: string; code: string } {
+  const rawMessage = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const rawStack = err instanceof Error && err.stack ? err.stack : '';
+  const message = safeText(rawMessage || fallback, 220);
+  const stack = safeText(rawStack, 1800);
+  const code = `ERR-${shortHash(`${message}|${stack || rawMessage || fallback}`)}`;
+  return { message, stack, code };
 }
 
-async function readQueue(): Promise<DiagEvent[]> {
+function push(kind: Kind, message: string, stack?: string) {
+  const msg = safeText(message, 1200);
+  const sig = `${kind}:${msg}:${(stack || '').slice(0, 220)}`;
+  const now = Date.now();
+  if (sig === lastSig && now - lastSigAt < 30000) return;
+  lastSig = sig;
+  lastSigAt = now;
+  events.push({ kind, ts: new Date().toISOString(), message: msg, stack: stack ? safeText(stack, 3000) : undefined, url: REPORT_ENDPOINT });
+  if (events.length > 80) events = events.slice(-80);
+}
+
+function report(kind: Kind, err: unknown, fallback: string) {
+  const d = normalizeDiag(err, fallback);
+  push(kind, d.message, d.stack);
+  return d;
+}
+
+export function initTelemetry() {
+  if (initDone) return;
+  initDone = true;
+  installGlobalHooks();
+  void flushDiagnostics(false);
+}
+
+async function getTelemetryPreference(): Promise<boolean> {
+  if (!cloudConfigured) return true;
   try {
-    const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    if (!raw) return [];
-    const data = JSON.parse(raw);
-    return Array.isArray(data) ? (data as DiagEvent[]) : [];
-  } catch {
-    return [];
+    const { data } = await supabase.auth.getSession();
+    const user = data.session?.user;
+    if (!user) return true;
+    const { data: profile } = await supabase.from('profiles').select('telemetry_enabled').eq('id', user.id).maybeSingle();
+    return (profile as any)?.telemetry_enabled !== false;
+  } catch (err) {
+    console.warn('[telemetry] no se pudo leer la preferencia de telemetrÃ­a:', err instanceof Error ? err.message : String(err));
+    return true;
   }
 }
 
-async function writeQueue(items: DiagEvent[]) {
+async function getRuntimeMeta() {
+  let channel = 'unknown';
+  let runtimeVersion = 'unknown';
+  let updateId: string | null = null;
   try {
-    await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(items.slice(-MAX_QUEUE)));
-  } catch {}
+    const Updates = await import('expo-updates');
+    channel = (Updates as any).channel || 'unknown';
+    runtimeVersion = String((Updates as any).runtimeVersion || 'unknown');
+    updateId = (Updates as any).updateId || null;
+  } catch (err) {
+    console.warn('[telemetry] no se pudo leer metadata de Updates:', err instanceof Error ? err.message : String(err));
+  }
+  return { channel, runtimeVersion, updateId };
 }
 
-// Serializa el acceso a la cola: evita que dos escrituras simultáneas se pisen
-// (leer-modificar-escribir) y que un envío en curso borre eventos recién encolados.
-let queueLock: Promise<unknown> = Promise.resolve();
-
-function withQueue<T>(fn: () => Promise<T>): Promise<T> {
-  const next = queueLock.then(fn, fn);
-  queueLock = next.then(
-    () => undefined,
-    () => undefined,
-  );
-  return next;
-}
-
-export async function purgeTelemetryQueue(): Promise<void> {
-  if (timer) { clearTimeout(timer); timer = null; }
-  await withQueue(async () => { await writeQueue([]); });
-}
-
-export async function loadTelemetryPref(): Promise<boolean> {
+async function mirrorCrash(kind: Kind, ev: DiagEvent) {
+  if (!cloudConfigured || (kind !== 'error' && kind !== 'crash')) return;
   try {
-    const v = await AsyncStorage.getItem(ENABLED_KEY);
-    enabled = v !== '0';
-  } catch {}
-  return enabled;
-}
-
-export function telemetryEnabled(): boolean {
-  return enabled;
-}
-
-export async function setTelemetryEnabled(value: boolean) {
-  enabled = value;
-  try {
-    await AsyncStorage.setItem(ENABLED_KEY, value ? '1' : '0');
-  } catch {}
-  if (value) void flushDiagnostics();
-}
-
-/** Encola un evento; se envía en segundo plano sin bloquear la app. */
-export async function reportEvent(kind: DiagKind, message: string, stack?: string) {
-  if (!enabled) return;
-  const ev: DiagEvent = {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    ts: new Date().toISOString(),
-    kind,
-    ...meta(),
-    message: sanitize(message) || '(sin mensaje)',
-  };
-  if (stack) ev.stack = sanitize(stack).slice(0, 3000);
-  try {
-    await withQueue(async () => {
-      const q = await readQueue();
-      q.push(ev);
-      await writeQueue(q);
+    const { data } = await supabase.auth.getSession();
+    const user = data.session?.user;
+    if (!user) return;
+    const runtime = await getRuntimeMeta();
+    await supabase.from('crash_logs').insert({
+      user_id: user.id,
+      app_version: APP_VERSION,
+      platform: Platform.OS,
+      channel: runtime.channel,
+      runtime_version: runtime.runtimeVersion,
+      update_id: runtime.updateId,
+      message: safeText(ev.message, 2000),
+      stack: safeText(ev.stack || '', 8000),
     });
-  } catch {}
-  // espejo a AppCommand Center (Supabase) cuando este configurado
+  } catch (err) {
+    console.warn('[telemetry] mirror en crash_logs fallÃ³:', err instanceof Error ? err.message : String(err));
+  }
+}
+
+async function mirrorAppCommandCrash(kind: Kind, ev: DiagEvent) {
+  if (kind !== 'error' && kind !== 'crash') return;
   try {
     const { logAppCommandCrash } = await import('./appCommand');
-    if (kind === 'error' || kind === 'crash') void logAppCommandCrash(ev.message, ev.stack || '', kind === 'crash' ? 'fatal' : 'error');
-  } catch {}
-  scheduleFlush(1500);
-}
-
-function scheduleFlush(ms: number) {
-  if (timer) return;
-  timer = setTimeout(() => {
-    timer = null;
-    void flushDiagnostics();
-  }, ms);
-}
-
-async function sendEvent(ev: DiagEvent): Promise<boolean> {
-  const url = `${NTFY}/${TELEMETRY_TOPIC}`;
-  const payload = JSON.stringify(ev);
-  lastSignal = {
-    topic: TELEMETRY_TOPIC,
-    url,
-    at: new Date().toISOString(),
-    ok: null,
-    kind: ev.kind,
-    message: ev.message,
-    payload,
-  };
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'text/plain',
-        Title: 'Aesthetic Studio',
-        Priority: ev.kind === 'error' || ev.kind === 'crash' ? 'high' : 'default',
-        Tags: ev.kind,
-      },
-      body: payload,
-    });
-    lastSignal = { ...lastSignal, ok: res.ok, at: new Date().toISOString() };
-    return res.ok;
-  } catch {
-    lastSignal = { ...lastSignal, ok: false, at: new Date().toISOString() };
-    return false;
+    await logAppCommandCrash(ev.message, ev.stack || '', kind === 'crash' ? 'fatal' : 'error');
+  } catch (err) {
+    console.warn('[telemetry] espejo AppCommand fallÃ³:', err instanceof Error ? err.message : String(err));
   }
 }
 
-/** Envía la cola al canal. Si falla la red conserva los eventos para reintentar. */
-export async function flushDiagnostics() {
-  if (!enabled) return;
+async function postNtfy(ev: DiagEvent) {
+  try {
+    const deviceId = await getDeviceId();
+    const runtime = await getRuntimeMeta();
+    const body = JSON.stringify({
+      kind: ev.kind,
+      ts: ev.ts,
+      deviceId,
+      appVersion: APP_VERSION,
+      platform: Platform.OS,
+      channel: runtime.channel,
+      runtimeVersion: runtime.runtimeVersion,
+      updateId: runtime.updateId,
+      message: safeText(ev.message, 2000),
+      stack: safeText(ev.stack || '', 8000),
+    });
+    await fetch(`https://ntfy.sh/${TOPIC}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain', Title: `AS ${ev.kind}` },
+      body,
+    });
+  } catch (err) {
+    console.warn('[telemetry] envÃ­o ntfy fallÃ³:', err instanceof Error ? err.message : String(err));
+  }
+}
+
+export async function flushDiagnostics(force = false) {
+  const now = Date.now();
   if (flushing) {
-    // Ya hay un envío en curso: reintentar luego en vez de perder el pendiente.
-    scheduleFlush(5000);
+    if (force) pendingForce = true;
+    return;
+  }
+  if (!force && now - lastFlush < FLUSH_MS) return;
+  if (!events.length) {
+    lastFlush = now;
     return;
   }
   flushing = true;
+  pendingForce = false;
+  const batch = events.splice(0, events.length);
+  lastFlush = now;
   try {
-    const batch = await withQueue(() => readQueue());
-    if (batch.length) {
-      const sent = new Set<string>();
-      for (const ev of batch) {
-        if (await sendEvent(ev)) sent.add(ev.id);
-      }
-      if (sent.size) {
-        // Borrar solo lo enviado, preservando eventos encolados durante el envío.
-        await withQueue(async () => {
-          const current = await readQueue();
-          await writeQueue(current.filter((e) => !sent.has(e.id)));
-        });
-      }
+    const enabled = await getTelemetryPreference();
+    if (!enabled) return;
+    const first = batch.find((e) => e.kind === 'error' || e.kind === 'crash') || batch[0];
+    const tail = batch.slice(-8).map((e) => ({ kind: e.kind, ts: e.ts, message: e.message, stack: e.stack }));
+    const payload = {
+      summary: `[${first.kind}] ${first.message.slice(0, 180)}`,
+      detail: `eventos=${batch.length}\nprimero=${first.ts}\nultimo=${batch[batch.length - 1]?.ts || ''}\n\n${JSON.stringify(tail, null, 2)}`,
+      severity: batch.some((e) => e.kind === 'crash') ? 'crash' : 'error',
+      diagnostics: { source: 'auto-telemetry', count: batch.length, events: tail },
+      userEmail: null,
+      source: 'auto_telemetry',
+    };
+    try {
+      await fetch(REPORT_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    } catch (err) {
+      console.warn('[telemetry] envío panel falló:', err instanceof Error ? err.message : String(err));
     }
-  } catch {
+    for (const ev of batch) {
+      await postNtfy(ev);
+      await mirrorCrash(ev.kind, ev);
+      await mirrorAppCommandCrash(ev.kind, ev);
+    }
+  } catch (err) {
+    events = [...batch, ...events].slice(-80);
+    console.warn('[telemetry] flushDiagnostics fallÃ³:', err instanceof Error ? err.message : String(err));
   } finally {
-    // Siempre liberar el candado (incluso si la cola estaba vacía) para no
-    // bloquear para siempre el envío de diagnósticos futuros.
     flushing = false;
+    if (pendingForce || (events.length > 0 && Date.now() - lastFlush >= FLUSH_MS)) {
+      const forceNext = pendingForce;
+      pendingForce = false;
+      void flushDiagnostics(forceNext);
+    }
   }
-  const pending = await withQueue(() => readQueue()).catch(() => [] as DiagEvent[]);
-  if (pending.length) scheduleFlush(30000);
 }
 
-/** Engancha el manejador global de errores y vacía la cola pendiente. */
-export function initTelemetry() {
-  if (started) return;
-  started = true;
-  void loadTelemetryPref().then(() => flushDiagnostics());
+function installGlobalHooks() {
+  if (hooksReady) return;
+  hooksReady = true;
   const g: any = globalThis as any;
-  const prev = g.ErrorUtils?.getGlobalHandler?.();
-  if (g.ErrorUtils?.setGlobalHandler) {
-    g.ErrorUtils.setGlobalHandler((error: any, isFatal?: boolean) => {
-      void reportEvent(isFatal ? 'crash' : 'error', error?.message || error, error?.stack);
-      if (prev) prev(error, isFatal);
+
+  const prevHandler = (globalThis as any).ErrorUtils?.getGlobalHandler?.();
+  if ((globalThis as any).ErrorUtils?.setGlobalHandler) {
+    (globalThis as any).ErrorUtils.setGlobalHandler((error: unknown, isFatal?: boolean) => {
+      report(isFatal ? 'crash' : 'error', error, isFatal ? 'Error fatal de la app' : 'Error de la app');
+      void flushDiagnostics(true);
+      try {
+        if (typeof prevHandler === 'function') prevHandler(error, isFatal);
+      } catch (inner) {
+        console.warn('[telemetry] handler previo de ErrorUtils fallÃ³:', inner instanceof Error ? inner.message : String(inner));
+      }
     });
   }
-  if (typeof g.addEventListener === 'function') {
+
+  const prevRejection = g.onunhandledrejection;
+  g.onunhandledrejection = (ev: any) => {
+    const reason = ev?.reason ?? ev;
+    report('error', reason, 'Promesa rechazada sin capturar');
+    void flushDiagnostics(true);
     try {
-      g.addEventListener('unhandledrejection', (e: any) => {
-        const r = e?.reason;
-        void reportEvent('error', r?.message || r, r?.stack);
-      });
+      if (typeof prevRejection === 'function') prevRejection(ev);
+    } catch (inner) {
+      console.warn('[telemetry] handler previo de unhandledrejection fallÃ³:', inner instanceof Error ? inner.message : String(inner));
+    }
+  };
+
+  const originalConsoleError = console.error.bind(console);
+  console.error = (...args: any[]) => {
+    try {
+      const message = args.map((a) => {
+        if (a instanceof Error) return `${a.message}${a.stack ? `\n${a.stack}` : ''}`;
+        if (typeof a === 'string') return a;
+        try { return JSON.stringify(a); } catch { return String(a); }
+      }).join(' | ');
+      push('error', message);
+      void flushDiagnostics(false);
     } catch {}
-  }
+    originalConsoleError(...args);
+  };
 }
 
-/** Envuelve la app: ante un crash de render lo reporta y evita la pantalla en blanco. */
-export class TelemetryBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+type BoundaryProps = { children: React.ReactNode; onReset?: () => void; resetKey?: string | number };
+type BoundaryState = { failed: boolean; code: string; message: string };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+export class TelemetryBoundary extends React.Component<BoundaryProps, BoundaryState> {
+  state: BoundaryState = { failed: false, code: '', message: '' };
+
+  static getDerivedStateFromError(error: unknown): BoundaryState {
+    const d = normalizeDiag(error, 'La app encontrÃ³ un error inesperado');
+    return { failed: true, code: d.code, message: d.message };
   }
 
-  componentDidCatch(error: Error) {
-    void reportEvent('crash', error.message, error.stack);
+  componentDidCatch(error: unknown) {
+    report('crash', error, 'La app encontrÃ³ un error inesperado');
+    void flushDiagnostics(true);
   }
+
+  private handleRetry = () => {
+    this.setState({ failed: false, code: '', message: '' }, () => {
+      try {
+        this.props.onReset?.();
+      } catch (err) {
+        console.warn('[telemetry] onReset del ErrorBoundary fallÃ³:', err instanceof Error ? err.message : String(err));
+      }
+    });
+  };
 
   render() {
-    if (this.state.failed) {
-      return (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <Text style={{ fontSize: 16, fontWeight: '600', marginBottom: 8 }}>Algo salió mal</Text>
-          <Text style={{ textAlign: 'center', opacity: 0.7 }}>El error se envió al panel para su corrección. Reabrí la app.</Text>
-        </View>
-      );
-    }
-    return this.props.children;
+    if (!this.state.failed) return this.props.children;
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#181416' }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center' }}>
+          <View style={{ backgroundColor: '#221D20', borderWidth: 1, borderColor: '#3D363A', borderRadius: 16, padding: 20, gap: 12 }}>
+            <Text style={{ color: '#F3EBE3', fontSize: 22, fontWeight: '700' }}>OcurriÃ³ un error inesperado</Text>
+            <Text style={{ color: '#CFC1B6', fontSize: 14, lineHeight: 20 }}>
+              La app detectÃ³ un problema al mostrar esta pantalla. PodÃ©s reintentar sin cerrar la app.
+            </Text>
+            <View style={{ backgroundColor: '#181416', borderWidth: 1, borderColor: '#3D363A', borderRadius: 12, padding: 12, gap: 6 }}>
+              <Text style={{ color: '#D89AAC', fontSize: 12, fontWeight: '700' }}>CÃ³digo: {this.state.code || 'ERR-00000000'}</Text>
+              <Text style={{ color: '#F3EBE3', fontSize: 13, lineHeight: 18 }}>{this.state.message || 'Error inesperado'}</Text>
+            </View>
+            <TouchableOpacity
+              onPress={this.handleRetry}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Reintentar y volver a Agenda"
+              style={{ backgroundColor: '#D89AAC', borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center', marginTop: 4 }}
+            >
+              <Text style={{ color: '#181416', fontSize: 15, fontWeight: '700' }}>Reintentar / Volver a Agenda</Text>
+            </TouchableOpacity>
+            <Text style={{ color: '#CFC1B6', fontSize: 12, lineHeight: 17 }}>
+              Si vuelve a pasar, compartÃ­ el cÃ³digo de error para poder corregirlo rÃ¡pido.
+            </Text>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
   }
 }
+
+
+

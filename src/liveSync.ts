@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
-import { cloudConfigured, supabase } from "./cloud";
+import { cloudConfigured } from "./cloud";
+import { createRealtimeChannel } from "./realtime";
 import { syncPublicServicesFromCloud } from "./publicServicesSync";
 import { listJobs } from "./db";
 import { scheduleJobReminders } from "./notifications";
@@ -42,29 +43,30 @@ export function useLiveAppSync({ userId, onData, onMembership, onServices, onApp
     void refreshAll("mount");
 
     const HIDDEN_SUSPEND_MS = 3 * 60 * 1000;
-    let channel: any = null;
+    let cleanupChannel: (() => void) | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let suspendTimer: ReturnType<typeof setTimeout> | null = null;
     let hiddenSince: number | null = null;
     let suspended = false;
 
     const connect = () => {
-      if (!cloudConfigured || channel) return;
-      channel = supabase.channel(`live-app-${userId}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "apps" }, () => { cbRef.current.onData?.(); })
-        .on("postgres_changes", { event: "*", schema: "public", table: "app_memberships", filter: `user_id=eq.${userId}` }, () => { cbRef.current.onMembership?.(); cbRef.current.onData?.(); })
-        .on("postgres_changes", { event: "*", schema: "public", table: "app_devices", filter: `user_id=eq.${userId}` }, () => { cbRef.current.onMembership?.(); cbRef.current.onData?.(); })
-        .on("postgres_changes", { event: "*", schema: "public", table: "public_services", filter: `owner=eq.${userId}` }, () => { cbRef.current.onServices?.(); cbRef.current.onData?.(); })
-        .on("postgres_changes", { event: "*", schema: "public", table: "appointment_requests", filter: `owner=eq.${userId}` }, () => { cbRef.current.onAppointments?.(); cbRef.current.onData?.(); })
-        .subscribe();
+      if (!cloudConfigured || cleanupChannel) return;
+      cleanupChannel = createRealtimeChannel(`live-app-${userId}`, (ch) =>
+        ch
+          .on("postgres_changes", { event: "*", schema: "public", table: "apps" }, () => { cbRef.current.onData?.(); })
+          .on("postgres_changes", { event: "*", schema: "public", table: "app_memberships", filter: `user_id=eq.${userId}` }, () => { cbRef.current.onMembership?.(); cbRef.current.onData?.(); })
+          .on("postgres_changes", { event: "*", schema: "public", table: "app_devices", filter: `user_id=eq.${userId}` }, () => { cbRef.current.onMembership?.(); cbRef.current.onData?.(); })
+          .on("postgres_changes", { event: "*", schema: "public", table: "public_services", filter: `owner=eq.${userId}` }, () => { cbRef.current.onServices?.(); cbRef.current.onData?.(); })
+          .on("postgres_changes", { event: "*", schema: "public", table: "appointment_requests", filter: `owner=eq.${userId}` }, () => { cbRef.current.onAppointments?.(); cbRef.current.onData?.(); })
+      );
       suspended = false;
     };
 
     const disconnect = () => {
-      if (channel) {
-        const current = channel;
-        channel = null;
-        void supabase.removeChannel(current);
+      if (cleanupChannel) {
+        const cleanup = cleanupChannel;
+        cleanupChannel = null;
+        try { cleanup(); } catch (err) { console.warn('[live-sync] cleanup realtime falló:', err instanceof Error ? err.message : String(err)); }
       }
       suspended = true;
     };

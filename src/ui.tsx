@@ -50,10 +50,11 @@ export function Btn({ title, onPress, kind = 'primary', icon, style, disabled }:
 }
 
 export function Field({ label, ...p }: { label: string } & TextInputProps) {
+  const value = p.value === null || p.value === undefined ? '' : String(p.value);
   return (
     <View style={{ marginBottom: 14 }}>
       <Text style={S.label}>{label}</Text>
-      <TextInput placeholderTextColor={C.sub} {...p} style={[S.input, p.multiline ? { minHeight: 84, textAlignVertical: 'top' } : null, p.style]} />
+      <TextInput placeholderTextColor={C.sub} {...p} value={value} style={[S.input, p.multiline ? { minHeight: 84, textAlignVertical: 'top' } : null, p.style]} />
     </View>
   );
 }
@@ -91,8 +92,9 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
 }
 
 export function Photo({ name, size, style }: { name: string | null; size: number; style?: StyleProp<ViewStyle> }) {
-  if (name) {
-    return <Image source={{ uri: photoUri(name) }} style={[{ width: size, height: size, borderRadius: 12, backgroundColor: C.border }, style as object]} />;
+  const uri = name ? photoUri(name) : '';
+  if (uri) {
+    return <Image source={{ uri }} style={[{ width: size, height: size, borderRadius: 12, backgroundColor: C.border }, style as object]} />;
   }
   return (
     <View style={[{ width: size, height: size, borderRadius: 12, backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }, style]}>
@@ -102,29 +104,39 @@ export function Photo({ name, size, style }: { name: string | null; size: number
 }
 
 export function pickDateTime(value: Date, cb: (d: Date) => void) {
-  DateTimePickerAndroid.open({
-    value,
-    mode: 'date',
-    onChange: (e, d) => {
-      if (e.type !== 'set' || !d) return;
-      DateTimePickerAndroid.open({
-        value: d,
-        mode: 'time',
-        is24Hour: true,
-        onChange: (e2, d2) => {
-          if (e2.type === 'set' && d2) cb(d2);
-        },
-      });
-    },
-  });
+  try {
+    const initial = value instanceof Date && Number.isFinite(value.getTime()) ? value : new Date();
+    DateTimePickerAndroid.open({
+      value: initial,
+      mode: 'date',
+      onChange: (e, d) => {
+        if (e.type !== 'set' || !d) return;
+        DateTimePickerAndroid.open({
+          value: d,
+          mode: 'time',
+          is24Hour: true,
+          onChange: (e2, d2) => {
+            if (e2.type === 'set' && d2) cb(d2);
+          },
+        });
+      },
+    });
+  } catch (err) {
+    console.warn('[ui] DateTimePicker fecha/hora no disponible en esta plataforma:', err instanceof Error ? err.message : String(err));
+  }
 }
 
 export function pickDate(value: Date, cb: (d: Date) => void) {
-  DateTimePickerAndroid.open({
-    value,
-    mode: 'date',
-    onChange: (e, d) => {
-      if (e.type === 'set' && d) cb(d);
-    },
-  });
+  try {
+    const initial = value instanceof Date && Number.isFinite(value.getTime()) ? value : new Date();
+    DateTimePickerAndroid.open({
+      value: initial,
+      mode: 'date',
+      onChange: (e, d) => {
+        if (e.type === 'set' && d) cb(d);
+      },
+    });
+  } catch (err) {
+    console.warn('[ui] DateTimePicker fecha no disponible en esta plataforma:', err instanceof Error ? err.message : String(err));
+  }
 }

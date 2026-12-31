@@ -2,6 +2,14 @@
 
 Bitácora viva de arquitectura/decisiones. Leer al inicio de cada sesión y actualizar al cierre de tareas relevantes.
 
+## 2026-12-30 - Hotfix estabilidad Balance/Realtime y hardening defensivo
+- Causa raiz del crash `tried to subscribe multiple times` / `postgres_changes after subscribe()`: `SettingsSheet` se montaba oculto (App/Balance) y `Sheet` mantenia children montados; `Settings` suscribia `settings-app-*` en cada efecto. Ademas el canal staff podia suscribirse tras unmount.
+- `src/realtime.ts`: helper unico para canales (`uniqueRealtimeTopic`, `createRealtimeChannel`, `removeRealtimeChannel`) con topic unico por instancia, bind+subscribe en try/catch, logs de `CHANNEL_ERROR|TIMED_OUT`, cleanup con `removeChannel` + `teardown` diferido (12s, WeakMap, unref). `supabase.channel(` queda solo en este helper.
+- Migrados 10 canales mobile: `app-sponsor-live`, `settings-staff-*`, `settings-app-*`, `consents-*`, `giftcards-*`, `public-services-global-*`, `app-membership-*`, `live-app-*`, `entitlements-plans-*`, `entitlements-membership-*`. `Settings` gateado por `visible/alive`; `SettingsSheet` solo se monta al abrir.
+- `TelemetryBoundary` (real + stub) reescrito: captura global web/native, normaliza/hash `ERR-xxxxxxxx`, dedupe/flush, espejo ntfy + `crash_logs` + AppCommand, UI alto contraste con codigo/mensaje y accion "Reintentar / Volver a Agenda". `initTelemetry()` incondicional; `startAppCommand()` solo detras de `DEV_TOOLS_ENABLED`.
+- Hardening defensivo: `utils/ui/db` y pantallas (Balance/Jobs/Clients/Supplies/Booking/BlockedAccess/entitlements) con guards de arrays/NaN/fechas invalidas, catches/logs, checks `assets?.[0]?.uri` y fallbacks seguros.
+- Verificacion: `tsc --noEmit --skipLibCheck`, `expo lint`, `verify:all` en verde. Deploy: commit/push master, PWA prebuilt prod Vercel, OTA EAS production Android, sync TUC.
+
 ## [2026-12-30] - FASE 11 EXT: Prueba Gratis Global consistente en alta Google OAuth / Email-Contraseña
 - **Causa raíz detectada en remoto (`estudio-unas`):** `handle_new_app_membership()` creaba siempre `app_memberships.status='pending_payment'`, `plan_code='monthly'`, `expires_at=NULL`, ignorando `panel_membership_config.trial_days` / `apps.free_trial_enabled`; en paralelo `handle_new_panel_user()` sí daba `panel_profiles.access_status='trial'`, pero `/api/app/access` evalúa `app_memberships` → todo usuario nuevo con trial activo quedaba atrapado en `403 pending_payment`. Además existía divergencia SSOT (`apps.free_trial_enabled=false`, `apps.free_trial_days=7`, `panel_membership_config.trial_days=1`).
 - **Migración versionada idempotente `supabase/v2_14_fase11_global_trial_signup.sql` (aplicada en producción):**

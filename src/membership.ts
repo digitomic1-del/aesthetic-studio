@@ -3,6 +3,7 @@ import { PANEL_URL } from "./config";
 import { supabase, cloudConfigured } from "./cloud";
 import type { AppAccess } from "./access";
 import { DEV_TOOLS_ENABLED } from "./buildFlags";
+import { createRealtimeChannel } from "./realtime";
 
 export type MembershipStatus = "pending_payment" | "active" | "trial" | "expired" | "disabled" | "free_override";
 
@@ -92,13 +93,17 @@ export async function fetchMembership(userId: string) {
 
 export function subscribeMembership(userId: string, onChange: (m: AppMembership) => void) {
   if (!cloudConfigured) return () => {};
-  const ch = supabase.channel(`app-membership-${userId}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "app_memberships", filter: `user_id=eq.${userId}` }, (payload) => {
-      const row = (payload.new as AppMembership) || null;
-      if (row?.status) onChange(row);
+  const off = createRealtimeChannel(`app-membership-${userId}`, (ch) =>
+    ch.on("postgres_changes", { event: "*", schema: "public", table: "app_memberships", filter: `user_id=eq.${userId}` }, (payload) => {
+      try {
+        const row = (payload.new as AppMembership) || null;
+        if (row?.status) onChange(row);
+      } catch (err) {
+        console.warn("[membership] onChange realtime fallÃ³:", err instanceof Error ? err.message : String(err));
+      }
     })
-    .subscribe();
-  return () => { void supabase.removeChannel(ch); };
+  );
+  return () => { try { off?.(); } catch (err) { console.warn('[membership] cleanup realtime falló:', err instanceof Error ? err.message : String(err)); } };
 }
 
 export async function fetchActivePlans(): Promise<MembershipPlan[]> {
@@ -110,40 +115,41 @@ export async function fetchActivePlans(): Promise<MembershipPlan[]> {
     .order("sort_order", { ascending: true })
     .order("price", { ascending: true });
   if (error) throw new Error(error.message || "No se pudieron cargar los planes.");
-  return ((data || []) as any[]).map((p) => ({
-    id: String(p.id),
-    code: String(p.code || ""),
-    name: String(p.name || "Plan"),
-    price: Number(p.price || 0),
-    currency: String(p.currency || "ARS"),
-    max_devices: Math.max(1, Number(p.max_devices || 1)),
-    max_staff: Math.max(1, Number(p.max_staff || 1)),
-    online_booking_enabled: !!p.online_booking_enabled,
-    advanced_reports: !!p.advanced_reports,
-    ad_free: !!p.ad_free,
-    staff_roles_enabled: !!p.staff_roles_enabled,
-    technical_sheets_enabled: p.technical_sheets_enabled !== false,
-    digital_consents_enabled: !!p.digital_consents_enabled,
-    gift_cards_enabled: !!p.gift_cards_enabled,
-    session_packages_enabled: !!p.session_packages_enabled,
-    stock_alerts_enabled: !!p.stock_alerts_enabled,
-    ai_assistant_enabled: !!p.ai_assistant_enabled,
-    referrals_enabled: p.referrals_enabled !== false,
-    features: Array.isArray(p.features) ? p.features.map((f: any) => String(f)) : [],
-    is_active: p.is_active !== false,
-    sort_order: Number(p.sort_order || 0),
-    duration_days: Number(p.duration_days || 30),
-    billing_period: String(p.billing_period || "monthly"),
-  })).filter((p) => p.code && p.is_active);
+  const rows = Array.isArray(data) ? data : [];
+  return rows.map((p: any) => ({
+    id: String(p?.id || ''),
+    code: String(p?.code || ''),
+    name: String(p?.name || 'Plan'),
+    price: Number.isFinite(Number(p?.price)) ? Number(p.price) : 0,
+    currency: String(p?.currency || 'ARS'),
+    max_devices: Math.max(1, Number.isFinite(Number(p?.max_devices)) ? Number(p.max_devices) : 1),
+    max_staff: Math.max(1, Number.isFinite(Number(p?.max_staff)) ? Number(p.max_staff) : 1),
+    online_booking_enabled: !!p?.online_booking_enabled,
+    advanced_reports: !!p?.advanced_reports,
+    ad_free: !!p?.ad_free,
+    staff_roles_enabled: !!p?.staff_roles_enabled,
+    technical_sheets_enabled: p?.technical_sheets_enabled !== false,
+    digital_consents_enabled: !!p?.digital_consents_enabled,
+    gift_cards_enabled: !!p?.gift_cards_enabled,
+    session_packages_enabled: !!p?.session_packages_enabled,
+    stock_alerts_enabled: !!p?.stock_alerts_enabled,
+    ai_assistant_enabled: !!p?.ai_assistant_enabled,
+    referrals_enabled: !!p?.referrals_enabled,
+    features: Array.isArray(p?.features) ? p.features.map((f: unknown) => String(f ?? '')).filter(Boolean) : [],
+    is_active: p?.is_active !== false,
+    sort_order: Number.isFinite(Number(p?.sort_order)) ? Number(p.sort_order) : 0,
+    duration_days: Math.max(1, Number.isFinite(Number(p?.duration_days)) ? Number(p.duration_days) : 30),
+    billing_period: String(p?.billing_period || 'monthly'),
+  }));
 }
 
 export function planPeriodLabel(plan: MembershipPlan): string {
   const days = Number(plan.duration_days || 30);
-  if (days === 1) return 'por 1 día';
-  if (days >= 7 && days < 30) return `por ${days} días`;
+  if (days === 1) return 'por 1 dia';
+  if (days >= 7 && days < 30) return `por ${days} dias`;
   if (days >= 80 && days < 170) return 'por trimestre';
   if (days >= 170 && days < 350) return 'por semestre';
-  if (days >= 350 && days < 1000) return 'por año';
+  if (days >= 350 && days < 1000) return 'por anio';
   if (days >= 1000) return 'de por vida';
   return 'por mes';
 }
@@ -154,7 +160,7 @@ export async function createMembershipCheckout(type: "one_time" | "recurring", p
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token || "";
   const appVersion = "1.3.0";
-  if (!token) throw new Error("Sesión vencida. Iniciá sesión de nuevo.");
+  if (!token) throw new Error("SesiÃ³n vencida. IniciÃ¡ sesiÃ³n de nuevo.");
   let res: Response;
   try {
     res = await fetch(`${base}/api/app/checkout`, {
@@ -175,4 +181,6 @@ export async function createMembershipCheckout(type: "one_time" | "recurring", p
   }
   await Linking.openURL(String(json.url));
 }
+
+
 

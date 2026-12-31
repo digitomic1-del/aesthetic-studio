@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setDbOwner } from './db';
 import { clearJobReminders } from './notifications';
 import { resetAppCommandSession } from './appCommand';
-import { purgeTelemetryQueue } from './telemetry';
+import { purgeTelemetryQueue } from './telemetryCompat';
 
 export const SIM_END_USER_KEY = 'aesthetic-dev-sim-end-user';
 

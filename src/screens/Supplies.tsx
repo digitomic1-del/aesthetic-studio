@@ -7,8 +7,16 @@ import { Supply, listSupplies, saveSupply, deleteSupply, restockSupply } from '.
 import { S, DataCtx, Header, Btn, Field, Sheet } from '../ui';
 import { usePlanFeatures } from '../entitlements';
 
-const unitCost = (s: Supply) => (s.uses_total > 0 ? s.cost / s.uses_total : 0);
-const fmtN = (n: number) => String(Math.round(n * 100) / 100);
+const unitCost = (s: Supply) => {
+  const uses = Number(s?.uses_total);
+  const cost = Number(s?.cost);
+  return uses > 0 && Number.isFinite(uses) && Number.isFinite(cost) ? cost / uses : 0;
+};
+const fmtN = (n: unknown) => {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '0';
+  return String(Math.round(v * 100) / 100);
+};
 
 function SupplyForm({ supply, visible, onClose }: { supply: Supply | null; visible: boolean; onClose: () => void }) {
   const { bump } = useContext(DataCtx);
@@ -53,11 +61,16 @@ export default function Supplies() {
   const [form, setForm] = useState<{ open: boolean; supply: Supply | null }>({ open: false, supply: null });
 
   useEffect(() => {
-    listSupplies().then(setList);
+    let alive = true;
+    listSupplies()
+      .then((rows) => { if (alive) setList(Array.isArray(rows) ? rows : []); })
+      .catch((err) => { console.warn('[supplies] listSupplies falló:', err instanceof Error ? err.message : String(err)); if (alive) setList([]); });
+    return () => { alive = false; };
   }, [tick]);
 
-  const totalValue = list.reduce((a, s) => a + s.stock * unitCost(s), 0);
-  const lowCount = list.filter((s) => stockAlertsEnabled && s.uses_total > 0 && (s.min_stock > 0 ? s.stock <= s.min_stock : s.stock / s.uses_total < 0.2)).length;
+  const safeList = Array.isArray(list) ? list : [];
+  const totalValue = safeList.reduce((a, s) => a + (Number(s.stock) || 0) * unitCost(s), 0);
+  const lowCount = safeList.filter((s) => stockAlertsEnabled && Number(s.uses_total) > 0 && (Number(s.min_stock) > 0 ? Number(s.stock) <= Number(s.min_stock) : Number(s.stock) / Math.max(1, Number(s.uses_total)) < 0.2)).length;
 
   return (
     <View style={S.screen}>
@@ -77,7 +90,7 @@ export default function Supplies() {
         </View>
       )}
       <FlatList
-        data={list}
+        data={safeList}
         keyExtractor={(s) => String(s.id)}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
         renderItem={({ item }) => {

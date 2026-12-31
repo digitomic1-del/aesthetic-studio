@@ -9,6 +9,7 @@ import { S, Btn, Field } from './ui';
 import { fetchActivePlans, createMembershipCheckout, planPeriodLabel, MembershipPlan } from './membership';
 import { PLAN_LIMIT_TITLES, getPlanLimitDesc } from './components/PlanLimitModal';
 import { money } from './utils';
+import { createRealtimeChannel } from './realtime';
 
 export type ReceptionMode = 'owner' | 'reception';
 
@@ -97,11 +98,11 @@ const cacheKey = (uid: string) => `@aesthetic_entitlements_${uid}`;
 
 function mapPinError(code: string | undefined, fallback: string | undefined): string {
   if (fallback) return fallback;
-  if (code === 'invalid_pin_format') return 'El PIN debe tener entre 4 y 6 dígitos numéricos.';
-  if (code === 'pin_locked') return 'Demasiados intentos fallidos. Esperá 30 segundos y volvé a intentar.';
+  if (code === 'invalid_pin_format') return 'El PIN debe tener entre 4 y 6 dÃ­gitos numÃ©ricos.';
+  if (code === 'pin_locked') return 'Demasiados intentos fallidos. EsperÃ¡ 30 segundos y volvÃ© a intentar.';
   if (code === 'wrong_current_pin') return 'El PIN actual ingresado no es correcto.';
-  if (code === 'unauthorized') return 'Tu sesión no está activa. Ingresá de nuevo.';
-  return 'No se pudo completar la operación con el PIN.';
+  if (code === 'unauthorized') return 'Tu sesiÃ³n no estÃ¡ activa. IngresÃ¡ de nuevo.';
+  return 'No se pudo completar la operaciÃ³n con el PIN.';
 }
 
 function UpgradeDialog({ resource, onClose }: { resource: string | null; onClose: () => void }) {
@@ -130,7 +131,7 @@ function UpgradeDialog({ resource, onClose }: { resource: string | null; onClose
     try {
       await createMembershipCheckout(type, p.code);
     } catch (e: any) {
-      showMsg('No se pudo iniciar el pago', e?.message || 'Revisá tu conexión e intentá de nuevo.');
+      showMsg('No se pudo iniciar el pago', e?.message || 'RevisÃ¡ tu conexiÃ³n e intentÃ¡ de nuevo.');
     } finally {
       setBusyKey('');
     }
@@ -139,8 +140,8 @@ function UpgradeDialog({ resource, onClose }: { resource: string | null; onClose
   const featuresOf = (p: MembershipPlan): string[] => {
     const out: string[] = [];
     if (p.online_booking_enabled) out.push('Turnos online');
-    if (p.staff_roles_enabled || (p.max_staff || 1) > 1) out.push(`Equipo (${p.max_staff || 1} prof.) y Recepción`);
-    if (p.technical_sheets_enabled) out.push('Ficha técnica');
+    if (p.staff_roles_enabled || (p.max_staff || 1) > 1) out.push(`Equipo (${p.max_staff || 1} prof.) y RecepciÃ³n`);
+    if (p.technical_sheets_enabled) out.push('Ficha tÃ©cnica');
     if (p.digital_consents_enabled) out.push('Consentimientos');
     if (p.gift_cards_enabled) out.push('Gift Cards');
     if (p.session_packages_enabled) out.push('Paquetes');
@@ -157,7 +158,7 @@ function UpgradeDialog({ resource, onClose }: { resource: string | null; onClose
         <View style={[S.card, { maxHeight: '90%', paddingBottom: 12 }]}>
           <View style={[S.row, { gap: 10, marginBottom: 8 }]}>
             <Sparkles size={22} color={C.accent} />
-            <Text style={[S.title, { fontSize: 17, flex: 1 }]}>{PLAN_LIMIT_TITLES[resource || ''] || 'Mejorá tu plan'}</Text>
+            <Text style={[S.title, { fontSize: 17, flex: 1 }]}>{PLAN_LIMIT_TITLES[resource || ''] || 'MejorÃ¡ tu plan'}</Text>
           </View>
           <Text style={[S.sub, { lineHeight: 19, marginBottom: 12 }]}>{getPlanLimitDesc(resource || '', 0)}</Text>
           {loading ? (
@@ -181,12 +182,12 @@ function UpgradeDialog({ resource, onClose }: { resource: string | null; onClose
                       <Text style={S.title}>{p.name}{current ? ' (actual)' : ''}</Text>
                       <Text style={S.amount}>{money(p.price)}</Text>
                     </View>
-                    <Text style={[S.small, { marginTop: 2 }]}>{planPeriodLabel(p)} · hasta {p.max_staff || 1} profesionales · {p.max_devices} dispositivo{p.max_devices === 1 ? '' : 's'}</Text>
-                    <Text style={[S.small, { marginTop: 6, color: C.text }]}>{featuresOf(p).join(' · ') || 'Plan base'}</Text>
+                    <Text style={[S.small, { marginTop: 2 }]}>{planPeriodLabel(p)} Â· hasta {p.max_staff || 1} profesionales Â· {p.max_devices} dispositivo{p.max_devices === 1 ? '' : 's'}</Text>
+                    <Text style={[S.small, { marginTop: 6, color: C.text }]}>{featuresOf(p).join(' Â· ') || 'Plan base'}</Text>
                     {!current ? (
                       <View style={{ marginTop: 10, gap: 8 }}>
                         <Btn title={busyKey === `one_time:${p.code}` ? 'Abriendo pago...' : `Pagar ${money(p.price)} (${planPeriodLabel(p)})`} onPress={() => void pay('one_time', p)} disabled={!!busyKey} />
-                        <Btn kind="ghost" title={busyKey === `recurring:${p.code}` ? 'Abriendo débito automático...' : 'Suscribirme con débito automático'} onPress={() => void pay('recurring', p)} disabled={!!busyKey} />
+                        <Btn kind="ghost" title={busyKey === `recurring:${p.code}` ? 'Abriendo dÃ©bito automÃ¡tico...' : 'Suscribirme con dÃ©bito automÃ¡tico'} onPress={() => void pay('recurring', p)} disabled={!!busyKey} />
                       </View>
                     ) : null}
                   </View>
@@ -207,7 +208,7 @@ export function ModuleGateCard({ resource, title, description, style }: { resour
     <View style={[S.card, { marginHorizontal: 20, marginTop: 10, borderColor: C.accent }, style]}>
       <View style={[S.row, { gap: 8, marginBottom: 8 }]}>
         <Lock size={18} color={C.accent} />
-        <Text style={[S.title, { flex: 1 }]}>{title || PLAN_LIMIT_TITLES[resource] || 'Módulo no incluido'}</Text>
+        <Text style={[S.title, { flex: 1 }]}>{title || PLAN_LIMIT_TITLES[resource] || 'MÃ³dulo no incluido'}</Text>
       </View>
       <Text style={[S.sub, { lineHeight: 19 }]}>{description || getPlanLimitDesc(resource, 0)}</Text>
       {planName ? <Text style={[S.small, { marginTop: 8 }]}>Plan actual: {planName}</Text> : null}
@@ -279,22 +280,22 @@ export function PlanFeaturesProvider({ children }: { children: ReactNode }) {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const scheduleRefresh = () => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { void refresh(); }, 350);
+      timer = setTimeout(() => { void refresh().catch((err) => console.warn('[entitlements] refresh realtime fallÃ³:', err instanceof Error ? err.message : String(err))); }, 350);
     };
-    const chPlans = supabase.channel(`entitlements-plans-${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_plans' }, scheduleRefresh)
-      .subscribe();
-    const chMem = supabase.channel(`entitlements-membership-${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_memberships', filter: `user_id=eq.${userId}` }, scheduleRefresh)
-      .subscribe();
-    const appSub = AppState.addEventListener('change', (s) => { if (s === 'active') void refresh(); });
-    const poll = setInterval(() => { void refresh(); }, 60000);
+    const offPlans = createRealtimeChannel(`entitlements-plans-${userId}`, (ch) =>
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'app_plans' }, scheduleRefresh)
+    );
+    const offMem = createRealtimeChannel(`entitlements-membership-${userId}`, (ch) =>
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'app_memberships', filter: `user_id=eq.${userId}` }, scheduleRefresh)
+    );
+    const appSub = AppState.addEventListener('change', (s) => { if (s === 'active') void refresh().catch((err) => console.warn('[entitlements] refresh app active fallÃ³:', err instanceof Error ? err.message : String(err))); });
+    const poll = setInterval(() => { void refresh().catch((err) => console.warn('[entitlements] refresh poll fallÃ³:', err instanceof Error ? err.message : String(err))); }, 60000);
     return () => {
       if (timer) clearTimeout(timer);
       clearInterval(poll);
-      appSub.remove();
-      void supabase.removeChannel(chPlans);
-      void supabase.removeChannel(chMem);
+      try { appSub.remove(); } catch {}
+      try { offPlans?.(); } catch (err) { console.warn('[entitlements] cleanup plans realtime fallÃ³:', err instanceof Error ? err.message : String(err)); }
+      try { offMem?.(); } catch (err) { console.warn('[entitlements] cleanup membership realtime fallÃ³:', err instanceof Error ? err.message : String(err)); }
     };
   }, [userId, refresh]);
 
@@ -355,7 +356,7 @@ export function PlanFeaturesProvider({ children }: { children: ReactNode }) {
         p_current_pin: currentPin.trim() ? currentPin.trim() : null,
         p_new_pin: newPin.trim(),
       });
-      if (error) return { ok: false, message: error.message || 'Sin conexión con el servidor.' };
+      if (error) return { ok: false, message: error.message || 'Sin conexiÃ³n con el servidor.' };
       const res = data as any;
       if (res && res.ok === true) {
         await refresh();
@@ -388,7 +389,7 @@ export function PlanFeaturesProvider({ children }: { children: ReactNode }) {
     if (pinBusy || !pinDialog) return;
     setPinError('');
     if (pinDialog === 'exit') {
-      if (!/^\d{4,6}$/.test(pinNext.trim())) { setPinError('Ingresá el PIN de 4 a 6 dígitos.'); return; }
+      if (!/^\d{4,6}$/.test(pinNext.trim())) { setPinError('IngresÃ¡ el PIN de 4 a 6 dÃ­gitos.'); return; }
       setPinBusy(true);
       const ok = await verifyOwnerPin(pinNext);
       setPinBusy(false);
@@ -397,15 +398,15 @@ export function PlanFeaturesProvider({ children }: { children: ReactNode }) {
         setPinDialog(null);
         setPinNext('');
       } else {
-        setPinError('PIN incorrecto. Por seguridad, después de 5 intentos fallidos se bloquea por 30 segundos.');
+        setPinError('PIN incorrecto. Por seguridad, despuÃ©s de 5 intentos fallidos se bloquea por 30 segundos.');
         void refresh();
       }
       return;
     }
     const next = pinNext.trim();
-    if (!/^\d{4,6}$/.test(next)) { setPinError('El PIN nuevo debe tener entre 4 y 6 dígitos numéricos.'); return; }
-    if (next !== pinConfirm.trim()) { setPinError('La confirmación del PIN no coincide.'); return; }
-    if (pinDialog === 'change' && !pinCurrent.trim()) { setPinError('Ingresá tu PIN actual para cambiarlo.'); return; }
+    if (!/^\d{4,6}$/.test(next)) { setPinError('El PIN nuevo debe tener entre 4 y 6 dÃ­gitos numÃ©ricos.'); return; }
+    if (next !== pinConfirm.trim()) { setPinError('La confirmaciÃ³n del PIN no coincide.'); return; }
+    if (pinDialog === 'change' && !pinCurrent.trim()) { setPinError('IngresÃ¡ tu PIN actual para cambiarlo.'); return; }
     setPinBusy(true);
     const r = await saveOwnerPin(pinCurrent, next);
     setPinBusy(false);
@@ -416,7 +417,7 @@ export function PlanFeaturesProvider({ children }: { children: ReactNode }) {
       pendingEnterRef.current = false;
       applyMode('reception');
     } else {
-      showMsg('PIN guardado', 'El PIN del Dueño quedó protegido de forma segura (bcrypt).');
+      showMsg('PIN guardado', 'El PIN del DueÃ±o quedÃ³ protegido de forma segura (bcrypt).');
     }
   };
 
@@ -465,21 +466,21 @@ export function PlanFeaturesProvider({ children }: { children: ReactNode }) {
             <View style={[S.row, { gap: 10, marginBottom: 8 }]}>
               {pinDialog === 'exit' ? <Lock size={22} color={C.accent} /> : <ShieldCheck size={22} color={C.accent} />}
               <Text style={[S.title, { fontSize: 17, flex: 1 }]}>
-                {pinDialog === 'exit' ? 'Volver a Modo Dueño' : pinDialog === 'change' ? 'Cambiar PIN del Dueño' : 'Configurar PIN del Dueño'}
+                {pinDialog === 'exit' ? 'Volver a Modo DueÃ±o' : pinDialog === 'change' ? 'Cambiar PIN del DueÃ±o' : 'Configurar PIN del DueÃ±o'}
               </Text>
             </View>
             {pinDialog === 'exit' ? (
               <>
-                <Text style={[S.sub, { marginBottom: 12, lineHeight: 19 }]}>Ingresá el PIN del Dueño para volver a ver balances, costos, comisiones y configuración.</Text>
-                <Field label="PIN del Dueño" value={pinNext} onChangeText={setPinNext} keyboardType="number-pad" secureTextEntry maxLength={6} autoFocus />
+                <Text style={[S.sub, { marginBottom: 12, lineHeight: 19 }]}>IngresÃ¡ el PIN del DueÃ±o para volver a ver balances, costos, comisiones y configuraciÃ³n.</Text>
+                <Field label="PIN del DueÃ±o" value={pinNext} onChangeText={setPinNext} keyboardType="number-pad" secureTextEntry maxLength={6} autoFocus />
                 {pinError ? <Text style={{ color: C.danger, marginBottom: 10, fontSize: 13 }}>{pinError}</Text> : null}
-                <Btn title={pinBusy ? 'Verificando...' : 'Desbloquear Modo Dueño'} onPress={() => void submitPinDialog()} disabled={pinBusy} />
+                <Btn title={pinBusy ? 'Verificando...' : 'Desbloquear Modo DueÃ±o'} onPress={() => void submitPinDialog()} disabled={pinBusy} />
                 <Btn kind="ghost" title="Cancelar" onPress={closePinDialog} disabled={pinBusy} style={{ marginTop: 8 }} />
                 <View style={{ borderTopWidth: 1, borderTopColor: C.border, marginTop: 14, paddingTop: 12 }}>
                   <Text style={[S.small, { lineHeight: 18, marginBottom: 8 }]}>
-                    ¿Olvidaste el PIN? Si sos el Dueño, cerrá sesión e ingresá de nuevo con tu cuenta (Google o email). Por seguridad volverás en Modo Dueño y podrás definir un PIN nuevo desde Ajustes.
+                    Â¿Olvidaste el PIN? Si sos el DueÃ±o, cerrÃ¡ sesiÃ³n e ingresÃ¡ de nuevo con tu cuenta (Google o email). Por seguridad volverÃ¡s en Modo DueÃ±o y podrÃ¡s definir un PIN nuevo desde Ajustes.
                   </Text>
-                  <Btn kind="ghost" title="Cerrar sesión (recuperación del Dueño)" disabled={pinBusy} onPress={async () => {
+                  <Btn kind="ghost" title="Cerrar sesiÃ³n (recuperaciÃ³n del DueÃ±o)" disabled={pinBusy} onPress={async () => {
                     setPinDialog(null);
                     await clearReceptionOnSignOut();
                     await auth.signOut();
@@ -490,13 +491,13 @@ export function PlanFeaturesProvider({ children }: { children: ReactNode }) {
               <>
                 <Text style={[S.sub, { marginBottom: 12, lineHeight: 19 }]}>
                   {pinDialog === 'change'
-                    ? 'Para cambiar el PIN necesitás ingresar el actual. Solo el Dueño conoce este PIN.'
-                    : 'Este PIN protege el regreso a Modo Dueño desde Recepción. No se guarda en el teléfono: se verifica cifrado con bcrypt en el servidor.'}
+                    ? 'Para cambiar el PIN necesitÃ¡s ingresar el actual. Solo el DueÃ±o conoce este PIN.'
+                    : 'Este PIN protege el regreso a Modo DueÃ±o desde RecepciÃ³n. No se guarda en el telÃ©fono: se verifica cifrado con bcrypt en el servidor.'}
                 </Text>
                 {pinDialog === 'change' || (pinDialog === 'create' && hasOwnerPin) ? (
                   <Field label="PIN actual" value={pinCurrent} onChangeText={setPinCurrent} keyboardType="number-pad" secureTextEntry maxLength={6} />
                 ) : null}
-                <Field label="Nuevo PIN (4 a 6 dígitos)" value={pinNext} onChangeText={setPinNext} keyboardType="number-pad" secureTextEntry maxLength={6} />
+                <Field label="Nuevo PIN (4 a 6 dÃ­gitos)" value={pinNext} onChangeText={setPinNext} keyboardType="number-pad" secureTextEntry maxLength={6} />
                 <Field label="Repetir nuevo PIN" value={pinConfirm} onChangeText={setPinConfirm} keyboardType="number-pad" secureTextEntry maxLength={6} />
                 {pinError ? <Text style={{ color: C.danger, marginBottom: 10, fontSize: 13 }}>{pinError}</Text> : null}
                 <Btn title={pinBusy ? 'Guardando...' : 'Guardar PIN'} onPress={() => void submitPinDialog()} disabled={pinBusy} />
@@ -510,3 +511,4 @@ export function PlanFeaturesProvider({ children }: { children: ReactNode }) {
     </PlanFeaturesCtx.Provider>
   );
 }
+
