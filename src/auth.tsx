@@ -337,7 +337,8 @@ function Centered({ children }: { children: ReactNode }) {
 
 function BlockedAccess({ detail }: { detail?: string }) {
   const { access, refreshAccess, signOut, refreshMembership, membership } = useContext(AuthCtx);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busyType, setBusyType] = useState<'one_time' | 'recurring' | null>(null);
+  const busyRef = useRef(false);
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansError, setPlansError] = useState('');
@@ -363,6 +364,14 @@ function BlockedAccess({ detail }: { detail?: string }) {
   useEffect(() => {
     if (!canPay) return;
     let alive = true;
+    const base = (PANEL_URL || "").replace(/\/$/, "");
+    if (base) {
+      try {
+        const ctrl = new AbortController();
+        const tId = setTimeout(() => ctrl.abort(), 4000);
+        fetch(`${base}/api/app/checkout`, { method: "OPTIONS", signal: ctrl.signal }).catch(() => {}).finally(() => clearTimeout(tId));
+      } catch {}
+    }
     void (async () => {
       setPlansLoading(true);
       setPlansError('');
@@ -389,16 +398,19 @@ function BlockedAccess({ detail }: { detail?: string }) {
 
   const selectedPlan = (Array.isArray(plans) ? plans : []).find((p) => p && p.code === selected) || null;
   const pay = async (type: 'one_time' | 'recurring') => {
+    if (busyRef.current) return;
+    if (!selectedPlan) return notifyAuth('Elegí un plan', 'Seleccioná una membresía antes de pagar.');
+    busyRef.current = true;
+    setBusyType(type);
     try {
-      if (!selectedPlan) return notifyAuth('Elegí un plan', 'Seleccioná una membresía antes de pagar.');
-      setBusy(`${type}:${selectedPlan.code}`);
       await createMembershipCheckout(type, selectedPlan.code, coupon);
       await refreshMembership();
     } catch (e: any) {
       console.warn('[paywall.checkout error]', e);
       notifyAuth('Aviso de pago', e?.message || 'No se pudo iniciar el pago. Intentá de nuevo.');
     } finally {
-      setBusy(null);
+      busyRef.current = false;
+      setBusyType(null);
     }
   };
   const expiresLabel = (() => {
@@ -468,8 +480,21 @@ function BlockedAccess({ detail }: { detail?: string }) {
           />
           {selectedPlan ? (
             <>
-              <Btn title={busy === `one_time:${selectedPlan.code}` ? 'Abriendo pago...' : `Pagar ${selectedPlan.name} (${planPeriodLabel(selectedPlan)})`} onPress={() => void pay('one_time')} disabled={!!busy} style={{ marginTop: 8, alignSelf: 'stretch' }} />
-              <Btn kind="ghost" title={busy === `recurring:${selectedPlan.code}` ? 'Abriendo débito automático...' : `Suscribirme a ${selectedPlan.name} (débito automático)`} onPress={() => void pay('recurring')} disabled={!!busy} style={{ marginTop: 10, alignSelf: 'stretch' }} />
+              <Btn
+                title={busyType === 'one_time' ? 'Conectando con Mercado Pago...' : `Pagar ${selectedPlan.name} (${planPeriodLabel(selectedPlan)})`}
+                icon={busyType === 'one_time' ? <ActivityIndicator size="small" color="#fff" /> : undefined}
+                onPress={() => void pay('one_time')}
+                disabled={!!busyType}
+                style={{ marginTop: 8, alignSelf: 'stretch' }}
+              />
+              <Btn
+                kind="ghost"
+                title={busyType === 'recurring' ? 'Conectando con Mercado Pago...' : `Suscribirme a ${selectedPlan.name} (débito automático)`}
+                icon={busyType === 'recurring' ? <ActivityIndicator size="small" color={C.text} /> : undefined}
+                onPress={() => void pay('recurring')}
+                disabled={!!busyType}
+                style={{ marginTop: 10, alignSelf: 'stretch' }}
+              />
             </>
           ) : null}
         </View>

@@ -37,7 +37,7 @@ type GiftCardRow = {
   created_at: string;
 };
 
-const DEFAULT_CONSENT_TEXT = 'Consentimiento informado para tratamiento estÃ©tico. La clienta declara haber informado alergias, medicaciÃ³n y condiciones de salud relevantes, comprende el procedimiento indicado, sus cuidados posteriores y posibles efectos esperables, y acepta su realizaciÃ³n de forma libre y voluntaria.';
+const DEFAULT_CONSENT_TEXT = 'Consentimiento informado para tratamiento estético. La clienta declara haber informado alergias, medicación y condiciones de salud relevantes, comprende el procedimiento indicado, sus cuidados posteriores y posibles efectos esperables, y acepta su realización de forma libre y voluntaria.';
 
 const newGiftCode = () => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -83,8 +83,8 @@ function ClientForm({ client, visible, onClose }: { client: Client | null; visib
       }
     >
       <Field label="Nombre" value={name} onChangeText={setName} />
-      <Field label="TelÃ©fono / WhatsApp" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-      <Field label="Notas tÃ©cnicas (alergias, tipo de uÃ±a, preferencias)" value={notes} onChangeText={setNotes} multiline />
+      <Field label="Teléfono / WhatsApp" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+      <Field label="Notas técnicas (alergias, tipo de uña, preferencias)" value={notes} onChangeText={setNotes} multiline />
     </Sheet>
   );
 }
@@ -130,7 +130,7 @@ async function resolveTechPhoto(path: string | null): Promise<string | null> {
 async function syncTechProfile(owner: string, clientId: number, clientName: string, allergies: string, notes: string) {
   await saveClientTechProfile({ clientId, allergies_warnings: allergies, technical_notes: notes });
   const { data: existing } = await supabase.from('client_technical_records')
-    .select('id').eq('owner', owner).eq('client_id', String(clientId)).eq('service_name', 'Ficha tÃ©cnica').maybeSingle();
+    .select('id').eq('owner', owner).eq('client_id', String(clientId)).eq('service_name', 'Ficha técnica').maybeSingle();
   if (existing?.id) {
     await supabase.from('client_technical_records')
       .update({ client_name: clientName, allergies_warnings: allergies, technical_notes: notes, session_date: new Date().toISOString() })
@@ -140,7 +140,7 @@ async function syncTechProfile(owner: string, clientId: number, clientName: stri
       owner,
       client_id: String(clientId),
       client_name: clientName,
-      service_name: 'Ficha tÃ©cnica',
+      service_name: 'Ficha técnica',
       allergies_warnings: allergies,
       technical_notes: notes,
     });
@@ -171,7 +171,7 @@ async function syncTechRecords(owner: string, clientId: number) {
   if (!remote?.length) return;
   const current = await listClientTechSessions(clientId);
   for (const r of remote as any[]) {
-    if (r.service_name === 'Ficha tÃ©cnica') {
+    if (r.service_name === 'Ficha técnica') {
       await saveClientTechProfile({
         clientId,
         allergies_warnings: String(r.allergies_warnings || ''),
@@ -271,7 +271,7 @@ export default function Clients() {
     let alive = true;
     listClients(q)
       .then((rows) => { if (alive) setList(Array.isArray(rows) ? rows : []); })
-      .catch((err) => { console.warn('[clients] listClients fallÃ³:', err instanceof Error ? err.message : String(err)); if (alive) setList([]); });
+      .catch((err) => { console.warn('[clients] listClients falló:', err instanceof Error ? err.message : String(err)); if (alive) setList([]); });
     return () => { alive = false; };
   }, [q, tick]);
 
@@ -284,14 +284,14 @@ export default function Clients() {
     }
     listJobs(pid)
       .then((rows) => { if (alive) setJobs(Array.isArray(rows) ? rows : []); })
-      .catch((err) => { console.warn('[clients] listJobs fallÃ³:', err instanceof Error ? err.message : String(err)); if (alive) setJobs([]); });
+      .catch((err) => { console.warn('[clients] listJobs falló:', err instanceof Error ? err.message : String(err)); if (alive) setJobs([]); });
     listClients()
       .then((all) => {
         if (!alive) return;
         const fresh = (Array.isArray(all) ? all : []).find((c) => c.id === pid);
         if (fresh) setProfile((prev) => (prev && prev.id === pid ? fresh : prev));
       })
-      .catch((err) => { console.warn('[clients] refrescar perfil fallÃ³:', err instanceof Error ? err.message : String(err)); });
+      .catch((err) => { console.warn('[clients] refrescar perfil falló:', err instanceof Error ? err.message : String(err)); });
     const reload = async () => {
       try {
         const [p, rows, pkgs] = await Promise.all([getClientTechProfile(pid), listClientTechSessions(pid), listClientPackages(pid)]);
@@ -301,7 +301,7 @@ export default function Clients() {
         setSessions(Array.isArray(rows) ? rows : []);
         setPackages(Array.isArray(pkgs) ? pkgs : []);
       } catch (err) {
-        console.warn('[clients] reload ficha fallÃ³:', err instanceof Error ? err.message : String(err));
+        console.warn('[clients] reload ficha falló:', err instanceof Error ? err.message : String(err));
         if (alive) { setSessions((prev) => Array.isArray(prev) ? prev : []); setPackages((prev) => Array.isArray(prev) ? prev : []); }
       }
     };
@@ -309,7 +309,7 @@ export default function Clients() {
     if (auth.profile?.id) {
       void Promise.all([syncTechRecords(auth.profile.id, pid), syncClientPackages(auth.profile.id, pid)])
         .then(() => { if (alive) void reload(); })
-        .catch((err) => { console.warn('[clients] sync cloud ficha fallÃ³:', err instanceof Error ? err.message : String(err)); });
+        .catch((err) => { console.warn('[clients] sync cloud ficha falló:', err instanceof Error ? err.message : String(err)); });
     }
     return () => { alive = false; };
   }, [profile?.id, auth.profile?.id, tick]);
@@ -327,7 +327,7 @@ export default function Clients() {
         .order('signed_at', { ascending: false }).limit(50)
         .then(({ data, error }) => {
           if (!alive) return;
-          if (error) { console.warn('[clients] cargar consentimientos fallÃ³:', error.message); return; }
+          if (error) { console.warn('[clients] cargar consentimientos falló:', error.message); return; }
           setConsents(Array.isArray(data) ? (data as ConsentRow[]) : []);
         });
     };
@@ -335,7 +335,7 @@ export default function Clients() {
     const off = createRealtimeChannel(`consents-${owner}-${profileId}`, (ch) =>
       ch.on('postgres_changes', { event: '*', schema: 'public', table: 'client_consents', filter: `owner=eq.${owner}` }, () => { if (alive) load(); })
     );
-    return () => { alive = false; try { off?.(); } catch (err) { console.warn('[clients] cleanup consents realtime fallÃ³:', err instanceof Error ? err.message : String(err)); } };
+    return () => { alive = false; try { off?.(); } catch (err) { console.warn('[clients] cleanup consents realtime falló:', err instanceof Error ? err.message : String(err)); } };
   }, [auth.profile?.id, profileId, tab, pf.digitalConsentsEnabled]);
 
   useEffect(() => {
@@ -348,7 +348,7 @@ export default function Clients() {
         .eq('owner', owner).order('created_at', { ascending: false }).limit(100)
         .then(({ data, error }) => {
           if (!alive) return;
-          if (error) { console.warn('[clients] cargar gift cards fallÃ³:', error.message); return; }
+          if (error) { console.warn('[clients] cargar gift cards falló:', error.message); return; }
           setGiftCards(Array.isArray(data) ? (data as GiftCardRow[]) : []);
         });
     };
@@ -356,7 +356,7 @@ export default function Clients() {
     const off = createRealtimeChannel(`giftcards-${owner}`, (ch) =>
       ch.on('postgres_changes', { event: '*', schema: 'public', table: 'gift_cards', filter: `owner=eq.${owner}` }, () => { if (alive) load(); })
     );
-    return () => { alive = false; try { off?.(); } catch (err) { console.warn('[clients] cleanup giftcards realtime fallÃ³:', err instanceof Error ? err.message : String(err)); } };
+    return () => { alive = false; try { off?.(); } catch (err) { console.warn('[clients] cleanup giftcards realtime falló:', err instanceof Error ? err.message : String(err)); } };
   }, [auth.profile?.id, profileId, tab, pf.giftCardsEnabled]);
 
   const openProfile = (c: Client | null) => {
@@ -373,9 +373,9 @@ export default function Clients() {
     const owner = auth.profile?.id;
     if (!profile || !owner || consentBusy) return;
     setConsentMsg(null);
-    if (!consentService.trim()) { setConsentMsg({ ok: false, text: 'IndicÃ¡ el servicio o tratamiento al que aplica el consentimiento.' }); return; }
+    if (!consentService.trim()) { setConsentMsg({ ok: false, text: 'Indicá el servicio o tratamiento al que aplica el consentimiento.' }); return; }
     if (consentText.trim().length < 20) { setConsentMsg({ ok: false, text: 'El texto del consentimiento es demasiado breve.' }); return; }
-    if (!consentAccepted) { setConsentMsg({ ok: false, text: 'ConfirmÃ¡ que la clienta leyÃ³ y aceptÃ³ el consentimiento.' }); return; }
+    if (!consentAccepted) { setConsentMsg({ ok: false, text: 'Confirmá que la clienta leyó y aceptó el consentimiento.' }); return; }
     setConsentBusy(true);
     try {
       const { error } = await supabase.from('client_consents').insert({
@@ -399,7 +399,7 @@ export default function Clients() {
     if (!profile || !owner || gcBusy) return;
     setGcMsg(null);
     const amount = num(gcAmount);
-    if (amount <= 0) { setGcMsg({ ok: false, text: 'IngresÃ¡ un importe mayor a 0.' }); return; }
+    if (amount <= 0) { setGcMsg({ ok: false, text: 'Ingresá un importe mayor a 0.' }); return; }
     setGcBusy(true);
     try {
       let lastErr: any = null;
@@ -416,7 +416,7 @@ export default function Clients() {
       }
       if (lastErr) throw lastErr;
       setGcAmount(''); setGcSender('');
-      setGcMsg({ ok: true, text: `Gift Card emitida. CÃ³digo: ${createdCode} (${money(amount)}).` });
+      setGcMsg({ ok: true, text: `Gift Card emitida. Código: ${createdCode} (${money(amount)}).` });
     } catch (e: any) {
       setGcMsg({ ok: false, text: e?.message || 'No se pudo emitir la Gift Card.' });
     } finally {
@@ -429,10 +429,10 @@ export default function Clients() {
     if (!owner || gcBusy || card.is_redeemed) return;
     setGcMsg(null);
     if (isExpiredIso(card.expires_at)) {
-      setGcMsg({ ok: false, text: 'Esta Gift Card estÃ¡ vencida y no puede canjearse.' });
+      setGcMsg({ ok: false, text: 'Esta Gift Card está vencida y no puede canjearse.' });
       return;
     }
-    const okConfirm = await confirmCross('Canjear Gift Card', `Â¿ConfirmÃ¡s el canje de la tarjeta ${card.code} por ${money(Number(card.amount))}? Esta acciÃ³n no se puede deshacer.`);
+    const okConfirm = await confirmCross('Canjear Gift Card', `¿Confirmás el canje de la tarjeta ${card.code} por ${money(Number(card.amount))}? Esta acción no se puede deshacer.`);
     if (!okConfirm) return;
     setGcBusy(true);
     try {
@@ -444,7 +444,7 @@ export default function Clients() {
       if (!data || data.length === 0) {
         setGcMsg({ ok: false, text: 'La tarjeta ya fue canjeada desde otro dispositivo.' });
       } else {
-        setGcMsg({ ok: true, text: `Gift Card ${card.code} canjeada por ${money(Number(card.amount))}. AplicÃ¡ ese saldo como forma de pago al cobrar el turno.` });
+        setGcMsg({ ok: true, text: `Gift Card ${card.code} canjeada por ${money(Number(card.amount))}. Aplicá ese saldo como forma de pago al cobrar el turno.` });
       }
     } catch (e: any) {
       setGcMsg({ ok: false, text: e?.message || 'No se pudo canjear la Gift Card.' });
@@ -460,9 +460,9 @@ export default function Clients() {
     try {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
-      if (!token) { setAiMsg('Tu sesiÃ³n venciÃ³. VolvÃ© a ingresar para usar el Asistente IA.'); return; }
+      if (!token) { setAiMsg('Tu sesión venció. Volvé a ingresar para usar el Asistente IA.'); return; }
       const promptParts = [
-        `Servicio: ${sessService.trim() || 'tratamiento estÃ©tico'}`,
+        `Servicio: ${sessService.trim() || 'tratamiento estético'}`,
         techAllergies.trim() ? `Alergias/advertencias: ${techAllergies.trim()}` : '',
         sessNotes.trim() ? `Notas previas: ${sessNotes.trim()}` : '',
       ].filter(Boolean);
@@ -474,14 +474,14 @@ export default function Clients() {
       const j = await res.json().catch(() => ({} as any));
       if (res.status === 403) {
         await pf.refresh();
-        setAiMsg(j?.message || 'El Asistente IA no estÃ¡ incluido en tu plan actual.');
+        setAiMsg(j?.message || 'El Asistente IA no está incluido en tu plan actual.');
         return;
       }
       if (!res.ok || !j?.ok) { setAiMsg(j?.message || 'No se pudo consultar al Asistente IA.'); return; }
       const text = String(j.result || '').trim();
       if (text) {
         setSessNotes((prev) => (prev.trim() ? `${prev.trim()}\n${text}` : text));
-        setAiMsg('Sugerencia agregada a las notas de la sesiÃ³n. Revisala antes de guardar.');
+        setAiMsg('Sugerencia agregada a las notas de la sesión. Revisala antes de guardar.');
       }
     } catch (e: any) {
       setAiMsg(e?.message || 'No se pudo conectar con el Asistente IA.');
@@ -494,7 +494,7 @@ export default function Clients() {
   const spent = valid.reduce((a, j) => a + j.price, 0);
 
   const remove = (client: Client) => {
-    void confirmCross('Eliminar clienta', `Se eliminarÃ¡ "${client.name}". Sus trabajos no se borran, pero quedarÃ¡n sin clienta asignada.`).then(async (ok) => {
+    void confirmCross('Eliminar clienta', `Se eliminará "${client.name}". Sus trabajos no se borran, pero quedarán sin clienta asignada.`).then(async (ok) => {
       if (!ok) return;
       await deleteClient(client.id);
       setProfile(null);
@@ -510,8 +510,8 @@ export default function Clients() {
       const uri = !r.canceled ? r.assets?.[0]?.uri : null;
       if (uri) setter(uri);
     } catch (err) {
-      console.warn('[clients] seleccionar foto fallÃ³:', err instanceof Error ? err.message : String(err));
-      Alert.alert('No se pudo abrir la galerÃ­a', 'IntentÃ¡ de nuevo.');
+      console.warn('[clients] seleccionar foto falló:', err instanceof Error ? err.message : String(err));
+      Alert.alert('No se pudo abrir la galería', 'Intentá de nuevo.');
     }
   };
 
@@ -521,9 +521,9 @@ export default function Clients() {
     try {
       await saveClientTechProfile({ clientId: profile.id, allergies_warnings: techAllergies.trim(), technical_notes: techNotes.trim() });
       if (auth.profile?.id) await syncTechProfile(auth.profile.id, profile.id, profile.name, techAllergies.trim(), techNotes.trim());
-      Alert.alert('Ficha guardada', 'Notas tÃ©cnicas y alertas sincronizadas.');
+      Alert.alert('Ficha guardada', 'Notas técnicas y alertas sincronizadas.');
     } catch (e: any) {
-      Alert.alert('No se pudo guardar', e?.message || 'IntentÃ¡ de nuevo.');
+      Alert.alert('No se pudo guardar', e?.message || 'Intentá de nuevo.');
     } finally {
       setTechSaving(false);
     }
@@ -536,7 +536,7 @@ export default function Clients() {
       await saveClientTechSession({
         clientId: profile.id,
         clientName: profile.name,
-        serviceName: sessService.trim() || 'SesiÃ³n',
+        serviceName: sessService.trim() || 'Sesión',
         sessionDate: new Date(),
         technicalNotes: sessNotes.trim(),
         allergiesWarnings: techAllergies.trim(),
@@ -549,9 +549,9 @@ export default function Clients() {
       setSessNotes('');
       setBeforePhoto(null);
       setAfterPhoto(null);
-      Alert.alert('SesiÃ³n guardada', 'EvoluciÃ³n sincronizada con tu cuenta.');
+      Alert.alert('Sesión guardada', 'Evolución sincronizada con tu cuenta.');
     } catch (e: any) {
-      Alert.alert('No se pudo guardar', e?.message || 'IntentÃ¡ de nuevo.');
+      Alert.alert('No se pudo guardar', e?.message || 'Intentá de nuevo.');
     } finally {
       setSessBusy(false);
     }
@@ -563,7 +563,7 @@ export default function Clients() {
     const count = Math.max(1, Math.floor(Number(pkgSessions.replace(',', '.') || 0)));
     const price = Math.max(0, Number(pkgPrice.replace(',', '.') || 0));
     if (!name || count < 1) {
-      Alert.alert('Datos incompletos', 'IngresÃ¡ el nombre del paquete y la cantidad de sesiones.');
+      Alert.alert('Datos incompletos', 'Ingresá el nombre del paquete y la cantidad de sesiones.');
       return;
     }
     setPkgBusy(true);
@@ -584,7 +584,7 @@ export default function Clients() {
       bump();
       Alert.alert('Paquete guardado', `${count} sesiones disponibles para ${profile.name}.`);
     } catch (e: any) {
-      Alert.alert('No se pudo guardar', e?.message || 'IntentÃ¡ de nuevo.');
+      Alert.alert('No se pudo guardar', e?.message || 'Intentá de nuevo.');
     } finally {
       setPkgBusy(false);
     }
@@ -631,7 +631,7 @@ export default function Clients() {
                   <Text style={{ color: C.text }}>{profile.phone}</Text>
                 </View>
               ) : null}
-              <Text style={S.label}>Notas tÃ©cnicas</Text>
+              <Text style={S.label}>Notas técnicas</Text>
               <Text style={{ color: C.text, lineHeight: 21 }}>{profile.notes || 'Sin notas.'}</Text>
               <Btn kind="ghost" title="Editar ficha" onPress={() => setForm({ open: true, client: profile })} style={{ marginTop: 14 }} />
               {!pf.isReception ? <Btn kind="danger" title="Eliminar clienta" onPress={() => remove(profile)} style={{ marginTop: 10 }} /> : null}
@@ -649,14 +649,14 @@ export default function Clients() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
               <Chip label="Historial" active={tab === 'historial'} onPress={() => setTab('historial')} />
               <Chip label="Paquetes" active={tab === 'paquetes'} onPress={() => setTab('paquetes')} />
-              <Chip label="Ficha tÃ©cnica" active={tab === 'ficha'} onPress={() => setTab('ficha')} />
+              <Chip label="Ficha técnica" active={tab === 'ficha'} onPress={() => setTab('ficha')} />
               <Chip label="Consentimientos" active={tab === 'consentimientos'} onPress={() => setTab('consentimientos')} />
               <Chip label="Gift Cards" active={tab === 'giftcards'} onPress={() => setTab('giftcards')} />
             </View>
             {tab === 'historial' ? (
               <>
                 <Text style={[S.h2, { marginVertical: 8 }]}>Trabajos realizados</Text>
-                {jobs.length ? jobs.map((j) => <JobRow key={j.id} job={j} onPress={() => setDetail(j)} />) : <Text style={S.sub}>TodavÃ­a no tiene trabajos.</Text>}
+                {jobs.length ? jobs.map((j) => <JobRow key={j.id} job={j} onPress={() => setDetail(j)} />) : <Text style={S.sub}>Todavía no tiene trabajos.</Text>}
               </>
             ) : tab === 'paquetes' ? (
               !pf.sessionPackagesEnabled ? <ModuleGateCard resource="session_packages" style={{ marginHorizontal: 0 }} /> : (
@@ -692,35 +692,35 @@ export default function Clients() {
                       </View>
                       <Text style={S.small}>
                         {remaining === 0
-                          ? `Paquete completado Â· ${money(Number(pkg.price_paid || 0))} cobrados`
-                          : `Quedan ${remaining} sesiones Â· ${money(Number(pkg.price_paid || 0))} cobrados`}
+                          ? `Paquete completado · ${money(Number(pkg.price_paid || 0))} cobrados`
+                          : `Quedan ${remaining} sesiones · ${money(Number(pkg.price_paid || 0))} cobrados`}
                       </Text>
                       {remaining > 0 ? (
-                        <Btn kind="ghost" title="Descontar 1 sesiÃ³n" onPress={() => consumeSession(pkg)} style={{ marginTop: 10 }} />
+                        <Btn kind="ghost" title="Descontar 1 sesión" onPress={() => consumeSession(pkg)} style={{ marginTop: 10 }} />
                       ) : null}
                       {!pkg.synced ? <Text style={[S.small, { marginTop: 6, color: C.sub }]}>Pendiente de sincronizar</Text> : null}
                     </View>
                   );
-                }) : <Text style={S.sub}>TodavÃ­a no vendiste paquetes a esta clienta.</Text>}
+                }) : <Text style={S.sub}>Todavía no vendiste paquetes a esta clienta.</Text>}
               </>
               )
             ) : tab === 'ficha' ? (
               !pf.technicalSheetsEnabled ? <ModuleGateCard resource="technical_sheets" style={{ marginHorizontal: 0 }} /> : (
               <>
-                <Text style={[S.h2, { marginVertical: 8 }]}>Ficha tÃ©cnica permanente</Text>
+                <Text style={[S.h2, { marginVertical: 8 }]}>Ficha técnica permanente</Text>
                 <Field label="Alergias / advertencias" value={techAllergies} onChangeText={setTechAllergies} multiline />
-                <Field label="Notas tÃ©cnicas permanentes" value={techNotes} onChangeText={setTechNotes} multiline />
-                <Btn kind="ghost" title={techSaving ? 'Guardando...' : 'Guardar ficha tÃ©cnica'} disabled={techSaving} onPress={saveTechProfile} style={{ marginBottom: 16 }} />
-                <Text style={[S.h2, { marginVertical: 8 }]}>EvoluciÃ³n (antes / despuÃ©s)</Text>
+                <Field label="Notas técnicas permanentes" value={techNotes} onChangeText={setTechNotes} multiline />
+                <Btn kind="ghost" title={techSaving ? 'Guardando...' : 'Guardar ficha técnica'} disabled={techSaving} onPress={saveTechProfile} style={{ marginBottom: 16 }} />
+                <Text style={[S.h2, { marginVertical: 8 }]}>Evolución (antes / después)</Text>
                 <View style={S.card}>
                   <Field label="Servicio" value={sessService} onChangeText={setSessService} placeholder="Ej: extensiones, gelish..." />
                   {pf.aiAssistantEnabled && !pf.isReception ? (
                     <View style={{ marginBottom: 10 }}>
-                      <Btn kind="ghost" title={aiBusy ? 'Consultando Asistente IA...' : 'Sugerir nota tÃ©cnica con IA'} icon={<Sparkles size={16} color={C.accent} />} disabled={aiBusy} onPress={askAiNote} />
+                      <Btn kind="ghost" title={aiBusy ? 'Consultando Asistente IA...' : 'Sugerir nota técnica con IA'} icon={<Sparkles size={16} color={C.accent} />} disabled={aiBusy} onPress={askAiNote} />
                       {aiMsg ? <Text style={[S.small, { marginTop: 6, color: C.accent2 }]}>{aiMsg}</Text> : null}
                     </View>
                   ) : null}
-                  <Field label="Notas de la sesiÃ³n" value={sessNotes} onChangeText={setSessNotes} multiline />
+                  <Field label="Notas de la sesión" value={sessNotes} onChangeText={setSessNotes} multiline />
                   <View style={[S.row, { gap: 10, marginVertical: 10 }]}>
                     <TouchableOpacity style={[S.row, { flex: 1, gap: 6, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: C.border }]} onPress={() => pickPhoto(setBeforePhoto)}>
                       <Camera size={18} color={C.accent} />
@@ -728,7 +728,7 @@ export default function Clients() {
                     </TouchableOpacity>
                     <TouchableOpacity style={[S.row, { flex: 1, gap: 6, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: C.border }]} onPress={() => pickPhoto(setAfterPhoto)}>
                       <ImageIcon size={18} color={C.accent} />
-                      <Text style={{ color: C.text, fontSize: 13 }}>DespuÃ©s</Text>
+                      <Text style={{ color: C.text, fontSize: 13 }}>Después</Text>
                     </TouchableOpacity>
                   </View>
                   {beforePhoto || afterPhoto ? (
@@ -737,12 +737,12 @@ export default function Clients() {
                       {afterPhoto ? <Image source={{ uri: afterPhoto }} style={{ flex: 1, aspectRatio: 1, borderRadius: 10 }} /> : null}
                     </View>
                   ) : null}
-                  <Btn title={sessBusy ? 'Guardando...' : 'Guardar sesiÃ³n'} disabled={sessBusy} onPress={saveSession} />
+                  <Btn title={sessBusy ? 'Guardando...' : 'Guardar sesión'} disabled={sessBusy} onPress={saveSession} />
                 </View>
                 {sessions.length ? sessions.map((s) => (
                   <View key={s.id} style={S.card}>
                     <View style={[S.row, { justifyContent: 'space-between' }]}>
-                      <Text style={S.title}>{s.service_name || 'SesiÃ³n'}</Text>
+                      <Text style={S.title}>{s.service_name || 'Sesión'}</Text>
                       <Text style={S.small}>{fmtDT(s.session_date)}</Text>
                     </View>
                     {s.technical_notes ? <Text style={{ color: C.text, marginTop: 6 }}>{s.technical_notes}</Text> : null}
@@ -752,7 +752,7 @@ export default function Clients() {
                     </View>
                     {!s.synced ? <Text style={[S.small, { marginTop: 6, color: C.sub }]}>Pendiente de sincronizar</Text> : null}
                   </View>
-                )) : <Text style={S.sub}>TodavÃ­a no registraste sesiones de evoluciÃ³n.</Text>}
+                )) : <Text style={S.sub}>Todavía no registraste sesiones de evolución.</Text>}
               </>
               )
             ) : tab === 'consentimientos' ? (
@@ -760,13 +760,13 @@ export default function Clients() {
               <>
                 <Text style={[S.h2, { marginVertical: 8 }]}>Consentimientos informados</Text>
                 <View style={S.card}>
-                  <Field label="Servicio / tratamiento" value={consentService} onChangeText={setConsentService} placeholder="Ej: extensiones de pestaÃ±as, gelish..." />
+                  <Field label="Servicio / tratamiento" value={consentService} onChangeText={setConsentService} placeholder="Ej: extensiones de pestañas, gelish..." />
                   <Field label="Texto del consentimiento" value={consentText} onChangeText={setConsentText} multiline numberOfLines={5} />
                   <TouchableOpacity onPress={() => setConsentAccepted((v) => !v)} style={[S.row, { gap: 8, alignItems: 'center', marginVertical: 10 }]} accessibilityRole="checkbox" accessibilityState={{ checked: consentAccepted }}>
                     <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: C.accent, backgroundColor: consentAccepted ? C.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                       {consentAccepted ? <Text style={{ color: C.bg, fontSize: 13, fontWeight: '700' }}>âœ“</Text> : null}
                     </View>
-                    <Text style={{ color: C.text, flex: 1, fontSize: 13 }}>La clienta leyÃ³ y acepta el consentimiento informado</Text>
+                    <Text style={{ color: C.text, flex: 1, fontSize: 13 }}>La clienta leyó y acepta el consentimiento informado</Text>
                   </TouchableOpacity>
                   {consentMsg ? <Text style={[S.small, { marginBottom: 8, color: consentMsg.ok ? C.ok : C.danger }]}>{consentMsg.text}</Text> : null}
                   <Btn title={consentBusy ? 'Guardando...' : 'Registrar consentimiento'} disabled={consentBusy} onPress={saveConsent} />
@@ -779,7 +779,7 @@ export default function Clients() {
                     </View>
                     {c.consent_text ? <Text style={[S.small, { color: C.text, marginTop: 6, lineHeight: 19 }]}>{c.consent_text}</Text> : null}
                   </View>
-                )) : <Text style={S.sub}>TodavÃ­a no hay consentimientos registrados para esta clienta.</Text>}
+                )) : <Text style={S.sub}>Todavía no hay consentimientos registrados para esta clienta.</Text>}
               </>
               )
             ) : (
@@ -790,13 +790,13 @@ export default function Clients() {
                   <Text style={[S.label, { marginBottom: 8 }]}>Emitir nueva Gift Card</Text>
                   <Field label="Importe ($)" value={gcAmount} onChangeText={setGcAmount} keyboardType="decimal-pad" placeholder="Ej: 15000" />
                   <Field label="Destinataria" value={gcRecipient} onChangeText={setGcRecipient} placeholder={profile.name} />
-                  <Field label="QuiÃ©n la regala (opcional)" value={gcSender} onChangeText={setGcSender} />
+                  <Field label="Quién la regala (opcional)" value={gcSender} onChangeText={setGcSender} />
                   {gcMsg ? <Text style={[S.small, { marginBottom: 8, color: gcMsg.ok ? C.ok : C.danger }]}>{gcMsg.text}</Text> : null}
                   <Btn title={gcBusy ? 'Procesando...' : 'Emitir Gift Card'} disabled={gcBusy} onPress={emitGiftCard} />
                 </View>
                 <View style={[S.row, { paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, gap: 8, marginBottom: 12 }]}>
                   <Search size={16} color={C.sub} />
-                  <TextInput value={gcQuery} onChangeText={setGcQuery} placeholder="Buscar por cÃ³digo, destinataria o remitente" placeholderTextColor={C.sub} style={{ flex: 1, paddingVertical: 12, color: C.text, fontSize: 14 }} />
+                  <TextInput value={gcQuery} onChangeText={setGcQuery} placeholder="Buscar por código, destinataria o remitente" placeholderTextColor={C.sub} style={{ flex: 1, paddingVertical: 12, color: C.text, fontSize: 14 }} />
                 </View>
                 {(() => {
                   const qNorm = gcQuery.trim().toLowerCase();
@@ -816,7 +816,7 @@ export default function Clients() {
                             : expired ? 'Vencida' : 'Disponible para canjear'}
                         </Text>
                         {(g.recipient_name || g.sender_name) ? (
-                          <Text style={[S.small, { marginTop: 4 }]}>{g.recipient_name ? `Para: ${g.recipient_name}` : ''}{g.sender_name ? ` Â· De: ${g.sender_name}` : ''}</Text>
+                          <Text style={[S.small, { marginTop: 4 }]}>{g.recipient_name ? `Para: ${g.recipient_name}` : ''}{g.sender_name ? ` · De: ${g.sender_name}` : ''}</Text>
                         ) : null}
                         {!g.is_redeemed && !expired ? <Btn kind="ghost" title="Canjear Gift Card" disabled={gcBusy} onPress={() => redeemGift(g)} style={{ marginTop: 10 }} /> : null}
                       </View>

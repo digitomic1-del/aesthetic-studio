@@ -58,12 +58,12 @@ export function startPublicServicesSync(ownerId: string | undefined, onChange: (
       (payload: any) => {
         try {
           if (payload.eventType === 'DELETE') {
-            void applyRemote(payload.old as RemoteService, true, ownerId).then(changed).catch((err) => console.warn('[publicServicesSync] delete realtime fallÃ³:', err instanceof Error ? err.message : String(err)));
+            void applyRemote(payload.old as RemoteService, true, ownerId).then(changed).catch((err) => console.warn('[publicServicesSync] delete realtime falló:', err instanceof Error ? err.message : String(err)));
           } else {
-            void applyRemote((payload.new || payload.old) as RemoteService, false, ownerId).then(changed).catch((err) => console.warn('[publicServicesSync] upsert realtime fallÃ³:', err instanceof Error ? err.message : String(err)));
+            void applyRemote((payload.new || payload.old) as RemoteService, false, ownerId).then(changed).catch((err) => console.warn('[publicServicesSync] upsert realtime falló:', err instanceof Error ? err.message : String(err)));
           }
         } catch (err) {
-          console.warn('[publicServicesSync] handler realtime fallÃ³:', err instanceof Error ? err.message : String(err));
+          console.warn('[publicServicesSync] handler realtime falló:', err instanceof Error ? err.message : String(err));
         }
       }
     )
@@ -71,7 +71,7 @@ export function startPublicServicesSync(ownerId: string | undefined, onChange: (
 
   return () => {
     alive = false;
-    try { off?.(); } catch (err) { console.warn('[publicServicesSync] cleanup realtime fallÃ³:', err instanceof Error ? err.message : String(err)); }
+    try { off?.(); } catch (err) { console.warn('[publicServicesSync] cleanup realtime falló:', err instanceof Error ? err.message : String(err)); }
   };
 }
 

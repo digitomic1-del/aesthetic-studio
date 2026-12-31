@@ -99,7 +99,7 @@ export function subscribeMembership(userId: string, onChange: (m: AppMembership)
         const row = (payload.new as AppMembership) || null;
         if (row?.status) onChange(row);
       } catch (err) {
-        console.warn("[membership] onChange realtime fallÃ³:", err instanceof Error ? err.message : String(err));
+        console.warn("[membership] onChange realtime falló:", err instanceof Error ? err.message : String(err));
       }
     })
   );
@@ -145,11 +145,11 @@ export async function fetchActivePlans(): Promise<MembershipPlan[]> {
 
 export function planPeriodLabel(plan: MembershipPlan): string {
   const days = Number(plan.duration_days || 30);
-  if (days === 1) return 'por 1 dia';
-  if (days >= 7 && days < 30) return `por ${days} dias`;
+  if (days === 1) return 'por 1 día';
+  if (days >= 7 && days < 30) return `por ${days} días`;
   if (days >= 80 && days < 170) return 'por trimestre';
   if (days >= 170 && days < 350) return 'por semestre';
-  if (days >= 350 && days < 1000) return 'por anio';
+  if (days >= 350 && days < 1000) return 'por año';
   if (days >= 1000) return 'de por vida';
   return 'por mes';
 }
@@ -160,7 +160,7 @@ export async function createMembershipCheckout(type: "one_time" | "recurring", p
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token || "";
   const appVersion = "1.3.0";
-  if (!token) throw new Error("SesiÃ³n vencida. IniciÃ¡ sesiÃ³n de nuevo.");
+  if (!token) throw new Error("Sesión vencida. Iniciá sesión de nuevo.");
   let res: Response;
   try {
     res = await fetch(`${base}/api/app/checkout`, {

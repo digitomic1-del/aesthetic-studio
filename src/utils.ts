@@ -22,7 +22,7 @@ export const money = (n: number): string => {
 const p = (n: number) => (n < 10 ? '0' + n : String(n));
 export const fmtDate = (iso?: string | null) => {
   const d = new Date(String(iso || ''));
-  if (!Number.isFinite(d.getTime())) return 'â€”';
+  if (!Number.isFinite(d.getTime())) return '—';
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
 export const fmtTime = (iso?: string | null) => {
@@ -32,7 +32,7 @@ export const fmtTime = (iso?: string | null) => {
 };
 export const fmtDT = (iso?: string | null) => {
   const d = new Date(String(iso || ''));
-  if (!Number.isFinite(d.getTime())) return 'â€”';
+  if (!Number.isFinite(d.getTime())) return '—';
   return `${fmtDate(iso)}  ${fmtTime(iso)}`;
 };
 export const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'] as const;
@@ -75,7 +75,7 @@ const monthKey = (iso: string): string | null => {
   return Number.isFinite(d.getTime()) ? `${d.getFullYear()}-${d.getMonth()}` : null;
 };
 
-/** Reparte la cuota de inversiÃ³n trabajo por trabajo, en orden cronolÃ³gico. */
+/** Reparte la cuota de inversión trabajo por trabajo, en orden cronológico. */
 export function allocateQuota(jobs: BJob[], mode: 'priority' | 'percent', target: number, pct: number): BJobQ[] {
   const list = Array.isArray(jobs) ? jobs.filter(Boolean) : [];
   const safeTarget = Math.max(0, safeNumber(target, 0));

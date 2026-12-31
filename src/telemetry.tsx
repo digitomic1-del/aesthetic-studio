@@ -33,7 +33,7 @@ function shortHash(input: string): string {
 function safeText(value: unknown, max = 320): string {
   const text = String(value ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return 'Error inesperado';
-  return text.length > max ? `${text.slice(0, max - 1)}â€¦` : text;
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 function normalizeDiag(err: unknown, fallback = 'Error inesperado'): { message: string; stack: string; code: string } {
@@ -78,7 +78,7 @@ async function getTelemetryPreference(): Promise<boolean> {
     const { data: profile } = await supabase.from('profiles').select('telemetry_enabled').eq('id', user.id).maybeSingle();
     return (profile as any)?.telemetry_enabled !== false;
   } catch (err) {
-    console.warn('[telemetry] no se pudo leer la preferencia de telemetrÃ­a:', err instanceof Error ? err.message : String(err));
+    console.warn('[telemetry] no se pudo leer la preferencia de telemetría:', err instanceof Error ? err.message : String(err));
     return true;
   }
 }
@@ -116,7 +116,7 @@ async function mirrorCrash(kind: Kind, ev: DiagEvent) {
       stack: safeText(ev.stack || '', 8000),
     });
   } catch (err) {
-    console.warn('[telemetry] mirror en crash_logs fallÃ³:', err instanceof Error ? err.message : String(err));
+    console.warn('[telemetry] mirror en crash_logs falló:', err instanceof Error ? err.message : String(err));
   }
 }
 
@@ -126,7 +126,7 @@ async function mirrorAppCommandCrash(kind: Kind, ev: DiagEvent) {
     const { logAppCommandCrash } = await import('./appCommand');
     await logAppCommandCrash(ev.message, ev.stack || '', kind === 'crash' ? 'fatal' : 'error');
   } catch (err) {
-    console.warn('[telemetry] espejo AppCommand fallÃ³:', err instanceof Error ? err.message : String(err));
+    console.warn('[telemetry] espejo AppCommand falló:', err instanceof Error ? err.message : String(err));
   }
 }
 
@@ -152,7 +152,7 @@ async function postNtfy(ev: DiagEvent) {
       body,
     });
   } catch (err) {
-    console.warn('[telemetry] envÃ­o ntfy fallÃ³:', err instanceof Error ? err.message : String(err));
+    console.warn('[telemetry] envío ntfy falló:', err instanceof Error ? err.message : String(err));
   }
 }
 
@@ -196,7 +196,7 @@ export async function flushDiagnostics(force = false) {
     }
   } catch (err) {
     events = [...batch, ...events].slice(-80);
-    console.warn('[telemetry] flushDiagnostics fallÃ³:', err instanceof Error ? err.message : String(err));
+    console.warn('[telemetry] flushDiagnostics falló:', err instanceof Error ? err.message : String(err));
   } finally {
     flushing = false;
     if (pendingForce || (events.length > 0 && Date.now() - lastFlush >= FLUSH_MS)) {
@@ -220,7 +220,7 @@ function installGlobalHooks() {
       try {
         if (typeof prevHandler === 'function') prevHandler(error, isFatal);
       } catch (inner) {
-        console.warn('[telemetry] handler previo de ErrorUtils fallÃ³:', inner instanceof Error ? inner.message : String(inner));
+        console.warn('[telemetry] handler previo de ErrorUtils falló:', inner instanceof Error ? inner.message : String(inner));
       }
     });
   }
@@ -233,7 +233,7 @@ function installGlobalHooks() {
     try {
       if (typeof prevRejection === 'function') prevRejection(ev);
     } catch (inner) {
-      console.warn('[telemetry] handler previo de unhandledrejection fallÃ³:', inner instanceof Error ? inner.message : String(inner));
+      console.warn('[telemetry] handler previo de unhandledrejection falló:', inner instanceof Error ? inner.message : String(inner));
     }
   };
 
@@ -259,12 +259,12 @@ export class TelemetryBoundary extends React.Component<BoundaryProps, BoundarySt
   state: BoundaryState = { failed: false, code: '', message: '' };
 
   static getDerivedStateFromError(error: unknown): BoundaryState {
-    const d = normalizeDiag(error, 'La app encontrÃ³ un error inesperado');
+    const d = normalizeDiag(error, 'La app encontró un error inesperado');
     return { failed: true, code: d.code, message: d.message };
   }
 
   componentDidCatch(error: unknown) {
-    report('crash', error, 'La app encontrÃ³ un error inesperado');
+    report('crash', error, 'La app encontró un error inesperado');
     void flushDiagnostics(true);
   }
 
@@ -273,7 +273,7 @@ export class TelemetryBoundary extends React.Component<BoundaryProps, BoundarySt
       try {
         this.props.onReset?.();
       } catch (err) {
-        console.warn('[telemetry] onReset del ErrorBoundary fallÃ³:', err instanceof Error ? err.message : String(err));
+        console.warn('[telemetry] onReset del ErrorBoundary falló:', err instanceof Error ? err.message : String(err));
       }
     });
   };
@@ -284,12 +284,12 @@ export class TelemetryBoundary extends React.Component<BoundaryProps, BoundarySt
       <SafeAreaView style={{ flex: 1, backgroundColor: '#181416' }}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center' }}>
           <View style={{ backgroundColor: '#221D20', borderWidth: 1, borderColor: '#3D363A', borderRadius: 16, padding: 20, gap: 12 }}>
-            <Text style={{ color: '#F3EBE3', fontSize: 22, fontWeight: '700' }}>OcurriÃ³ un error inesperado</Text>
+            <Text style={{ color: '#F3EBE3', fontSize: 22, fontWeight: '700' }}>Ocurrió un error inesperado</Text>
             <Text style={{ color: '#CFC1B6', fontSize: 14, lineHeight: 20 }}>
-              La app detectÃ³ un problema al mostrar esta pantalla. PodÃ©s reintentar sin cerrar la app.
+              La app detectó un problema al mostrar esta pantalla. Podés reintentar sin cerrar la app.
             </Text>
             <View style={{ backgroundColor: '#181416', borderWidth: 1, borderColor: '#3D363A', borderRadius: 12, padding: 12, gap: 6 }}>
-              <Text style={{ color: '#D89AAC', fontSize: 12, fontWeight: '700' }}>CÃ³digo: {this.state.code || 'ERR-00000000'}</Text>
+              <Text style={{ color: '#D89AAC', fontSize: 12, fontWeight: '700' }}>Código: {this.state.code || 'ERR-00000000'}</Text>
               <Text style={{ color: '#F3EBE3', fontSize: 13, lineHeight: 18 }}>{this.state.message || 'Error inesperado'}</Text>
             </View>
             <TouchableOpacity
@@ -302,7 +302,7 @@ export class TelemetryBoundary extends React.Component<BoundaryProps, BoundarySt
               <Text style={{ color: '#181416', fontSize: 15, fontWeight: '700' }}>Reintentar / Volver a Agenda</Text>
             </TouchableOpacity>
             <Text style={{ color: '#CFC1B6', fontSize: 12, lineHeight: 17 }}>
-              Si vuelve a pasar, compartÃ­ el cÃ³digo de error para poder corregirlo rÃ¡pido.
+              Si vuelve a pasar, compartí el código de error para poder corregirlo rápido.
             </Text>
           </View>
         </ScrollView>

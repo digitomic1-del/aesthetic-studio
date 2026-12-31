@@ -6,6 +6,7 @@ import { logMembershipEvent } from "@/lib/membership-events";
 import { loadFase2Context, normalizeReferralCode } from "@/lib/fase2";
 
 export const runtime = "nodejs";
+export const preferredRegion = "gru1";
 
 async function getTrialConfig(admin: any) {
   try {

@@ -20,9 +20,9 @@ import { usePlanFeatures } from '../entitlements';
 
 const MSG: Record<CheckResult, string> = {
   dev: 'Las actualizaciones solo funcionan en la app instalada (no en modo desarrollo).',
-  none: 'Ya tenÃƒÂ©s la ÃƒÂºltima versiÃƒÂ³n.',
-  available: 'Hay una nueva actualizaciÃƒÂ³n disponible.',
-  error: 'No se pudo consultar. RevisÃƒÂ¡ tu conexiÃƒÂ³n a internet.',
+  none: 'Ya tenés la última versión.',
+  available: 'Hay una nueva actualización disponible.',
+  error: 'No se pudo consultar. Revisá tu conexión a internet.',
 };
 
 export default function Settings({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -77,9 +77,9 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
 
   useEffect(() => {
     if (!visible) return;
-    loadTelemetryPref().then(setDiag).catch((err) => { console.warn('[settings] loadTelemetryPref fallÃƒÂ³:', err instanceof Error ? err.message : String(err)); });
-    getReminderHours().then(setReminderHours).catch((err) => { console.warn('[settings] getReminderHours fallÃƒÂ³:', err instanceof Error ? err.message : String(err)); });
-    listStaff().then((rows) => setStaff(Array.isArray(rows) ? rows : [])).catch((err) => { console.warn('[settings] listStaff fallÃƒÂ³:', err instanceof Error ? err.message : String(err)); });
+    loadTelemetryPref().then(setDiag).catch((err) => { console.warn('[settings] loadTelemetryPref falló:', err instanceof Error ? err.message : String(err)); });
+    getReminderHours().then(setReminderHours).catch((err) => { console.warn('[settings] getReminderHours falló:', err instanceof Error ? err.message : String(err)); });
+    listStaff().then((rows) => setStaff(Array.isArray(rows) ? rows : [])).catch((err) => { console.warn('[settings] listStaff falló:', err instanceof Error ? err.message : String(err)); });
   }, [visible]);
 
   useEffect(() => {
@@ -91,21 +91,21 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         const owner = auth.profile?.id || auth.session?.user?.id || (await supabase.auth.getSession()).data.session?.user?.id || null;
         if (!alive || !owner) return;
         const { ensureDbOwner } = await import('../db');
-        await ensureDbOwner(owner).catch((err) => { console.warn('[settings] ensureDbOwner fallÃƒÂ³:', err instanceof Error ? err.message : String(err)); });
+        await ensureDbOwner(owner).catch((err) => { console.warn('[settings] ensureDbOwner falló:', err instanceof Error ? err.message : String(err)); });
         if (!alive) return;
-        void syncStaffCloud(owner).catch((err) => { console.warn('[settings] syncStaffCloud inicial fallÃƒÂ³:', err instanceof Error ? err.message : String(err)); });
+        void syncStaffCloud(owner).catch((err) => { console.warn('[settings] syncStaffCloud inicial falló:', err instanceof Error ? err.message : String(err)); });
         if (!alive) return;
         off = createRealtimeChannel(`settings-staff-${owner}`, (ch) =>
           ch.on('postgres_changes', { event: '*', schema: 'public', table: 'studio_staff', filter: `owner=eq.${owner}` }, () => {
             if (!alive) return;
-            void syncStaffCloud(owner).catch((err) => { console.warn('[settings] syncStaffCloud realtime fallÃƒÂ³:', err instanceof Error ? err.message : String(err)); });
+            void syncStaffCloud(owner).catch((err) => { console.warn('[settings] syncStaffCloud realtime falló:', err instanceof Error ? err.message : String(err)); });
           })
         );
       } catch (err) {
         console.warn('[settings] canal staff no pudo iniciar:', err instanceof Error ? err.message : String(err));
       }
     })();
-    return () => { alive = false; try { off?.(); } catch (err) { console.warn('[settings] cleanup staff realtime fallÃƒÂ³:', err instanceof Error ? err.message : String(err)); } };
+    return () => { alive = false; try { off?.(); } catch (err) { console.warn('[settings] cleanup staff realtime falló:', err instanceof Error ? err.message : String(err)); } };
   }, [visible, auth.profile?.id, auth.session?.user?.id]);
 
   useEffect(() => {
@@ -118,14 +118,14 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         if (!alive) return;
         setReferral({ enabled: Boolean((data as any)?.referral_enabled), days: Number((data as any)?.referral_reward_days || 0), percent: Number((data as any)?.referral_reward_percent || 0) });
       } catch (err) {
-        console.warn('[settings] load referral fallÃƒÂ³:', err instanceof Error ? err.message : String(err));
+        console.warn('[settings] load referral falló:', err instanceof Error ? err.message : String(err));
       }
     };
     void load();
     const off = createRealtimeChannel(`settings-app-${auth.profile?.id || 'anon'}`, (ch) =>
       ch.on('postgres_changes', { event: '*', schema: 'public', table: 'apps' }, () => { if (alive) void load(); })
     );
-    return () => { alive = false; try { off?.(); } catch (err) { console.warn('[settings] cleanup app realtime fallÃƒÂ³:', err instanceof Error ? err.message : String(err)); } };
+    return () => { alive = false; try { off?.(); } catch (err) { console.warn('[settings] cleanup app realtime falló:', err instanceof Error ? err.message : String(err)); } };
   }, [visible, auth.profile?.id]);
 
   const settingsUid = auth.profile?.id;
@@ -146,7 +146,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
           bio_description: String((data as any).bio_description || ''),
         });
       } catch (err) {
-        console.warn('[settings] cargar portal fallÃƒÂ³:', err instanceof Error ? err.message : String(err));
+        console.warn('[settings] cargar portal falló:', err instanceof Error ? err.message : String(err));
       }
     })();
     return () => { alive = false; };
@@ -160,17 +160,17 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       const result = await checkForUpdate();
       setRes(result);
       if (result === 'none') {
-        Alert.alert('EstÃƒÂ¡s al dÃƒÂ­a', 'Ya tenÃƒÂ©s la ÃƒÂºltima versiÃƒÂ³n instalada.');
+        Alert.alert('Estás al día', 'Ya tenés la última versión instalada.');
       } else if (result === 'available') {
-        Alert.alert('ActualizaciÃƒÂ³n encontrada', 'Aplicando mejoras y reiniciando...', [{ text: 'OK' }]);
+        Alert.alert('Actualización encontrada', 'Aplicando mejoras y reiniciando...', [{ text: 'OK' }]);
         await applyUpdate();
       } else if (result === 'dev') {
-        Alert.alert('Modo desarrollo', 'Las actualizaciones OTA funcionan en builds de producciÃƒÂ³n.');
+        Alert.alert('Modo desarrollo', 'Las actualizaciones OTA funcionan en builds de producción.');
       } else {
-        Alert.alert('Error', 'No se pudo consultar. RevisÃƒÂ¡ tu conexiÃƒÂ³n a internet.');
+        Alert.alert('Error', 'No se pudo consultar. Revisá tu conexión a internet.');
       }
     } catch {
-      Alert.alert('Error', 'No se pudo consultar la actualizaciÃƒÂ³n.');
+      Alert.alert('Error', 'No se pudo consultar la actualización.');
     } finally {
       setBusy(false);
     }
@@ -179,9 +179,9 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
     setNativeBusy(true);
     const n = await checkNativeUpdate();
     setNativeBusy(false);
-    if (!n) return Alert.alert('EstÃƒÂ¡s al dÃƒÂ­a', `VersiÃƒÂ³n instalada: ${Updates.runtimeVersion ?? 'Ã¢â‚¬â€'}.`);
-    Alert.alert(`VersiÃƒÂ³n ${n.version}`, n.notes || 'Hay una versiÃƒÂ³n nueva disponible.', [
-      { text: 'DespuÃƒÂ©s', style: 'cancel' },
+    if (!n) return Alert.alert('Estás al día', `Versión instalada: ${Updates.runtimeVersion ?? '—'}.`);
+    Alert.alert(`Versión ${n.version}`, n.notes || 'Hay una versión nueva disponible.', [
+      { text: 'Después', style: 'cancel' },
       { text: 'Descargar', onPress: () => Linking.openURL(n.apkUrl).catch(() => Alert.alert('No se pudo abrir el enlace')) },
     ]);
   };
@@ -190,14 +190,14 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Borrar todo', style: 'destructive', onPress: async () => { await resetAll(); bump(); onClose(); } },
     ]);
-  const openLegal = (path: string) => Linking.openURL(`${PANEL_URL}/${path}`).catch(() => Alert.alert('No se pudo abrir', 'RevisÃƒÂ¡ tu conexiÃƒÂ³n e intentÃƒÂ¡ de nuevo.'));
+  const openLegal = (path: string) => Linking.openURL(`${PANEL_URL}/${path}`).catch(() => Alert.alert('No se pudo abrir', 'Revisá tu conexión e intentá de nuevo.'));
   const exportBackup = async () => {
     try {
       const text = await exportData();
       await Clipboard.setStringAsync(text);
-      Alert.alert('Backup copiado', `Se copiÃƒÂ³ el respaldo (${(text.length / 1024).toFixed(1)} KB) al portapapeles. Pegalo en un lugar seguro (mail, notas, etc.).`);
+      Alert.alert('Backup copiado', `Se copió el respaldo (${(text.length / 1024).toFixed(1)} KB) al portapapeles. Pegalo en un lugar seguro (mail, notas, etc.).`);
     } catch (e) {
-      Alert.alert('No se pudo exportar', e instanceof Error ? e.message : 'ProbÃƒÂ¡ de nuevo.');
+      Alert.alert('No se pudo exportar', e instanceof Error ? e.message : 'Probá de nuevo.');
     }
   };
   const importBackup = () =>
@@ -206,13 +206,13 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       { text: 'Restaurar', style: 'destructive', onPress: async () => {
         try {
           const text = await Clipboard.getStringAsync();
-          if (!text.trim()) return Alert.alert('Portapapeles vacÃƒÂ­o', 'CopiÃƒÂ¡ primero un backup generado con Exportar.');
+          if (!text.trim()) return Alert.alert('Portapapeles vacío', 'Copiá primero un backup generado con Exportar.');
           const r = await importData(text);
           bump();
           onClose();
           Alert.alert('Restaurado', `${r.clients} clientas y ${r.jobs} trabajos importados.`);
         } catch (e) {
-          Alert.alert('No se pudo restaurar', e instanceof Error ? e.message : 'ProbÃƒÂ¡ de nuevo.');
+          Alert.alert('No se pudo restaurar', e instanceof Error ? e.message : 'Probá de nuevo.');
         }
       } },
     ]);
@@ -229,35 +229,35 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
                 if (!auth.profile?.id) return;
                 const r = await syncCloudBackup(auth.profile.id).catch((e: unknown) => ({ reason: e instanceof Error ? e.message : 'error' } as any));
                 if ((r as any).pulled) { bump(); Alert.alert('Datos restaurados', 'Se descargaron tus datos desde la nube.'); }
-                else if ((r as any).pushed) Alert.alert('Datos guardados', 'Se guardÃƒÂ³ una copia de tus datos en la nube.');
-                else Alert.alert('SincronizaciÃƒÂ³n', (r as any).reason ? 'No se pudo sincronizar: ' + (r as any).reason : 'No habÃƒÂ­a cambios para sincronizar.');
+                else if ((r as any).pushed) Alert.alert('Datos guardados', 'Se guardó una copia de tus datos en la nube.');
+                else Alert.alert('Sincronización', (r as any).reason ? 'No se pudo sincronizar: ' + (r as any).reason : 'No había cambios para sincronizar.');
               }} />
             ) : null}
-            <Btn kind="ghost" title="Cerrar sesiÃƒÂ³n" onPress={async () => { await pf.clearReceptionOnSignOut(); await auth.signOut(); onClose(); }} style={{ marginTop: 10 }} />
-            {pf.isReception ? <Text style={[S.small, { marginTop: 8 }]}>Modo RecepciÃƒÂ³n activo. Al cerrar sesiÃƒÂ³n, el DueÃƒÂ±o puede volver a entrar con su cuenta (Google o email) en Modo DueÃƒÂ±o aunque haya olvidado el PIN.</Text> : null}
+            <Btn kind="ghost" title="Cerrar sesión" onPress={async () => { await pf.clearReceptionOnSignOut(); await auth.signOut(); onClose(); }} style={{ marginTop: 10 }} />
+            {pf.isReception ? <Text style={[S.small, { marginTop: 8 }]}>Modo Recepción activo. Al cerrar sesión, el Dueño puede volver a entrar con su cuenta (Google o email) en Modo Dueño aunque haya olvidado el PIN.</Text> : null}
           </>
         ) : (
-          <Text style={[S.sub, { marginTop: 8 }]}>IniciÃƒÂ¡ sesiÃƒÂ³n para habilitar todas las funciones de la app.</Text>
+          <Text style={[S.sub, { marginTop: 8 }]}>Iniciá sesión para habilitar todas las funciones de la app.</Text>
         )}
       </View>
       {pf.staffRolesEnabled && !pf.isReception ? (
         <View style={S.card}>
-          <Text style={S.title}>PIN del DueÃƒÂ±o y Modo RecepciÃƒÂ³n</Text>
+          <Text style={S.title}>PIN del Dueño y Modo Recepción</Text>
           <Text style={[S.sub, { marginTop: 8, marginBottom: 10, lineHeight: 19 }]}>
             {pf.hasOwnerPin
-              ? 'TenÃƒÂ©s un PIN configurado. Cambialo cuando quieras o pasÃƒÂ¡ al Modo RecepciÃƒÂ³n para delegar agenda, cobros y fichas sin exponer balances ni costos.'
-              : 'TodavÃƒÂ­a no configuraste un PIN. Definilo ahora (4 a 6 dÃƒÂ­gitos) para poder activar el Modo RecepciÃƒÂ³n de forma segura.'}
+              ? 'Tenés un PIN configurado. Cambialo cuando quieras o pasá al Modo Recepción para delegar agenda, cobros y fichas sin exponer balances ni costos.'
+              : 'Todavía no configuraste un PIN. Definilo ahora (4 a 6 dígitos) para poder activar el Modo Recepción de forma segura.'}
           </Text>
           {pf.hasOwnerPin ? <Field label="PIN actual" value={pinCur} onChangeText={setPinCur} keyboardType="number-pad" secureTextEntry maxLength={6} /> : null}
-          <Field label="Nuevo PIN (4 a 6 dÃƒÂ­gitos)" value={pinNew} onChangeText={setPinNew} keyboardType="number-pad" secureTextEntry maxLength={6} />
+          <Field label="Nuevo PIN (4 a 6 dígitos)" value={pinNew} onChangeText={setPinNew} keyboardType="number-pad" secureTextEntry maxLength={6} />
           <Field label="Repetir nuevo PIN" value={pinRep} onChangeText={setPinRep} keyboardType="number-pad" secureTextEntry maxLength={6} />
           {pinFeedback ? <Text style={{ color: pinFeedback.ok ? C.ok : C.danger, marginBottom: 10, fontSize: 13 }}>{pinFeedback.text}</Text> : null}
-          <Btn title={pinSaving ? 'Guardando...' : pf.hasOwnerPin ? 'Cambiar PIN del DueÃƒÂ±o' : 'Guardar PIN del DueÃƒÂ±o'} disabled={pinSaving} onPress={async () => {
+          <Btn title={pinSaving ? 'Guardando...' : pf.hasOwnerPin ? 'Cambiar PIN del Dueño' : 'Guardar PIN del Dueño'} disabled={pinSaving} onPress={async () => {
             if (pinSaving) return;
             setPinFeedback(null);
-            if (!/^\d{4,6}$/.test(pinNew.trim())) { setPinFeedback({ ok: false, text: 'El PIN nuevo debe tener entre 4 y 6 dÃƒÂ­gitos.' }); return; }
-            if (pinNew.trim() !== pinRep.trim()) { setPinFeedback({ ok: false, text: 'La repeticiÃƒÂ³n del PIN no coincide.' }); return; }
-            if (pf.hasOwnerPin && !pinCur.trim()) { setPinFeedback({ ok: false, text: 'IngresÃƒÂ¡ tu PIN actual.' }); return; }
+            if (!/^\d{4,6}$/.test(pinNew.trim())) { setPinFeedback({ ok: false, text: 'El PIN nuevo debe tener entre 4 y 6 dígitos.' }); return; }
+            if (pinNew.trim() !== pinRep.trim()) { setPinFeedback({ ok: false, text: 'La repetición del PIN no coincide.' }); return; }
+            if (pf.hasOwnerPin && !pinCur.trim()) { setPinFeedback({ ok: false, text: 'Ingresá tu PIN actual.' }); return; }
             setPinSaving(true);
             const r = await pf.saveOwnerPin(pinCur, pinNew);
             setPinSaving(false);
@@ -265,16 +265,16 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
             setPinCur(''); setPinNew(''); setPinRep('');
             setPinFeedback({ ok: true, text: 'PIN guardado correctamente y cifrado en el servidor.' });
           }} />
-          <Btn kind="ghost" title={pf.hasOwnerPin ? 'Activar Modo RecepciÃƒÂ³n ahora' : 'Activar Modo RecepciÃƒÂ³n (te pedirÃƒÂ¡ crear PIN)'} onPress={() => { onClose(); pf.enterReception(); }} style={{ marginTop: 8 }} />
+          <Btn kind="ghost" title={pf.hasOwnerPin ? 'Activar Modo Recepción ahora' : 'Activar Modo Recepción (te pedirá crear PIN)'} onPress={() => { onClose(); pf.enterReception(); }} style={{ marginTop: 8 }} />
         </View>
       ) : null}
       {!pf.isReception ? (
       <View style={S.card}>
         <Text style={S.title}>Perfil web (link en bio)</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>Estos datos se muestran en tu enlace pÃƒÂºblico /reservar/[slug].</Text>
-        <Field label="DescripciÃƒÂ³n breve" value={portal.bio_description} onChangeText={(v) => setPortal((p) => ({ ...p, bio_description: v }))} multiline />
-        <Field label="Horarios visibles" value={portal.schedule_summary} onChangeText={(v) => setPortal((p) => ({ ...p, schedule_summary: v }))} placeholder="Ej: Lun a SÃƒÂ¡b 9 a 19" />
-        <Field label="DirecciÃƒÂ³n" value={portal.address_text} onChangeText={(v) => setPortal((p) => ({ ...p, address_text: v }))} />
+        <Text style={[S.sub, { marginVertical: 8 }]}>Estos datos se muestran en tu enlace público /reservar/[slug].</Text>
+        <Field label="Descripción breve" value={portal.bio_description} onChangeText={(v) => setPortal((p) => ({ ...p, bio_description: v }))} multiline />
+        <Field label="Horarios visibles" value={portal.schedule_summary} onChangeText={(v) => setPortal((p) => ({ ...p, schedule_summary: v }))} placeholder="Ej: Lun a Sáb 9 a 19" />
+        <Field label="Dirección" value={portal.address_text} onChangeText={(v) => setPortal((p) => ({ ...p, address_text: v }))} />
         <Field label="Link de Google Maps" value={portal.google_maps_url} onChangeText={(v) => setPortal((p) => ({ ...p, google_maps_url: v }))} autoCapitalize="none" />
         <Field label="Instagram (URL o @usuario)" value={portal.instagram_url} onChangeText={(v) => setPortal((p) => ({ ...p, instagram_url: v }))} autoCapitalize="none" />
         <Field label="WhatsApp directo" value={portal.whatsapp_contact} onChangeText={(v) => setPortal((p) => ({ ...p, whatsapp_contact: v }))} keyboardType="phone-pad" />
@@ -294,9 +294,9 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
             };
             const { error } = await supabase.from('booking_settings').upsert(payload, { onConflict: 'owner' });
             if (error) throw error;
-            Alert.alert('Perfil web guardado', 'Tu enlace pÃƒÂºblico ya puede mostrar esta informaciÃƒÂ³n.');
+            Alert.alert('Perfil web guardado', 'Tu enlace público ya puede mostrar esta información.');
           } catch (e: any) {
-            Alert.alert('No se pudo guardar', e?.message || 'IntentÃƒÂ¡ de nuevo.');
+            Alert.alert('No se pudo guardar', e?.message || 'Intentá de nuevo.');
           } finally {
             setPortalBusy(false);
           }
@@ -306,7 +306,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       {!pf.isReception ? (
       <View style={S.card}>
         <Text style={S.title}>Equipo y comisiones</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>Profesionales del estudio. La comisiÃƒÂ³n se calcula al completar/cobrar un turno asignado.</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Profesionales del estudio. La comisión se calcula al completar/cobrar un turno asignado.</Text>
         {staff.map((st) => (
           <View key={st.id} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.border }}>
             <View style={[S.row, { justifyContent: 'space-between' }]}>
@@ -322,7 +322,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
                 if (auth.profile?.id) await syncStaffCloud(auth.profile.id).catch(() => {});
                 setStaff(await listStaff());
               }} />
-              <Btn kind="danger" title="Quitar" onPress={() => Alert.alert('Quitar profesional', `Se eliminarÃƒÂ¡ "${st.name}". Los turnos previos conservan su nombre.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Quitar', style: 'destructive', onPress: async () => {
+              <Btn kind="danger" title="Quitar" onPress={() => Alert.alert('Quitar profesional', `Se eliminará "${st.name}". Los turnos previos conservan su nombre.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Quitar', style: 'destructive', onPress: async () => {
                 await deleteStaff(st.id);
                 if (auth.profile?.id) await supabase.from('studio_staff').delete().eq('owner', auth.profile.id).eq('id', st.id);
                 setStaff(await listStaff());
@@ -333,7 +333,7 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
         <View style={{ marginTop: 10 }}>
           <Field label="Nombre del profesional" value={staffName} onChangeText={setStaffName} />
           <Field label="Especialidad / rol (opcional)" value={staffRole} onChangeText={setStaffRole} />
-          <Field label="ComisiÃƒÂ³n (%)" value={staffCommission} onChangeText={setStaffCommission} keyboardType="decimal-pad" />
+          <Field label="Comisión (%)" value={staffCommission} onChangeText={setStaffCommission} keyboardType="decimal-pad" />
           {staffLimitMsg ? <Text style={{ color: C.danger, fontSize: 13, marginBottom: 8 }}>{staffLimitMsg}</Text> : null}
           <Btn kind="ghost" title={staffBusy ? 'Guardando...' : 'Agregar profesional'} disabled={staffBusy} onPress={async () => {
             if (!staffName.trim() || staffBusy) return;
@@ -372,8 +372,8 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
           {referral.enabled
             ? (referral.percent > 0 && referral.days === 0
               ? `Programa activo: ${referral.percent}% de descuento para la persona referida.`
-              : `Programa activo: ${referral.days || 0} dÃƒÂ­as de membresÃƒÂ­a para quien refiere.`)
-            : 'El programa de referidos no estÃƒÂ¡ activo en este momento.'}
+              : `Programa activo: ${referral.days || 0} días de membresía para quien refiere.`)
+            : 'El programa de referidos no está activo en este momento.'}
         </Text>
       </View>
       ) : null}
@@ -389,40 +389,40 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       ) : null}
       <View style={S.card}>
         <Text style={S.title}>Recordatorios de turnos</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>Avisos locales antes de cada turno pendiente. Requiere permiso del celular; si lo activÃƒÂ¡s, tambiÃƒÂ©n se reprograman los turnos ya agendados.</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Avisos locales antes de cada turno pendiente. Requiere permiso del celular; si lo activás, también se reprograman los turnos ya agendados.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {[2, 6, 12, 24, 48].map((h) => <Chip key={h} label={`${h} h antes`} active={reminderHours === h} onPress={() => { setReminderHours(h); void saveReminderHours(h); void listJobs().then(scheduleJobReminders); }} />)}
         </View>
         <Btn kind="ghost" title="Activar y reprogramar recordatorios" onPress={async () => {
           const ok = await enableReminders();
           if (ok) await scheduleJobReminders(await listJobs());
-          Alert.alert(ok ? 'Recordatorios activados' : 'Permiso no concedido', ok ? 'Vas a recibir avisos antes de cada turno pendiente.' : 'PodÃƒÂ©s habilitar notificaciones en los ajustes del celular.');
+          Alert.alert(ok ? 'Recordatorios activados' : 'Permiso no concedido', ok ? 'Vas a recibir avisos antes de cada turno pendiente.' : 'Podés habilitar notificaciones en los ajustes del celular.');
         }} style={{ marginTop: 10 }} />
       </View>
       <View style={S.card}>
         <Text style={S.title}>Actualizaciones</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>{res ? MSG[res] : 'BuscÃƒÂ¡ si hay una versiÃƒÂ³n nueva publicada.'}</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>{res ? MSG[res] : 'Buscá si hay una versión nueva publicada.'}</Text>
         {res === 'available' ? (
-          <Btn title="Actualizar ahora" onPress={() => applyUpdate().catch(() => Alert.alert('No se pudo actualizar', 'ProbÃƒÂ¡ de nuevo.'))} />
+          <Btn title="Actualizar ahora" onPress={() => applyUpdate().catch(() => Alert.alert('No se pudo actualizar', 'Probá de nuevo.'))} />
         ) : (
           <Btn kind="ghost" title={busy ? 'Buscando...' : 'Buscar actualizaciones'} onPress={check} />
         )}
-        <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} Ã‚Â· VersiÃƒÂ³n: {Updates.runtimeVersion ?? 'Ã¢â‚¬â€'}</Text>
-        <Btn kind="ghost" title={nativeBusy ? 'Buscando...' : 'Buscar versiÃƒÂ³n nueva (APK)'} onPress={checkNative} style={{ marginTop: 10 }} />
+        <Text style={[S.small, { marginTop: 10 }]}>Canal: {Updates.channel ?? 'sin canal'} · Versión: {Updates.runtimeVersion ?? '—'}</Text>
+        <Btn kind="ghost" title={nativeBusy ? 'Buscando...' : 'Buscar versión nueva (APK)'} onPress={checkNative} style={{ marginTop: 10 }} />
       </View>
       {isRealDev && !pf.isReception ? (<>
       <View style={S.card}>
-        <Text style={S.title}>DiagnÃƒÂ³stico y mejora continua</Text>
+        <Text style={S.title}>Diagnóstico y mejora continua</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 8 }}>
-          <Text style={[S.sub, { flex: 1, marginRight: 12 }]}>Enviar errores y sugerencias anÃƒÂ³nimas al panel (solo dev).</Text>
+          <Text style={[S.sub, { flex: 1, marginRight: 12 }]}>Enviar errores y sugerencias anónimas al panel (solo dev).</Text>
           <Switch value={diag} onValueChange={(v) => { setDiag(v); void setTelemetryEnabled(v); }} />
         </View>
-        <Btn kind="ghost" title="Enviar reporte de prueba" onPress={async () => { if (!diag) return Alert.alert('Diagn?stico desactivado', 'Activ? el env?o de diagn?sticos para probar.'); await reportEvent('log', 'Reporte de prueba enviado desde Ajustes.'); refreshSignal(); Alert.alert('Enviado', 'El panel lo recibir? en su pr?ximo chequeo.'); }} />
+        <Btn kind="ghost" title="Enviar reporte de prueba" onPress={async () => { if (!diag) return Alert.alert('Diagnóstico desactivado', 'Activá el envío de diagnósticos para probar.'); await reportEvent('log', 'Reporte de prueba enviado desde Ajustes.'); refreshSignal(); Alert.alert('Enviado', 'El panel lo recibirá en su próximo chequeo.'); }} />
         <View style={{ marginTop: 10, padding: 10, borderWidth: 1, borderColor: C.border, borderRadius: 10, backgroundColor: C.bg }}>
-          <Text style={[S.small, { fontWeight: '600', marginBottom: 4 }]}>Se?al (verificaci?n)</Text>
+          <Text style={[S.small, { fontWeight: '600', marginBottom: 4 }]}>Señal (verificación)</Text>
           <Text style={S.small} selectable>Canal: aesthetic-studio-diag-9d6e2c7b4a1f</Text>
-          <Text style={S.small}>?ltimo intento: {signal ? new Date(Number((signal.split(':')[1] || 0))).toLocaleString() : 'sin env?os todav?a'}</Text>
-          <Text style={S.small}>Estado: {signal ? 'evento registrado' : 'sin env?os todav?a'}</Text>
+          <Text style={S.small}>Último intento: {signal ? new Date(Number((signal.split(':')[1] || 0))).toLocaleString() : 'sin envíos todavía'}</Text>
+          <Text style={S.small}>Estado: {signal ? 'evento registrado' : 'sin envíos todavía'}</Text>
         </View>
       </View>
       <View style={S.card}>
@@ -434,25 +434,25 @@ export default function Settings({ visible, onClose }: { visible: boolean; onClo
       <View style={S.card}>
         <Text style={S.title}>Legal y privacidad</Text>
         <Text style={[S.sub, { marginVertical: 8 }]}>
-          Al continuar, declarÃƒÂ¡s haber leÃƒÂ­do y aceptado los TÃƒÂ©rminos y Condiciones, la PolÃƒÂ­tica de Privacidad y el Descargo de Responsabilidad (Ley 25.326 y CÃƒÂ³digo Civil y Comercial de la NaciÃƒÂ³n).{DEV_TOOLS_ENABLED ? ' Los reportes de diagnÃƒÂ³stico son anÃƒÂ³nimos y podÃƒÂ©s desactivarlos arriba.' : ''}
+          Al continuar, declarás haber leído y aceptado los Términos y Condiciones, la Política de Privacidad y el Descargo de Responsabilidad (Ley 25.326 y Código Civil y Comercial de la Nación).{DEV_TOOLS_ENABLED ? ' Los reportes de diagnóstico son anónimos y podés desactivarlos arriba.' : ''}
         </Text>
         <Text style={[S.small, { marginBottom: 10, lineHeight: 18 }]}>
-          1. Aesthetic Studio es SaaS exclusivo de gestiÃƒÂ³n: no presta servicios estÃƒÂ©ticos ni mÃƒÂ©dicos ni responde por tratamientos, productos o resultados. {'\n'}
-          2. Los asistentes IA son orientativos y requieren revisiÃƒÂ³n humana obligatoria. {'\n'}
-          3. Cada estudio es Responsable del Tratamiento de datos e imÃƒÂ¡genes de sus clientas (Ley 25.326); no almacenamos datos de tarjetas (Mercado Pago PCI-DSS) y protegemos alias, CBU/CVU y PII con aislamiento, RLS y enmascaramiento. {'\n'}
-          4. Responsabilidad limitada al ÃƒÂºltimo perÃƒÂ­odo mensual abonado, indemnidad y jurisdicciÃƒÂ³n de los Tribunales Ordinarios de San Miguel de TucumÃƒÂ¡n, TucumÃƒÂ¡n, Argentina.
+          1. Aesthetic Studio es SaaS exclusivo de gestión: no presta servicios estéticos ni médicos ni responde por tratamientos, productos o resultados. {'\n'}
+          2. Los asistentes IA son orientativos y requieren revisión humana obligatoria. {'\n'}
+          3. Cada estudio es Responsable del Tratamiento de datos e imágenes de sus clientas (Ley 25.326); no almacenamos datos de tarjetas (Mercado Pago PCI-DSS) y protegemos alias, CBU/CVU y PII con aislamiento, RLS y enmascaramiento. {'\n'}
+          4. Responsabilidad limitada al último período mensual abonado, indemnidad y jurisdicción de los Tribunales Ordinarios de San Miguel de Tucumán, Tucumán, Argentina.
         </Text>
-        <Btn kind="ghost" title="TÃƒÂ©rminos y condiciones" onPress={() => openLegal('terms')} />
-        <Btn kind="ghost" title="PolÃƒÂ­tica de privacidad" onPress={() => openLegal('privacy')} style={{ marginTop: 8 }} />
+        <Btn kind="ghost" title="Términos y condiciones" onPress={() => openLegal('terms')} />
+        <Btn kind="ghost" title="Política de privacidad" onPress={() => openLegal('privacy')} style={{ marginTop: 8 }} />
         <Btn kind="ghost" title="Descargo de responsabilidad" onPress={() => openLegal('disclaimer')} style={{ marginTop: 8 }} />
       </View>
       {!pf.isReception ? (
       <View style={S.card}>
         <Text style={S.title}>Datos</Text>
-        <Text style={[S.sub, { marginVertical: 8 }]}>RespaldÃƒÂ¡ clientas, trabajos, insumos y servicios. El backup se copia al portapapeles para guardarlo donde quieras; las fotos no se incluyen.</Text>
+        <Text style={[S.sub, { marginVertical: 8 }]}>Respaldá clientas, trabajos, insumos y servicios. El backup se copia al portapapeles para guardarlo donde quieras; las fotos no se incluyen.</Text>
         <Btn kind="ghost" title="Exportar datos (copiar backup)" onPress={exportBackup} />
         <Btn kind="ghost" title="Restaurar desde el portapapeles" onPress={importBackup} style={{ marginTop: 8 }} />
-        <Text style={[S.sub, { marginTop: 16, marginBottom: 8 }]}>BorrÃƒÂ¡ los datos de ejemplo para empezar de cero.</Text>
+        <Text style={[S.sub, { marginTop: 16, marginBottom: 8 }]}>Borrá los datos de ejemplo para empezar de cero.</Text>
         <Btn kind="danger" title="Borrar datos de prueba" onPress={wipe} />
       </View>
       ) : null}

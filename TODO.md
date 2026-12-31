@@ -102,9 +102,17 @@
 
 # HOTFIX 2026-12-30: Crash al presionar Balance + Blindaje General + ErrorBoundary legible
 - [x] B1: Diagnosticar causa raíz en telemetría real (`settings-app` / `settings-staff` duplicado por doble montaje de `Settings` en `App.tsx` y `Balance.tsx`)
-- [ ] B2: Helper Realtime seguro global (topics únicos por instancia, try/catch, cleanup async seguro) en todos los `supabase.channel` de `src/`
-- [ ] B3: Corregir `Balance.tsx`, `Settings.tsx`, `utils.ts`, `db.ts` (valores por defecto seguros, 0 movimientos, cualquier plan, fechas/números NaN-safe)
-- [ ] B4: Blindar render en `Jobs`, `Clients`, `Supplies`, `Booking`, `Settings`, `Paywall`/`BlockedAccess`
-- [ ] B5: Mejorar `ErrorBoundary` global (alto contraste, botón Reintentar / Volver a Agenda, código compacto, reporte real también en stub prod)
-- [ ] B6: `npm run verify:all` en verde, commit exacto y push `origin/master`
-- [ ] B7: Despliegue Unificado Multiplataforma (PWA Vercel, OTA Android production, Panel si corresponde) + sync TUC verificado
+- [x] B2: Helper Realtime seguro global (topics únicos por instancia, try/catch, cleanup async seguro) en todos los `supabase.channel` de `src/`
+- [x] B3: Corregir `Balance.tsx`, `Settings.tsx`, `utils.ts`, `db.ts` (valores por defecto seguros, 0 movimientos, cualquier plan, fechas/números NaN-safe)
+- [x] B4: Blindar render en `Jobs`, `Clients`, `Supplies`, `Booking`, `Settings`, `Paywall`/`BlockedAccess`
+- [x] B5: Mejorar `ErrorBoundary` global (alto contraste, botón Reintentar / Volver a Agenda, código compacto, reporte real también en stub prod)
+- [x] B6: `npm run verify:all` en verde, commit exacto `ebb95d9` y push `origin/master`
+- [x] B7: Despliegue Unificado Multiplataforma (PWA Vercel, OTA Android production) + sync TUC verificado
+
+# PERF + COPY 2026-12-31: Checkout Mercado Pago rápido + Ortografía/UTF-8 global
+- [x] C1: `/api/app/checkout` paralelizar queries independientes con `Promise.all`, `logMembershipEvent` no bloqueante y `preferredRegion = 'gru1'` (preservando 401/rate-limit/seguridad)
+- [x] C2: `/api/app/access` agregar `export const preferredRegion = 'gru1';`
+- [x] C3: `BlockedAccess` (`src/auth.tsx`) warm-up silencioso `OPTIONS`/`HEAD` al montar + estado instantáneo `'Conectando con Mercado Pago...'` con spinner + bloqueo doble toque
+- [x] C4: Auditoría y reparación global de mojibake, tildes (`sesión`, `suscripción`, `configuración`, `técnico`, `código`, `teléfono`, `estética`, `diagnóstico`, `actualización`, `días`, `información`, `recepción`, `comisión`), `¿`/`¡` y UTF-8 sin BOM en `src/**` y `panel/src/**`
+- [x] C5: `npm run verify:all` en verde, actualizar `ARCHITECTURE_LOG.md` y `TODO.md`, commit exacto `perf-fix(checkout-copy): speed up Mercado Pago redirect and fix global Spanish spelling/encoding` (sin `.tuc-sync.log`) y push `origin/master`
+- [x] C6: Despliegue Unificado: Panel Vercel prod (`panel-five-ecru.vercel.app`), PWA prod (`aesthetic-studio-pc.vercel.app`), OTA Android `production` con mensaje `perf-fix: checkout rapido y ortografia corregida en toda la app` y sync TUC verificado
