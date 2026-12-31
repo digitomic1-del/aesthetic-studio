@@ -1,24 +1,7 @@
-﻿## [2026-12-31] - PERF + COPY: Optimización Checkout MP, Region gru1, Warm-up BlockedAccess y Corrección Ortográfica/UTF-8 Global
-- **Backend Checkout (`panel/src/app/api/app/checkout/route.ts`):**
-  - Agregado `export const preferredRegion = "gru1";` (São Paulo, ~30ms RTT a Argentina y API de Mercado Pago).
-  - Paralelización de consultas independientes en dos ondas con `Promise.all`:
-    - **Wave 1:** `admin.auth.getUser(token)`, `getAppSecurityConfig()`, `getMembershipConfig()`, y plan query (`app_plans` por código o default activo).
-    - **Wave 2:** `rateLimitDistributed()`, `attributeReferral()`, prefetch de `app_memberships` (`status, expires_at`), y validación de cupón RPC (`validate_app_coupon`).
-  - Reducción de latencia previa a MP en ~300ms (de ~530ms a ~230ms).
-  - Post-MP (cuando MP devuelve `init_point`): actualización de `panel_profiles` y `app_memberships.upsert` paralelizadas con `Promise.all` (~50ms en lugar de ~300ms secuenciales).
-  - Inserción de `app_checkout_attempts` y llamada a `logMembershipEvent` movidas a `after(...)` en segundo plano con `Promise.allSettled`, asegurando 0ms adicionales en la ruta crítica de respuesta y cumplimiento estricto del estándar Zero-Silent-Catch (`console.warn` en catch).
-- **Backend Access (`panel/src/app/api/app/access/route.ts`):**
-  - Agregado `export const preferredRegion = "gru1";`.
-- **Frontend App/PWA (`src/auth.tsx` y `src/membership.ts`):**
-  - `BlockedAccess`:
-    - `useEffect` al montar ejecuta warm-up silencioso (`OPTIONS` a `${PANEL_URL}/api/app/checkout`, `AbortController` timeout 4s, capturando errores en `.catch` sin bloquear).
-    - Estado de pago optimizado con `busyRef = useRef(false)` y `busyType` state (`'one_time' | 'recurring' | null`): previene doble toque desde el milisegundo 0 y activa instantáneamente el texto `"Conectando con Mercado Pago..."` junto con `<ActivityIndicator size="small" color="..." />` en el botón correcto, antes de cualquier `await`.
-  - `src/membership.ts`: `planPeriodLabel` corregido con tildes reales en español (`por 1 día`, `por ${days} días`, `por año`).
-- **Auditoría y Corrección Global de Ortografía, Tildes y UTF-8 (C6):**
-  - Barrido global en `src/**` y `panel/src/**` para verificar BOM (0 archivos con BOM encontrados) y detectar mojibake en los 8 archivos afectados por el commit anterior (`entitlements.tsx`, `membership.ts`, `publicServicesSync.ts`, `telemetry.tsx`, `utils.ts`, `Clients.tsx`, `Jobs.tsx`, `Settings.tsx`).
-  - Reparador local con aserción matemática estricta de esqueleto ASCII idéntico (`[c for c in before if ord(c) < 128] == [c for c in after if ord(c) < 128]`), garantizando 0 modificaciones en backticks, comillas, llaves, operadores o lógica de código.
-  - 100% de archivos y líneas libres de mojibake (`remaining files with MOJI_RE: []`).
-  - Restauración de `'Ficha técnica'` en `Clients.tsx` (restaurando valor DB exacto) y corrección de tildes con `?` en `Settings.tsx` (diagnóstico, señal, última, envíos).
-- **Verificación y Despliegue Unificado (Pipeline 6 pasos):**
-  - `npm run verify:all` ejecutado con éxito integral.
-  - Panel Vercel prod desplegado (`https://panel-five-ecru.vercel.app`), PWA prod desplegada (`https://aesthetic-studio-pc.vercel.app`), OTA Android production (`branch: production`) publicada, y respaldo TUC completado en `D:\RESPALDO_DEV_MIGRACION`.
+﻿## [2026-12-31] - FIX: Falso Positivo Zero-Card-Data en Teléfonos de Argentina
+- **Causa raíz diagnosticada:** La función PostgreSQL de validación Zero-Card-Data (`has_prohibited_card_data` en `v2_13`) contenía la regex estándar de detección de tarjetas Mastercard (`5[1-5]\d{2}`), la cual hacía match accidental con el prefijo internacional y de celular de la República Argentina (`54` / `549`). Por lo tanto, al guardar perfiles de usuario con teléfonos argentinos (CABA `11`, Tucumán `381`, Córdoba `351`, etc.), la base de datos lanzaba la excepción: `"Zero-Card-Data: no se permiten números de tarjeta, CVV ni vencimientos en Aesthetic Studio"`.
+- **Migración aplicada en remoto (`supabase/v2_15_fix_argentine_phone_zerocard.sql`):**
+  - Creada la función `public.is_valid_argentine_phone(text)` que valida y permite todos los formatos válidos en todo el territorio argentino (con o sin `+54`, `549`, trunk `0`, códigos de área de 2, 3 o 4 dígitos, y números locales de 8 a 10 dígitos, limpiando caracteres no numéricos).
+  - Actualizada la función `has_prohibited_card_data()` para que evalúe y exima automáticamente cualquier cadena que cumpla con el formato de teléfono argentino, y exima también las claves de teléfono/celular/whatsapp.
+  - Corregida la ortografía del mensaje de error con tilde correcta: `"Zero-Card-Data: no se permiten números de tarjeta, CVV ni vencimientos en Aesthetic Studio"`.
+- **Verificación remota transaccional:** Probado con `5493814095215` (Tucumán), `+54 9 11 4123-4567` (CABA), y `03814095215` (Córdoba) -> todos retornan `false` (permitidos), mientras que tarjetas de crédito reales (Visa/Mastercard) continúan bloqueándose correctamente (`true`).

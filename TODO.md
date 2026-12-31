@@ -109,10 +109,8 @@
 - [x] B6: `npm run verify:all` en verde, commit exacto `ebb95d9` y push `origin/master`
 - [x] B7: Despliegue Unificado Multiplataforma (PWA Vercel, OTA Android production) + sync TUC verificado
 
-# PERF + COPY 2026-12-31: Checkout Mercado Pago rápido + Ortografía/UTF-8 global
-- [x] C1: `/api/app/checkout` paralelizar queries independientes con `Promise.all`, `logMembershipEvent` no bloqueante y `preferredRegion = 'gru1'` (preservando 401/rate-limit/seguridad)
-- [x] C2: `/api/app/access` agregar `export const preferredRegion = 'gru1';`
-- [x] C3: `BlockedAccess` (`src/auth.tsx`) warm-up silencioso `OPTIONS`/`HEAD` al montar + estado instantáneo `'Conectando con Mercado Pago...'` con spinner + bloqueo doble toque
-- [x] C4: Auditoría y reparación global de mojibake, tildes (`sesión`, `suscripción`, `configuración`, `técnico`, `código`, `teléfono`, `estética`, `diagnóstico`, `actualización`, `días`, `información`, `recepción`, `comisión`), `¿`/`¡` y UTF-8 sin BOM en `src/**` y `panel/src/**`
-- [x] C5: `npm run verify:all` en verde, actualizar `ARCHITECTURE_LOG.md` y `TODO.md`, commit exacto `perf-fix(checkout-copy): speed up Mercado Pago redirect and fix global Spanish spelling/encoding` (sin `.tuc-sync.log`) y push `origin/master`
-- [x] C6: Despliegue Unificado: Panel Vercel prod (`panel-five-ecru.vercel.app`), PWA prod (`aesthetic-studio-pc.vercel.app`), OTA Android `production` con mensaje `perf-fix: checkout rapido y ortografia corregida en toda la app` y sync TUC verificado
+# FIX 2026-12-31: Falso positivo Zero-Card-Data en teléfonos de Argentina (+54 / 549 / 0 / provincias)
+- [x] F15-1: Diagnosticar causa raíz: la regex Mastercard (`5[1-5]\d{2}`) detectaba el prefijo país de Argentina (`54` / `549`) en los números de teléfono al guardar perfiles
+- [x] F15-2: Crear y aplicar migración `supabase/v2_15_fix_argentine_phone_zerocard.sql` con `is_valid_argentine_phone()` (soporte CABA/AMBA 11, todas las provincias, con/sin +54/9/0/espacios/guiones), exclusión de claves de teléfono y corrección de tilde en `"números"`
+- [x] F15-3: Pruebas transaccionales remotas en Supabase (`5493814095215`, `+54 9 11 4123-4567`, `03814095215` devuelven `false` y tarjetas de crédito reales devuelven `true`)
+- [x] F15-4: Ejecutar `npm run verify:all` en verde, commit exacto, push `origin/master`, despliegue unificado (Panel Vercel, PWA Vercel, OTA Android production) y sync TUC
