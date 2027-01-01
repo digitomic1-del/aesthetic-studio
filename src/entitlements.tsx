@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { View, Text, Modal, Platform, Alert, AppState, ActivityIndicator, ScrollView, KeyboardAvoidingView, StyleProp, ViewStyle } from 'react-native';
+import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Lock, ShieldCheck, Sparkles } from 'lucide-react-native';
 import { supabase, cloudConfigured } from './cloud';
@@ -297,6 +298,24 @@ export function PlanFeaturesProvider({ children }: { children: ReactNode }) {
       try { offPlans?.(); } catch (err) { console.warn('[entitlements] cleanup plans realtime falló:', err instanceof Error ? err.message : String(err)); }
       try { offMem?.(); } catch (err) { console.warn('[entitlements] cleanup membership realtime falló:', err instanceof Error ? err.message : String(err)); }
     };
+  }, [userId, refresh]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const revalidate = () => { void refresh().catch(() => {}); };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search || '');
+      if (p.get('mp_status') || p.get('status')) revalidate();
+      return;
+    }
+    let sub: { remove: () => void } | null = null;
+    const onUrl = (url: string | null) => {
+      if (!url) return;
+      if (url.includes('payment-return') || url.includes('mp_status=') || url.includes('status=')) revalidate();
+    };
+    void Linking.getInitialURL().then(onUrl).catch(() => {});
+    sub = Linking.addEventListener('url', (ev) => onUrl(ev?.url || null));
+    return () => { try { sub?.remove(); } catch {} };
   }, [userId, refresh]);
 
   useEffect(() => {

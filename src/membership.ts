@@ -1,4 +1,4 @@
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import { PANEL_URL } from "./config";
 import { supabase, cloudConfigured } from "./cloud";
 import type { AppAccess } from "./access";
@@ -160,13 +160,24 @@ export async function createMembershipCheckout(type: "one_time" | "recurring", p
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token || "";
   const appVersion = "1.3.0";
-  if (!token) throw new Error("Sesión vencida. Iniciá sesión de nuevo.");
+  if (!token) throw new Error("Sesi��n vencida. Iniciǭ sesi��n de nuevo.");
+  const platform = Platform.OS;
+  const returnOrigin = platform === "web" && typeof window !== "undefined" && window.location?.origin
+    ? window.location.origin
+    : "mobile";
   let res: Response;
   try {
     res = await fetch(`${base}/api/app/checkout`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "x-app-version": appVersion },
-      body: JSON.stringify({ type, plan_code: planCode || null, coupon_code: couponCode?.trim() || null, app_version: appVersion }),
+      body: JSON.stringify({
+        type,
+        plan_code: planCode || null,
+        coupon_code: couponCode?.trim() || null,
+        app_version: appVersion,
+        platform,
+        return_origin: returnOrigin,
+      }),
     });
   } catch (e: any) {
     throw new Error(`No se pudo conectar con el servidor de pagos (${base}). ${e?.message || ""}`.trim());

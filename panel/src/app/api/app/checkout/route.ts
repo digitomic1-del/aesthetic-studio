@@ -16,6 +16,43 @@ function baseUrl(req: NextRequest) {
   return `${u.protocol}//${u.host}`;
 }
 
+const APP_WEB_ORIGIN = "https://aesthetic-studio-pc.vercel.app";
+
+function safeHttpsOrigin(raw: unknown): string | null {
+  const v = String(raw || "").trim();
+  if (!v) return null;
+  try {
+    const u = new URL(v);
+    if (u.protocol !== "https:") return null;
+    const host = u.hostname.toLowerCase();
+    const allowed = host === "aesthetic-studio-pc.vercel.app" || host === "localhost" || host === "127.0.0.1";
+    return allowed ? u.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+function checkoutReturnUrls(req: NextRequest, body: any) {
+  const site = baseUrl(req);
+  const platform = String(body?.platform || body?.return_origin || "").trim().toLowerCase();
+  const webOrigin = safeHttpsOrigin(body?.return_origin) || APP_WEB_ORIGIN;
+  const isWeb = platform === "web";
+  if (isWeb) {
+    const q = (status: string) => `${webOrigin}/?mp_status=${encodeURIComponent(status)}&mp_source=checkout`;
+    return {
+      site,
+      backUrls: { success: q("approved"), pending: q("pending"), failure: q("failure") },
+      backUrl: q("approved"),
+    };
+  }
+  const q = (status: string) => `${site}/pago-retorno?status=${encodeURIComponent(status)}`;
+  return {
+    site,
+    backUrls: { success: q("approved"), pending: q("pending"), failure: q("failure") },
+    backUrl: q("approved"),
+  };
+}
+
 function err(message: string, status = 400, extra: Record<string, unknown> = {}) {
   const safeMessage = sanitizeText(message) || "checkout_error";
   const safeExtra = (sanitizeMetadata(extra) || {}) as Record<string, unknown>;
@@ -146,17 +183,17 @@ export async function POST(req: NextRequest) {
     return err("Mercado Pago no está configurado en el servidor (falta MP_ACCESS_TOKEN).", 500, { reason: "mp_not_configured" });
   }
 
-  const site = baseUrl(req);
+  const { backUrls, backUrl } = checkoutReturnUrls(req, body);
   const externalReference = `appm:${user.id}:${String(plan?.code || planCodeRaw || "plan")}:${String(planId || "")}`;
 
   try {
     if (type === "recurring") {
       if (!cfg.allow_recurring_subscription) return err("El débito automático está deshabilitado por el administrador.", 400, { reason: "recurring_disabled" });
       const payload = {
-        reason: `Membresía ${planName} - Aesthetic Studio`,
+        reason: `Membres��a ${planName} - Aesthetic Studio`,
         auto_recurring: { frequency: durationDays, frequency_type: "days", transaction_amount: finalAmount, currency_id: currency },
-        back_url: `${site}/dashboard/billing?status=approved&type=recurring`,
-        notification_url: `${site}/api/mp/webhook`,
+        back_url: backUrl,
+        notification_url: `${baseUrl(req)}/api/mp/webhook`,
         payer_email: email,
         external_reference: externalReference,
         status: "pending",
@@ -218,16 +255,12 @@ export async function POST(req: NextRequest) {
 
     if (!cfg.allow_one_time_payment) return err("El pago único está deshabilitado por el administrador.", 400, { reason: "one_time_disabled" });
     const payload = {
-      items: [{ id: plan?.code || planCodeRaw || "membership-1m", title: `Membresía ${planName} - Aesthetic Studio (${durationDays} días)`, quantity: 1, unit_price: finalAmount, currency_id: currency }],
+      items: [{ id: plan?.code || planCodeRaw || "membership-1m", title: `Membres��a ${planName} - Aesthetic Studio (${durationDays} d��as)`, quantity: 1, unit_price: finalAmount, currency_id: currency }],
       payer: email ? { email } : undefined,
       external_reference: externalReference,
-      back_urls: {
-        success: `${site}/dashboard/billing?status=approved&type=one_time`,
-        pending: `${site}/dashboard/billing?status=pending&type=one_time`,
-        failure: `${site}/dashboard/billing?status=failure&type=one_time`,
-      },
+      back_urls: backUrls,
       auto_return: "approved",
-      notification_url: `${site}/api/mp/webhook`,
+      notification_url: `${baseUrl(req)}/api/mp/webhook`,
       statement_descriptor: "AESTHETICSTUDIO",
       metadata: { user_id: user.id, kind: "one_time", app: "aesthetic-studio", plan_code: plan?.code || planCodeRaw, plan_id: planId, plan_name: planName, duration_days: durationDays, billing_period: "monthly", coupon_code: coupon?.code || null, coupon_discount: coupon ? amount - finalAmount : 0, bonus_days: Number(coupon?.bonus_days || 0), referral_code: referralCode },
     };

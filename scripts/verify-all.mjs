@@ -45,6 +45,18 @@ try {
   await checkEndpoint("/api/app/ai-assistant", 401);
   await checkEndpoint("/api/mp/webhook", 200);
 
+  // 3.4. Retorno de pago (no debe redirigir a login de AppCommand Center)
+  console.log("\n--- 3.4. Verificando /pago-retorno (puente de retorno Aesthetic Studio) ---");
+  const retRes = await fetch(`${panelUrl}/pago-retorno?status=approved`, { redirect: "manual" });
+  const retLoc = retRes.headers.get("location") || "";
+  console.log(`  GET /pago-retorno?status=approved -> Status: ${retRes.status} Location: ${retLoc || "(none)"}`);
+  if (retRes.status >= 300 && retRes.status < 400 && retLoc.includes("/login")) {
+    throw new Error(`/pago-retorno redirige a login (${retLoc}). Debe ser público.`);
+  }
+  if (retRes.status !== 200) {
+    throw new Error(`/pago-retorno devolvió status ${retRes.status} (esperado 200).`);
+  }
+
   // 3.5. Verificación de Cabeceras HTTP de Seguridad
   console.log("\n--- 3.5. Verificando cabeceras HTTP de seguridad ---");
   const headRes = await fetch(panelUrl, { method: "HEAD" });

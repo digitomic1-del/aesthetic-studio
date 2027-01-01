@@ -46,6 +46,43 @@ function readWebAuthUrlError(): string | null {
   }
 }
 
+function readWebPaymentStatus(): string | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  try {
+    const qp = new URLSearchParams(window.location.search || '');
+    const raw = (qp.get('mp_status') || qp.get('status') || '').trim().toLowerCase();
+    if (!raw) return null;
+    if (raw === 'approved' || raw === 'success' || raw === 'pending' || raw === 'in_process' || raw === 'failure' || raw === 'rejected') return raw;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+function cleanWebPaymentStatusUrl() {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    const keys = ['mp_status', 'status', 'collection_status', 'payment_id', 'preference_id', 'external_reference', 'merchant_order_id', 'mp_source', 'type'];
+    let changed = false;
+    for (const k of keys) {
+      if (url.searchParams.has(k)) { url.searchParams.delete(k); changed = true; }
+    }
+    if (changed) window.history.replaceState(window.history.state, '', url.pathname + (url.search ? `?${url.searchParams.toString()}` : '') + url.hash);
+  } catch {}
+}
+
+function isPaymentReturnUrl(rawUrl: string | null): boolean {
+  if (!rawUrl) return false;
+  try {
+    if (rawUrl.startsWith('estudiounas://payment-return')) return true;
+    const u = new URL(rawUrl);
+    return u.pathname === '/payment-return' || u.pathname.endsWith('/payment-return');
+  } catch {
+    return rawUrl.includes('payment-return');
+  }
+}
+
 function cleanWebAuthCallbackUrl() {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return;
   try {
@@ -206,9 +243,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })();
     let nativeLinkSub: { remove: () => void } | null = null;
+    const onNativeUrl = (u: string | null) => {
+      if (isPaymentReturnUrl(u)) {
+        const uid = activeUidRef.current;
+        if (uid) { void loadAccess(uid); }
+        const s = (supabase.auth.getSession() as any);
+        void supabase.auth.getSession().then(({ data }) => { if (data.session) { void loadAccess(data.session.user.id); void loadMembership(data.session); } }).catch(() => {});
+        return;
+      }
+      void handleNativeAuthUrl(u);
+    };
     if (Platform.OS !== 'web') {
-      void RNLinking.getInitialURL().then((u) => handleNativeAuthUrl(u ?? null)).catch(() => {});
-      nativeLinkSub = RNLinking.addEventListener('url', (ev) => { void handleNativeAuthUrl(ev?.url || null); });
+      void RNLinking.getInitialURL().then((u) => onNativeUrl(u ?? null)).catch(() => {});
+      nativeLinkSub = RNLinking.addEventListener('url', (ev) => { onNativeUrl(ev?.url || null); });
     }
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       if (!alive) return;
@@ -258,11 +305,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMembership(m);
       if (changed) void loadAccess(uid);
     });
+    const revalidate = () => { void loadAccess(uid); void supabase.auth.getSession().then(({ data }) => { if (data.session) void loadMembership(data.session); }).catch(() => {}); };
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void loadAccess(uid);
+      if (state === 'active') revalidate();
     });
-    return () => { unsub(); sub.remove(); };
-  }, [session?.user?.id, loadAccess]);
+    // retorno web (?mp_status=) y deep link de pago
+    const webMp = readWebPaymentStatus();
+    if (webMp) {
+      cleanWebPaymentStatusUrl();
+      revalidate();
+    }
+    let nativeLinkSub: { remove: () => void } | null = null;
+    if (Platform.OS !== 'web') {
+      void RNLinking.getInitialURL().then((u) => { if (isPaymentReturnUrl(u ?? null)) revalidate(); }).catch(() => {});
+      nativeLinkSub = RNLinking.addEventListener('url', (ev) => { if (isPaymentReturnUrl(ev?.url || null)) revalidate(); });
+    }
+    return () => { unsub(); sub.remove(); nativeLinkSub?.remove(); };
+  }, [session?.user?.id, loadAccess, loadMembership]);
 
   const isRealDeveloper = access?.mode === 'developer' || access?.role === 'developer';
   const isEffectiveDev = isRealDeveloper && !isSimulatingEndUser;
