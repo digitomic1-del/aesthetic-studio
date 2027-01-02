@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert, Share, Switch, ActivityIndicator, Image, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Alert, Share, Switch, ActivityIndicator, Image, Linking, Platform, AppState } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { toSafeFile } from '../fileUri';
@@ -21,7 +21,7 @@ function LinkPanel({ readOnly = false }: { readOnly?: boolean }) {
   const { profile, refreshProfile } = useContext(AuthCtx);
   if (!profile) return null;
   const slug = (profile.slug || '').trim();
-  const url = slug ? `${SITE_URL}/?e=${slug}` : '';
+  const url = slug ? `${SITE_URL}/reservar/${encodeURIComponent(slug)}` : '';
   const rotate = () =>
     Alert.alert('Generar enlace nuevo', 'El enlace y el QR anteriores dejan de funcionar. Tendrás que volver a compartirlos.', [
       { text: 'Cancelar', style: 'cancel' },
@@ -132,6 +132,20 @@ function SettingsPanel() {
   }, [owner]);
 
   useEffect(() => { load(); }, [load]);
+  // Refrescar estado MP al volver (deep link nativo o foco web tras OAuth)
+  useEffect(() => {
+    const onUrl = (url: string | null) => { if (url && url.includes('mp-connected')) void load(); };
+    const sub = Linking.addEventListener('url', (ev) => onUrl(ev?.url || null));
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const qp = new URLSearchParams(window.location.search || '');
+      if (qp.get('mp_connect')) { void load(); qp.delete('mp_connect'); qp.delete('mp_reason'); const clean = window.location.pathname + (qp.toString() ? '?' + qp.toString() : '') + (window.location.hash || ''); window.history.replaceState({}, '', clean); }
+      const onFocus = () => { void load(); };
+      window.addEventListener('focus', onFocus);
+      return () => { sub.remove(); window.removeEventListener('focus', onFocus); };
+    }
+    const appSub = AppState.addEventListener('change', (st) => { if (st === 'active') void load(); });
+    return () => { sub.remove(); appSub.remove(); };
+  }, [load]);
   const mpAction = useCallback(async (action: 'mp-connect' | 'mp-disconnect') => {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
@@ -139,7 +153,7 @@ function SettingsPanel() {
     const r = await fetch(`${FUNCTION_URL}?action=${action}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify({ action, platform: Platform.OS === 'web' ? 'web' : 'native', origin: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://aesthetic-studio-pc.vercel.app' }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j as { error?: string }).error || 'No se pudo completar la conexión.');
@@ -152,6 +166,10 @@ function SettingsPanel() {
     try {
       const { url } = await mpAction('mp-connect');
       if (!url) throw new Error('Mercado Pago no devolvió la URL de autorización.');
+      if (Platform.OS === 'web') {
+        if (typeof window !== 'undefined') window.location.assign(url);
+        return;
+      }
       const res = await WebBrowser.openAuthSessionAsync(url, MP_RETURN_URL);
       if (res.type === 'success') {
         await load();

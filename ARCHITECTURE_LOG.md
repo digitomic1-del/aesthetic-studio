@@ -5,3 +5,9 @@
   - Actualizada la función `has_prohibited_card_data()` para que evalúe y exima automáticamente cualquier cadena que cumpla con el formato de teléfono argentino, y exima también las claves de teléfono/celular/whatsapp.
   - Corregida la ortografía del mensaje de error con tilde correcta: `"Zero-Card-Data: no se permiten números de tarjeta, CVV ni vencimientos en Aesthetic Studio"`.
 - **Verificación remota transaccional:** Probado con `5493814095215` (Tucumán), `+54 9 11 4123-4567` (CABA), y `03814095215` (Córdoba) -> todos retornan `false` (permitidos), mientras que tarjetas de crédito reales (Visa/Mastercard) continúan bloqueándose correctamente (`true`).
+
+## 2027-01-02 - FASE 12: OAuth MP estudio + portal turnos Vercel + auditoria redirects
+- **Causa raiz:** `SITE_URL` apuntaba a `aestheticstudio.pages.dev` y Booking generaba `/?e=slug`; el callback OAuth MP de `public-booking` devolvia HTML en `*.supabase.co` y guardaba token con `update` (fallaba si no existia fila en `booking_settings`), mostrando "Se conecto, pero no se pudo guardar...".
+- **Fix:** `SITE_URL` -> panel Vercel; link/QR -> `/reservar/[slug]`; compatibilidad legado `?e=` (redirect panel + fallback web legacy). Edge `public-booking` mp-connect/callback/disconnect usa state owner+nonce+platform+origin, `upsert` en `booking_settings`, y callback 302 seguro a `/mp-retorno` (panel) o PWA `?mp_connect=` (sin HTML supabase.co). Nueva ruta publica `panel/src/app/mp-retorno` (UI Aesthetic Studio, deep link `estudiounas://mp-connected`, botones App/Web). `Booking.tsx`/`auth.tsx` refrescan estado MP al volver (deep link/query/focus/AppState). `/api/booking/profile` bloquea `reservas_pausadas`; mensajes claros en portal.
+- **Auditoria:** sin refs `pages.dev` en runtime app/panel/supabase; middleware abre rutas publicas booking/retorno. Verificacion: `npm run verify:all` verde.
+- **Deploy:** edge `public-booking`, panel Vercel prod, PWA, OTA Android production, sync TUC.

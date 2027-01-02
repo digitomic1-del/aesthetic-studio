@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
   if (error) return NextResponse.json({ error: "perfil_no_disponible" }, { status: 404 });
   const prof = Array.isArray(rows) ? rows[0] : null;
   if (!prof?.owner) return NextResponse.json({ error: "enlace_invalido" }, { status: 404 });
+  if (prof.booking_enabled === false) return NextResponse.json({ error: "reservas_pausadas" }, { status: 403 });
 
   const [{ data: services }, { data: staffRows }, primaryApp, { data: appByMembership }] = await Promise.all([
     admin.from("public_services").select("id,local_id,name,description,price,duration_minutes").eq("owner", prof.owner).eq("active", true).order("name"),

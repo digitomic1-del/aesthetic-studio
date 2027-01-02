@@ -115,7 +115,11 @@ export default function BookingPortal({ slug }: { slug: string }) {
     try {
       const r = await fetch(`/api/booking/profile?slug=${encodeURIComponent(slug)}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({} as any));
-      if (!r.ok) throw new Error(j?.error === "enlace_invalido" ? "No encontramos este estudio." : (j?.error || "No se pudo cargar el enlace."));
+      if (!r.ok) {
+        if (j?.error === "reservas_pausadas") throw new Error("Este estudio paus? temporalmente las reservas online.");
+        if (j?.error === "enlace_invalido") throw new Error("No encontramos este estudio. El enlace puede haber cambiado.");
+        throw new Error(j?.error || "No se pudo cargar el enlace.");
+      }
       profileCache.set(slug, { ts: Date.now(), data: j as ProfileResponse });
       setData(j as ProfileResponse);
       setServiceName((cur) => cur || j?.services?.[0]?.name || "");

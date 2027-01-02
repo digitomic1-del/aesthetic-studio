@@ -16,6 +16,15 @@
 
   var payToken = (params.get('pago') ? (params.get('token') || '') : '').toLowerCase();
 
+  // Enlace p??????blico nuevo: redirigir al portal unificado en Vercel (evita pages.dev/legacy roto)
+  if (slug && !token && !payToken) {
+    try {
+      var target = 'https://panel-five-ecru.vercel.app/reservar/' + encodeURIComponent(slug) + location.hash;
+      location.replace(target);
+      return;
+    } catch (e) { /* fallback local */ }
+  }
+
 
 
   // Construye DOM con textContent: el contenido de usuarios nunca se interpreta como HTML
@@ -125,7 +134,14 @@
 
   }
 
-  function fail(msg) { document.title = 'Turnos'; app.replaceChildren(h('p', { class: 'muted center' }, msg)); }
+  function fail(msg) {
+    document.title = 'Turnos';
+    var lower = String(msg||'').toLowerCase();
+    var friendly = msg;
+    if (lower.includes('enlace inv') || lower.includes('no encontr')) friendly = 'Este enlace no es v?lido o cambi?. Pedile al estudio su nuevo link de turnos.';
+    if (lower.includes('paus')) friendly = 'Este estudio paus? temporalmente las reservas online. Contactalo por WhatsApp o Instagram para agendar.';
+    app.replaceChildren(h('section',{class:'card'}, h('h1',{},'Enlace no disponible'), h('p',{class:'muted'}, friendly)));
+  }
 
 
 

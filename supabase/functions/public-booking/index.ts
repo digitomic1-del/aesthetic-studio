@@ -10,6 +10,8 @@ const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? '';
 const MP_CLIENT_ID = Deno.env.get('MP_CLIENT_ID') ?? '';
 const MP_CLIENT_SECRET = Deno.env.get('MP_CLIENT_SECRET') ?? '';
 const MP_REDIRECT_URI = Deno.env.get('MP_REDIRECT_URI') ?? `${SUPABASE_URL}/functions/v1/public-booking?action=mp-callback`;
+const PANEL_URL = (Deno.env.get('PANEL_URL') ?? Deno.env.get('PUBLIC_PANEL_URL') ?? 'https://panel-five-ecru.vercel.app').replace(/\/$/, '');
+const PWA_URL = (Deno.env.get('PWA_URL') ?? Deno.env.get('PUBLIC_PWA_URL') ?? 'https://aesthetic-studio-pc.vercel.app').replace(/\/$/, '');
 const MP_RETURN_URL = Deno.env.get('MP_RETURN_URL') ?? 'estudiounas://mp-connected';
 const CAPTCHA = TURNSTILE_SECRET !== '';
 const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
@@ -241,22 +243,42 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
       if (action === 'mp-callback') {
+        const rawState = clean(url.searchParams.get('state'), 400);
+        const parts = rawState.split(':');
+        const owner = parts[0] || '';
+        const nonce = parts[1] || '';
+        const platform = (parts[2] === 'web' ? 'web' : 'native');
+        let pwaOrigin = PWA_URL;
+        try {
+          const dec = decodeURIComponent(parts[3] || '');
+          if (/^https?:\/\//.test(dec)) pwaOrigin = dec.replace(/\/$/, '');
+        } catch { /* keep default */ }
+        const mpReturn = (status: 'connected' | 'error', reason = '') => {
+          if (platform === 'web') {
+            const u = new URL(pwaOrigin || PWA_URL);
+            u.searchParams.set('mp_connect', status);
+            if (reason) u.searchParams.set('mp_reason', reason.slice(0, 80));
+            return Response.redirect(u.toString(), 302);
+          }
+          const panel = new URL(`${PANEL_URL}/mp-retorno`);
+          panel.searchParams.set('status', status);
+          if (reason) panel.searchParams.set('reason', reason.slice(0, 80));
+          return Response.redirect(panel.toString(), 302);
+        };
         const mpError = clean(url.searchParams.get('error'), 120);
-        if (mpError) return htmlPage('Mercado Pago', 'No se pudo completar la conexión. Volvé a la app e intentá de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        if (mpError) return mpReturn('error', mpError);
         const code = clean(url.searchParams.get('code'), 200);
-        const state = clean(url.searchParams.get('state'), 120);
-        const [owner, nonce] = state.split(':');
-        if (!code || !UUID.test(owner || '') || !UUID.test(nonce || '')) return htmlPage('Mercado Pago', 'No se pudo validar la conexión. Volvé a la app e intentá de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        if (!code || !UUID.test(owner || '') || !UUID.test(nonce || '')) return mpReturn('error', 'invalid_state');
         const { data: st } = await db.from('booking_settings').select('mp_oauth_state, updated_at').eq('owner', owner).maybeSingle();
         const age = st && (st as Record<string, unknown>).updated_at ? Date.now() - new Date(String((st as Record<string, unknown>).updated_at)).getTime() : Number.MAX_SAFE_INTEGER;
-        if (!st || (st as Record<string, unknown>).mp_oauth_state !== nonce || age > 10 * 60 * 1000) return htmlPage('Mercado Pago', 'La conexión expiró. Volvé a la app e intentá de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
-        if (!MP_CLIENT_ID || !MP_CLIENT_SECRET) return htmlPage('Mercado Pago', 'Mercado Pago no está configurado en el servidor.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        if (!st || (st as Record<string, unknown>).mp_oauth_state !== nonce || age > 10 * 60 * 1000) return mpReturn('error', 'expired_state');
+        if (!MP_CLIENT_ID || !MP_CLIENT_SECRET) return mpReturn('error', 'mp_not_configured');
         const r = await fetch('https://api.mercadopago.com/oauth/token', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ client_id: MP_CLIENT_ID, client_secret: MP_CLIENT_SECRET, grant_type: 'authorization_code', code, redirect_uri: MP_REDIRECT_URI, test_token: 'false' }),
         });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok || !(j as Record<string, unknown>).access_token) return htmlPage('Mercado Pago', 'No se pudo validar la conexión con Mercado Pago. Volvé a la app e intentá de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
+        if (!r.ok || !(j as Record<string, unknown>).access_token) return mpReturn('error', 'token_exchange_failed');
         const update: Record<string, unknown> = {
           mp_access_token: String((j as Record<string, unknown>).access_token),
           mp_refresh_token: (j as Record<string, unknown>).refresh_token ? String((j as Record<string, unknown>).refresh_token) : null,
@@ -265,9 +287,9 @@ Deno.serve(async (req) => {
           mp_oauth_state: null,
           updated_at: new Date().toISOString(),
         };
-        const { error: upError } = await db.from('booking_settings').update(update).eq('owner', owner);
-        if (upError) return htmlPage('Mercado Pago', 'Se conectó, pero no se pudo guardar en tu cuenta. Volvé a la app e intentá de nuevo.', false, `${MP_RETURN_URL}?mp=cancelled`);
-        return htmlPage('Cuenta conectada', 'Tu cuenta de Mercado Pago quedó conectada. Ya podés volver a Aesthetic Studio.', true, `${MP_RETURN_URL}?mp=connected`);
+        const { error: upError } = await db.from('booking_settings').upsert({ owner, ...update }, { onConflict: 'owner' });
+        if (upError) return mpReturn('error', 'save_failed');
+        return mpReturn('connected');
       }
       if (action === 'reminders') {
         const out = await reminders(req.headers.get('x-cron-secret') ?? '');
@@ -295,11 +317,12 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
       if (action === 'mp-connect' || action === 'mp-disconnect') {
-        if (!(await allowed(`mp-auth:${ipHash}`, 20, 600))) return json({ error: 'Demasiadas solicitudes. Probá mas tarde.' }, 429);
+        if (!(await allowed(`mp-auth:${ipHash}`, 20, 600))) return json({ error: 'Demasiadas solicitudes. Prob? mas tarde.' }, 429);
         const owner = await ownerFromBearer(req);
-        if (!owner) return json({ error: 'Iniciá sesión en la app para conectar Mercado Pago.' }, 401);
+        if (!owner) return json({ error: 'Inici? sesi??n en la app para conectar Mercado Pago.' }, 401);
         if (action === 'mp-disconnect') {
-          await db.from('booking_settings').update({
+          await db.from('booking_settings').upsert({
+            owner,
             mp_access_token: null,
             mp_refresh_token: null,
             mp_token_expires_at: null,
@@ -307,18 +330,22 @@ Deno.serve(async (req) => {
             mp_oauth_state: null,
             deposit_provider: 'manual',
             updated_at: new Date().toISOString(),
-          }).eq('owner', owner);
+          }, { onConflict: 'owner' });
           return json({ ok: true });
         }
-        if (!MP_CLIENT_ID || !MP_CLIENT_SECRET) return json({ error: 'El estudio todavia no configuro Mercado Pago.' }, 400);
+        if (!MP_CLIENT_ID || !MP_CLIENT_SECRET) return json({ error: 'Mercado Pago no est? configurado en el servidor (faltan MP_CLIENT_ID/MP_CLIENT_SECRET).' }, 400);
+        const reqBody = await req.json().catch(() => ({} as Record<string, unknown>));
+        const platform = reqBody && (reqBody as Record<string, unknown>).platform === 'web' ? 'web' : 'native';
+        const originRaw = reqBody && typeof (reqBody as Record<string, unknown>).origin === 'string' ? String((reqBody as Record<string, unknown>).origin) : '';
+        const origin = /^https?:\/\//.test(originRaw) ? originRaw.replace(/\/$/, '') : PWA_URL;
         const nonce = crypto.randomUUID();
-        const state = `${owner}:${nonce}`;
+        const state = `${owner}:${nonce}:${platform === "web" ? "web" : "native"}:${encodeURIComponent(origin)}`;
         const { error: upError } = await db.from('booking_settings').upsert({
           owner,
           mp_oauth_state: nonce,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'owner' });
-        if (upError) return json({ error: 'No se pudo iniciar la conexión.' }, 500);
+        if (upError) return json({ error: 'No se pudo iniciar la conexi??n.' }, 500);
         const auth = new URL('https://auth.mercadopago.com/authorization');
         auth.searchParams.set('response_type', 'code');
         auth.searchParams.set('client_id', MP_CLIENT_ID);
