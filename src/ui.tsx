@@ -1,5 +1,5 @@
 import React, { createContext, ReactNode } from 'react';
-import { View, Text, TouchableOpacity, TextInput, Modal, ScrollView, StyleSheet, TextInputProps, Image, StyleProp, ViewStyle } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, Modal, ScrollView, StyleSheet, TextInputProps, Image, StyleProp, ViewStyle, Platform, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { X, Image as ImageIcon } from 'lucide-react-native';
@@ -71,20 +71,24 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
 }
 
 export function Sheet({ visible, title, onClose, children, footer }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const webDesktop = Platform.OS === 'web' && width >= 768;
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 8 }}>
-            <Text style={S.h2}>{title}</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-              <X size={24} strokeWidth={1.6} color={C.text} />
-            </TouchableOpacity>
+          <View style={{ width: '100%', maxWidth: webDesktop ? 980 : undefined, alignSelf: 'center', flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 8 }}>
+              <Text style={S.h2}>{title}</Text>
+              <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+                <X size={24} strokeWidth={1.6} color={C.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+              {children}
+            </ScrollView>
+            {footer ? <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card }}>{footer}</View> : null}
           </View>
-          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-            {children}
-          </ScrollView>
-          {footer ? <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card }}>{footer}</View> : null}
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>
@@ -140,3 +144,5 @@ export function pickDate(value: Date, cb: (d: Date) => void) {
     console.warn('[ui] DateTimePicker fecha no disponible en esta plataforma:', err instanceof Error ? err.message : String(err));
   }
 }
+
+

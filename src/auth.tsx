@@ -123,18 +123,18 @@ async function handleNativeAuthUrl(rawUrl: string | null) {
     const frag = new URLSearchParams(hash);
     const qp = new URLSearchParams(query);
     const oauthErr = frag.get('error_description') || qp.get('error_description');
-    if (oauthErr) { notifyAuth('No se pudo iniciar sesión', oauthErr); return; }
+    if (oauthErr) { notifyAuth('No se pudo iniciar sesiÃƒÂ³n', oauthErr); return; }
     const at = frag.get('access_token') || qp.get('access_token');
     const rt = frag.get('refresh_token') || qp.get('refresh_token');
     if (at && rt) {
       const { error } = await supabase.auth.setSession({ access_token: at, refresh_token: rt });
-      if (error) notifyAuth('No se pudo iniciar sesión', error.message);
+      if (error) notifyAuth('No se pudo iniciar sesiÃƒÂ³n', error.message);
       return;
     }
     const code = qp.get('code');
     if (code) {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (error) notifyAuth('No se pudo iniciar sesión', error.message);
+      if (error) notifyAuth('No se pudo iniciar sesiÃƒÂ³n', error.message);
     }
   } catch (e: any) {
     console.warn('[auth.deeplink]', e?.message || e);
@@ -224,7 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await consumeWebAuthHashSession();
           const { data } = await supabase.auth.getSession();
           cleanWebAuthCallbackUrl();
-          if (webUrlError) notifyAuth('No se pudo iniciar sesión', webUrlError);
+          if (webUrlError) notifyAuth('No se pudo iniciar sesiÃƒÂ³n', webUrlError);
           if (!alive) return;
           const uid = data.session?.user?.id ?? null;
           activeUidRef.current = uid;
@@ -247,7 +247,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isPaymentReturnUrl(u)) {
         const uid = activeUidRef.current;
         if (uid) { void loadAccess(uid); }
-        const s = (supabase.auth.getSession() as any);
         void supabase.auth.getSession().then(({ data }) => { if (data.session) { void loadAccess(data.session.user.id); void loadMembership(data.session); } }).catch(() => {});
         return;
       }
@@ -372,7 +371,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export const profileIncomplete = (p: Profile | null) => !p || !p.phone || !p.province;
 
-/** Todas las funciones de la app quedan bloqueadas hasta iniciar sesión. */
+/** Todas las funciones de la app quedan bloqueadas hasta iniciar sesiÃƒÂ³n. */
 function CloudSync({ ownerId, children }: { ownerId: string; children: ReactNode }) {
   const [done, setDone] = useState(false);
   useEffect(() => {
@@ -416,17 +415,17 @@ function BlockedAccess({ detail }: { detail?: string }) {
   const [selected, setSelected] = useState<string>('');
   const [coupon, setCoupon] = useState<string>('');
   const r = detail || access?.reason || access?.access;
-  const reason = r === 'session_expired' || r === 'unauthorized' || r === 'missing_session' ? 'Tu sesión venció. Iniciá sesión de nuevo.'
-    : r === 'update_required' ? (access?.message || 'Necesitás instalar la versión obligatoria para continuar.')
-    : r === 'expired' ? 'Tu membresía venció.'
-    : r === 'disabled' ? 'Tu acceso está inhabilitado.'
-    : r === 'version_blocked' ? 'Necesitás actualizar la app.'
+  const reason = r === 'session_expired' || r === 'unauthorized' || r === 'missing_session' ? 'Tu sesiÃƒÂ³n venciÃƒÂ³. IniciÃƒÂ¡ sesiÃƒÂ³n de nuevo.'
+    : r === 'update_required' ? (access?.message || 'NecesitÃƒÂ¡s instalar la versiÃƒÂ³n obligatoria para continuar.')
+    : r === 'expired' ? 'Tu membresÃƒÂ­a venciÃƒÂ³.'
+    : r === 'disabled' ? 'Tu acceso estÃƒÂ¡ inhabilitado.'
+    : r === 'version_blocked' ? 'NecesitÃƒÂ¡s actualizar la app.'
     : r === 'kill_switch' ? 'Servicio bloqueado temporalmente por seguridad.'
-    : r === 'device_limit_reached' || r === 'device_blocked' ? `Alcanzaste el límite de dispositivos (${access?.max_devices ?? 1}). Desvinculá un equipo desde AppCommand Center o contactá al administrador.`
-    : r === 'membership_inactive' ? 'Tu membresía no está activa en este dispositivo.'
-    : r === 'offline' || r === 'offline_network' ? 'Sin conexión y sin verificación vigente. Reconectá para validar tu acceso.'
-    : r === 'pending_payment' ? 'Tu membresía todavía no está activa. Elegí un plan y completá el pago para activar la app.'
-    : 'No tenés una membresía activa. Elegí un plan para continuar.';
+    : r === 'device_limit_reached' || r === 'device_blocked' ? `Alcanzaste el lÃƒÂ­mite de dispositivos (${access?.max_devices ?? 1}). DesvinculÃƒÂ¡ un equipo desde AppCommand Center o contactÃƒÂ¡ al administrador.`
+    : r === 'membership_inactive' ? 'Tu membresÃƒÂ­a no estÃƒÂ¡ activa en este dispositivo.'
+    : r === 'offline' || r === 'offline_network' ? 'Sin conexiÃƒÂ³n y sin verificaciÃƒÂ³n vigente. ReconectÃƒÂ¡ para validar tu acceso.'
+    : r === 'pending_payment' ? 'Tu membresÃƒÂ­a todavÃƒÂ­a no estÃƒÂ¡ activa. ElegÃƒÂ­ un plan y completÃƒÂ¡ el pago para activar la app.'
+    : 'No tenÃƒÂ©s una membresÃƒÂ­a activa. ElegÃƒÂ­ un plan para continuar.';
   const hardBlockedReasons = ['disabled', 'device_blocked', 'kill_switch', 'version_blocked', 'update_required'];
   const canPay = !hardBlockedReasons.includes(String(r));
   const [loadKey, setLoadKey] = useState(0);
@@ -456,7 +455,7 @@ function BlockedAccess({ detail }: { detail?: string }) {
         setSelected((prev) => prev || preferred);
       } catch (e: any) {
         if (alive) {
-          console.warn('[auth] cargar planes falló:', e?.message || e);
+          console.warn('[auth] cargar planes fallÃƒÂ³:', e?.message || e);
           setPlansError(e?.message || 'No se pudieron cargar los planes.');
           setPlans([]);
         }
@@ -470,7 +469,7 @@ function BlockedAccess({ detail }: { detail?: string }) {
   const selectedPlan = (Array.isArray(plans) ? plans : []).find((p) => p && p.code === selected) || null;
   const pay = async (type: 'one_time' | 'recurring') => {
     if (busyRef.current) return;
-    if (!selectedPlan) return notifyAuth('Elegí un plan', 'Seleccioná una membresía antes de pagar.');
+    if (!selectedPlan) return notifyAuth('ElegÃƒÂ­ un plan', 'SeleccionÃƒÂ¡ una membresÃƒÂ­a antes de pagar.');
     busyRef.current = true;
     setBusyType(type);
     try {
@@ -478,7 +477,7 @@ function BlockedAccess({ detail }: { detail?: string }) {
       await refreshMembership();
     } catch (e: any) {
       console.warn('[paywall.checkout error]', e);
-      notifyAuth('Aviso de pago', e?.message || 'No se pudo iniciar el pago. Intentá de nuevo.');
+      notifyAuth('Aviso de pago', e?.message || 'No se pudo iniciar el pago. IntentÃƒÂ¡ de nuevo.');
     } finally {
       busyRef.current = false;
       setBusyType(null);
@@ -493,19 +492,19 @@ function BlockedAccess({ detail }: { detail?: string }) {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 24, paddingTop: 36, paddingBottom: 40 }}>
-      <Text style={S.h2}>Activá tu membresía</Text>
+      <Text style={S.h2}>ActivÃƒÂ¡ tu membresÃƒÂ­a</Text>
       <Text style={[S.sub, { marginTop: 10 }]}>{reason}</Text>
-      <Text style={[S.small, { marginTop: 8 }]}>La app se desbloquea recién cuando el pago queda confirmado.</Text>
+      <Text style={[S.small, { marginTop: 8 }]}>La app se desbloquea reciÃƒÂ©n cuando el pago queda confirmado.</Text>
       {access?.message ? <Text style={[S.small, { marginTop: 8 }]}>Detalle: {String(access.message)}</Text> : null}
       {detail ? <Text style={[S.small, { marginTop: 8 }]}>Estado: {String(detail)}</Text> : null}
       {expiresLabel ? <Text style={[S.small, { marginTop: 8 }]}>Vence: {expiresLabel}</Text> : null}
       {r === 'update_required' && access?.update_url ? (
-        <Btn title="Descargar versión obligatoria" onPress={() => void Linking.openURL(String(access.update_url))} style={{ marginTop: 16, alignSelf: 'stretch' }} />
+        <Btn title="Descargar versiÃƒÂ³n obligatoria" onPress={() => void Linking.openURL(String(access.update_url))} style={{ marginTop: 16, alignSelf: 'stretch' }} />
       ) : null}
 
       {canPay ? (
         <View style={{ marginTop: 18 }}>
-          <Text style={S.label}>Elegí tu plan</Text>
+          <Text style={S.label}>ElegÃƒÂ­ tu plan</Text>
           {plansLoading ? <ActivityIndicator color={C.accent} style={{ marginVertical: 10 }} /> : null}
           {plansError ? (
             <View style={{ marginBottom: 12 }}>
@@ -532,10 +531,10 @@ function BlockedAccess({ detail }: { detail?: string }) {
                     <Text style={{ color: C.text, fontWeight: '700', fontSize: 16 }}>{String(p?.name || 'Plan')}</Text>
                     <Text style={[S.small, { marginTop: 4 }]}>
                       {maxDevices} dispositivo{maxDevices === 1 ? '' : 's'}
-                      {` · ${Math.max(1, Number.isFinite(Number(p?.max_staff)) ? Number(p.max_staff) : 1)} profesional${Math.max(1, Number.isFinite(Number(p?.max_staff)) ? Number(p.max_staff) : 1) === 1 ? '' : 'es'}`}
-                      {p?.online_booking_enabled ? ' · agenda online' : ''}
+                      {` Ã‚Â· ${Math.max(1, Number.isFinite(Number(p?.max_staff)) ? Number(p.max_staff) : 1)} profesional${Math.max(1, Number.isFinite(Number(p?.max_staff)) ? Number(p.max_staff) : 1) === 1 ? '' : 'es'}`}
+                      {p?.online_booking_enabled ? ' Ã‚Â· agenda online' : ''}
                     </Text>
-                    {features.slice(0, 4).map((f, i) => <Text key={i} style={[S.small, { marginTop: 2 }]}>• {String(f ?? '')}</Text>)}
+                    {features.slice(0, 4).map((f, i) => <Text key={i} style={[S.small, { marginTop: 2 }]}>Ã¢â‚¬Â¢ {String(f ?? '')}</Text>)}
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={{ color: C.accent, fontWeight: '700', fontSize: 18 }}>${Number.isFinite(price) ? Math.round(price).toLocaleString('es-AR') : '0'}</Text>
@@ -545,7 +544,7 @@ function BlockedAccess({ detail }: { detail?: string }) {
               </TouchableOpacity>
             );
           })}
-          <Text style={[S.label, { marginTop: 14 }]}>Cupón de descuento (opcional)</Text>
+          <Text style={[S.label, { marginTop: 14 }]}>CupÃƒÂ³n de descuento (opcional)</Text>
           <TextInput
             value={coupon}
             onChangeText={(v) => setCoupon(v.toUpperCase().trim())}
@@ -564,7 +563,7 @@ function BlockedAccess({ detail }: { detail?: string }) {
               />
               <Btn
                 kind="ghost"
-                title={busyType === 'recurring' ? 'Conectando con Mercado Pago...' : `Suscribirme a ${selectedPlan.name} (débito automático)`}
+                title={busyType === 'recurring' ? 'Conectando con Mercado Pago...' : `Suscribirme a ${selectedPlan.name} (dÃƒÂ©bito automÃƒÂ¡tico)`}
                 icon={busyType === 'recurring' ? <ActivityIndicator size="small" color={C.text} /> : undefined}
                 onPress={() => void pay('recurring')}
                 disabled={!!busyType}
@@ -575,8 +574,8 @@ function BlockedAccess({ detail }: { detail?: string }) {
         </View>
       ) : null}
 
-      <Btn kind="ghost" title="Ya pagué / Reintentar" onPress={async () => { await refreshAccess(); await refreshMembership(); }} style={{ marginTop: 14, alignSelf: 'stretch' }} />
-      <Btn kind="ghost" title="Cerrar sesión" onPress={signOut} style={{ marginTop: 10, alignSelf: 'stretch' }} />
+      <Btn kind="ghost" title="Ya paguÃƒÂ© / Reintentar" onPress={async () => { await refreshAccess(); await refreshMembership(); }} style={{ marginTop: 14, alignSelf: 'stretch' }} />
+      <Btn kind="ghost" title="Cerrar sesiÃƒÂ³n" onPress={signOut} style={{ marginTop: 10, alignSelf: 'stretch' }} />
     </ScrollView>
   );
 }
@@ -585,11 +584,11 @@ interface Draft { business: string; province: string; city: string; area: string
 const emptyDraft: Draft = { business: '', province: '', city: '', area: '', number: '' };
 
 function validateDraft(d: Draft): { error?: string; phone?: string; province?: string } {
-  if (d.business.trim().length < 2) return { error: 'Escribí el nombre de tu negocio.' };
+  if (d.business.trim().length < 2) return { error: 'EscribÃƒÂ­ el nombre de tu negocio.' };
   const province = PROVINCES.find((p) => p.name === d.province.trim())?.name;
-  if (!province) return { error: 'Elegí tu provincia de la lista.' };
+  if (!province) return { error: 'ElegÃƒÂ­ tu provincia de la lista.' };
   const phone = normalizeArPhone(d.number);
-  if (!phone) return { error: 'Celular inválido. Ingresá tu número con código de área, ej: 381 4123456.' };
+  if (!phone) return { error: 'Celular invÃƒÂ¡lido. IngresÃƒÂ¡ tu nÃƒÂºmero con cÃƒÂ³digo de ÃƒÂ¡rea, ej: 381 4123456.' };
   return { phone, province };
 }
 
@@ -598,16 +597,16 @@ function ProfileFields({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void 
   const useLocation = async () => {
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) return Alert.alert('Sin permiso', 'Podés elegir tu provincia a mano.');
+      if (!perm.granted) return Alert.alert('Sin permiso', 'PodÃƒÂ©s elegir tu provincia a mano.');
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const [g] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-      if (!g || g.isoCountryCode !== 'AR') return Alert.alert('Ubicación fuera de Argentina', 'Esta app es para negocios de Argentina. Elegí tu provincia a mano.');
+      if (!g || g.isoCountryCode !== 'AR') return Alert.alert('UbicaciÃƒÂ³n fuera de Argentina', 'Esta app es para negocios de Argentina. ElegÃƒÂ­ tu provincia a mano.');
       const prov = provinceFromRegion(g.region, g.city);
       if (!prov) return Alert.alert('No pudimos detectar la provincia', 'Elegila a mano.');
       const hint = PROVINCES.find((p) => p.name === prov);
       set({ province: prov, city: d.city || g.city || g.subregion || '', area: d.area || (hint ? hint.area : ''), number: d.number });
     } catch {
-      Alert.alert('No se pudo obtener la ubicación', 'Elegí tu provincia a mano.');
+      Alert.alert('No se pudo obtener la ubicaciÃƒÂ³n', 'ElegÃƒÂ­ tu provincia a mano.');
     }
   };
   return (
@@ -616,10 +615,10 @@ function ProfileFields({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void 
       <Text style={S.label}>Provincia</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
         <Btn kind="ghost" title={d.province || 'Elegir provincia'} onPress={() => setPick(true)} style={{ flex: 1 }} />
-        <Btn kind="ghost" title="Mi ubicación" icon={<MapPin size={16} color={C.text} />} onPress={useLocation} />
+        <Btn kind="ghost" title="Mi ubicaciÃƒÂ³n" icon={<MapPin size={16} color={C.text} />} onPress={useLocation} />
       </View>
       <Field label="Localidad" value={d.city} onChangeText={(v) => set({ city: v.slice(0, 80) })} />
-      <Field label="Celular (con código de área, sin 0 ni 15)" value={d.number} onChangeText={(v) => set({ number: v.replace(/[^\d\s-]/g, '').slice(0, 16) })} keyboardType="phone-pad" placeholder="Ej: 381 4123456" />
+      <Field label="Celular (con cÃƒÂ³digo de ÃƒÂ¡rea, sin 0 ni 15)" value={d.number} onChangeText={(v) => set({ number: v.replace(/[^\d\s-]/g, '').slice(0, 16) })} keyboardType="phone-pad" placeholder="Ej: 381 4123456" />
       <Text style={[S.small, { marginTop: -8, marginBottom: 12 }]}>Se guarda con formato internacional para WhatsApp.</Text>
       <Sheet visible={pick} title="Provincia" onClose={() => setPick(false)}>
         {PROVINCES.map((p) => (
@@ -644,7 +643,7 @@ export function CompleteProfile() {
   const [busy, setBusy] = useState(false);
   const save = async () => {
     const v = validateDraft(d);
-    if (v.error || !profile) return notifyAuth('Revisá los datos', v.error);
+    if (v.error || !profile) return notifyAuth('RevisÃƒÂ¡ los datos', v.error);
     setBusy(true);
     const { data, error } = await supabase
       .from('profiles')
@@ -653,17 +652,17 @@ export function CompleteProfile() {
       .select('id')
       .maybeSingle();
     setBusy(false);
-    if (error) return notifyAuth('No se pudo guardar', `${error.message || 'Probá de nuevo.'}\n\nProvincia: ${v.province || '-'}\nCelular: ${v.phone || '-'}`);
-    if (!data) return notifyAuth('No se pudo guardar', 'No se encontró tu perfil. Cerrá sesión y volvé a entrar.');
+    if (error) return notifyAuth('No se pudo guardar', `${error.message || 'ProbÃƒÂ¡ de nuevo.'}\n\nProvincia: ${v.province || '-'}\nCelular: ${v.phone || '-'}`);
+    if (!data) return notifyAuth('No se pudo guardar', 'No se encontrÃƒÂ³ tu perfil. CerrÃƒÂ¡ sesiÃƒÂ³n y volvÃƒÂ© a entrar.');
     await refreshProfile();
   };
   return (
     <ScrollView style={S.screen} contentContainerStyle={{ padding: 20, paddingTop: 48 }} keyboardShouldPersistTaps="handled">
-      <Text style={S.h1}>Completá tu perfil</Text>
+      <Text style={S.h1}>CompletÃƒÂ¡ tu perfil</Text>
       <Text style={[S.sub, { marginVertical: 12 }]}>Necesitamos los datos de tu negocio para activar tu cuenta.</Text>
       <ProfileFields d={d} set={(p) => setD((c) => ({ ...c, ...p }))} />
       <Btn title={busy ? 'Guardando...' : 'Guardar'} onPress={save} />
-      <Btn kind="ghost" title="Cerrar sesión" onPress={signOut} style={{ marginTop: 10 }} />
+      <Btn kind="ghost" title="Cerrar sesiÃƒÂ³n" onPress={signOut} style={{ marginTop: 10 }} />
     </ScrollView>
   );
 }
@@ -681,7 +680,7 @@ export default function AuthScreen() {
   const [authError, setAuthError] = useState<string | null>(null);
 
   if (!cloudConfigured) {
-    return <Centered><Text style={S.h2}>Servicio en la nube sin configurar</Text><Text style={[S.sub, { textAlign: 'center', marginTop: 8 }]}>Completá la configuración (ver README) y generá la app de nuevo.</Text></Centered>;
+    return <Centered><Text style={S.h2}>Servicio en la nube sin configurar</Text><Text style={[S.sub, { textAlign: 'center', marginTop: 8 }]}>CompletÃƒÂ¡ la configuraciÃƒÂ³n (ver README) y generÃƒÂ¡ la app de nuevo.</Text></Centered>;
   }
 
   const fail = (title: string, msg: string) => {
@@ -690,8 +689,8 @@ export default function AuthScreen() {
   };
 
   const login = async () => {
-    if (Date.now() < lockUntil) return fail('Demasiados intentos', `Esperá ${Math.ceil((lockUntil - Date.now()) / 1000)} segundos.`);
-    if (!isEmail(email) || !pw) return fail('Revisá los datos', 'Ingresá tu mail y contraseña.');
+    if (Date.now() < lockUntil) return fail('Demasiados intentos', `EsperÃƒÂ¡ ${Math.ceil((lockUntil - Date.now()) / 1000)} segundos.`);
+    if (!isEmail(email) || !pw) return fail('RevisÃƒÂ¡ los datos', 'IngresÃƒÂ¡ tu mail y contraseÃƒÂ±a.');
     setAuthError(null);
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: pw });
@@ -700,18 +699,18 @@ export default function AuthScreen() {
       const n = fails + 1;
       setFails(n);
       if (n >= 5) { setLockUntil(Date.now() + 60000 * Math.min(n - 4, 5)); }
-      return fail('No se pudo ingresar', 'Mail o contraseña incorrectos.'); // mensaje genérico a propósito
+      return fail('No se pudo ingresar', 'Mail o contraseÃƒÂ±a incorrectos.'); // mensaje genÃƒÂ©rico a propÃƒÂ³sito
     }
     setFails(0);
   };
 
   const register = async () => {
-    if (!isEmail(email)) return fail('Revisá los datos', 'Ingresá un mail válido.');
+    if (!isEmail(email)) return fail('RevisÃƒÂ¡ los datos', 'IngresÃƒÂ¡ un mail vÃƒÂ¡lido.');
     const pp = passwordProblem(pw);
-    if (pp) return fail('Contraseña débil', pp);
-    if (pw !== pw2) return fail('Revisá los datos', 'Las contraseñas no coinciden.');
+    if (pp) return fail('ContraseÃƒÂ±a dÃƒÂ©bil', pp);
+    if (pw !== pw2) return fail('RevisÃƒÂ¡ los datos', 'Las contraseÃƒÂ±as no coinciden.');
     const v = validateDraft(d);
-    if (v.error) return fail('Revisá los datos', v.error);
+    if (v.error) return fail('RevisÃƒÂ¡ los datos', v.error);
     setAuthError(null);
     setBusy(true);
     const { data, error } = await supabase.auth.signUp({
@@ -719,8 +718,8 @@ export default function AuthScreen() {
       options: { data: { business_name: d.business.trim(), phone: v.phone, province: v.province, city: d.city.trim() }, emailRedirectTo: authRedirectUrl() },
     });
     setBusy(false);
-    if (error) return fail('No se pudo registrar', error.message || 'Probá con otro mail o revisá los datos.');
-    if (!data.session) notifyAuth('Revisá tu mail', 'Te enviamos un enlace para confirmar la cuenta. Después iniciá sesión.');
+    if (error) return fail('No se pudo registrar', error.message || 'ProbÃƒÂ¡ con otro mail o revisÃƒÂ¡ los datos.');
+    if (!data.session) notifyAuth('RevisÃƒÂ¡ tu mail', 'Te enviamos un enlace para confirmar la cuenta. DespuÃƒÂ©s iniciÃƒÂ¡ sesiÃƒÂ³n.');
   };
 
   const google = async () => {
@@ -733,7 +732,7 @@ export default function AuthScreen() {
       });
       if (error || !data?.url) {
         console.warn('[auth.google.start]', error?.message || error);
-        return fail('No se pudo abrir Google', error?.message || 'Revisá la configuración de Google/Supabase.');
+        return fail('No se pudo abrir Google', error?.message || 'RevisÃƒÂ¡ la configuraciÃƒÂ³n de Google/Supabase.');
       }
       if (Platform.OS === 'web') {
         if (typeof window !== 'undefined') window.location.assign(data.url);
@@ -752,7 +751,7 @@ export default function AuthScreen() {
       const oauthErr = frag.get('error_description') || qp.get('error_description') || frag.get('error') || qp.get('error');
       if (oauthErr) {
         console.warn('[auth.google.callback]', oauthErr, incoming);
-        return fail('No se pudo iniciar sesión con Google', decodeURIComponent(oauthErr.replace(/\+/g, ' ')));
+        return fail('No se pudo iniciar sesiÃƒÂ³n con Google', decodeURIComponent(oauthErr.replace(/\+/g, ' ')));
       }
       const at = frag.get('access_token') || qp.get('access_token');
       const rt = frag.get('refresh_token') || qp.get('refresh_token');
@@ -768,10 +767,10 @@ export default function AuthScreen() {
         return;
       }
       console.warn('[auth.google.callback.empty]', incoming);
-      fail('No se pudo completar el inicio de sesión', 'Google volvió sin sesión. Verificá que la URL de redirección esté autorizada en Supabase.');
+      fail('No se pudo completar el inicio de sesiÃƒÂ³n', 'Google volviÃƒÂ³ sin sesiÃƒÂ³n. VerificÃƒÂ¡ que la URL de redirecciÃƒÂ³n estÃƒÂ© autorizada en Supabase.');
     } catch (e: any) {
       console.warn('[auth.google]', e?.message || e);
-      fail('No se pudo iniciar sesión con Google', e?.message || 'Intentá de nuevo.');
+      fail('No se pudo iniciar sesiÃƒÂ³n con Google', e?.message || 'IntentÃƒÂ¡ de nuevo.');
     }
   };
 
@@ -785,20 +784,20 @@ export default function AuthScreen() {
           <Chip label="Crear cuenta" active={mode === 'register'} onPress={() => { setAuthError(null); setMode('register'); }} />
         </View>
         <Field label="Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-        <Field label="Contraseña" value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" />
+        <Field label="ContraseÃƒÂ±a" value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" />
         {mode === 'register' ? (
           <>
-            <Field label="Repetir contraseña" value={pw2} onChangeText={setPw2} secureTextEntry autoCapitalize="none" />
+            <Field label="Repetir contraseÃƒÂ±a" value={pw2} onChangeText={setPw2} secureTextEntry autoCapitalize="none" />
             <ProfileFields d={d} set={(p) => setD((c) => ({ ...c, ...p }))} />
           </>
         ) : null}
         <Btn title={busy ? 'Un momento...' : mode === 'login' ? 'Ingresar' : 'Crear cuenta'} onPress={mode === 'login' ? login : register} />
         <Btn kind="ghost" title="Continuar con Google" onPress={google} style={{ marginTop: 10 }} />
         <Text style={[S.small, { marginTop: 16, marginBottom: 8, lineHeight: 19 }]}>
-          *Al continuar, declarás haber leído y aceptado los{' '}
-          <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${PANEL_URL}/terms`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>Términos y Condiciones</Text>
+          *Al continuar, declarÃƒÂ¡s haber leÃƒÂ­do y aceptado los{' '}
+          <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${PANEL_URL}/terms`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>TÃƒÂ©rminos y Condiciones</Text>
           {', la '}
-          <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${PANEL_URL}/privacy`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>Política de Privacidad</Text>
+          <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${PANEL_URL}/privacy`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>PolÃƒÂ­tica de Privacidad</Text>
           {' y el '}
           <Text style={{ color: C.accent, fontWeight: '600' }} onPress={() => Linking.openURL(`${PANEL_URL}/disclaimer`).catch(() => notifyAuth('No se pudo abrir el enlace'))}>Descargo de Responsabilidad</Text>.
         </Text>
@@ -811,6 +810,8 @@ export default function AuthScreen() {
     </KeyboardAvoidingView>
   );
 }
+
+
 
 
 

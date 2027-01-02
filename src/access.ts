@@ -1,4 +1,4 @@
-﻿import { resolveDeviceId } from './device';
+import { resolveDeviceId } from './device';
 import { APPCOMMAND_API_KEY, PANEL_URL } from './config';
 import { supabase, cloudConfigured } from './cloud';
 import Constants from 'expo-constants';

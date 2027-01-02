@@ -100,7 +100,7 @@ export function UpdateBanner() {
   if (webReady) {
     return (
       <View style={{ margin: 12, marginBottom: 0, padding: 14, borderRadius: R, backgroundColor: C.card, borderWidth: 1, borderColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Text style={{ flex: 1, color: C.text, fontSize: 14 }}>Hay una actualización web lista.</Text>
+        <Text style={{ flex: 1, color: C.text, fontSize: 14 }}>Hay una actualizaciÃ³n web lista.</Text>
         <TouchableOpacity onPress={() => { if (typeof window !== 'undefined') window.location.reload(); }} style={{ backgroundColor: C.accent, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 }}>
           <Text style={{ color: '#fff', fontWeight: '600' }}>Actualizar</Text>
         </TouchableOpacity>
@@ -111,7 +111,7 @@ export function UpdateBanner() {
   if (state !== 'error') return null;
   return (
     <View style={{ margin: 12, marginBottom: 0, padding: 14, borderRadius: R, backgroundColor: C.card, borderWidth: 1, borderColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Text style={{ flex: 1, color: C.text, fontSize: 14 }}>No se pudo aplicar la actualización.</Text>
+      <Text style={{ flex: 1, color: C.text, fontSize: 14 }}>No se pudo aplicar la actualizaciÃ³n.</Text>
       {busy ? <ActivityIndicator color={C.accent} /> : (
         <TouchableOpacity onPress={async () => { setBusy(true); setState('applying'); try { await applyUpdate(); } catch { setBusy(false); setState('error'); } }} style={{ backgroundColor: C.accent, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 }}>
           <Text style={{ color: '#fff', fontWeight: '600' }}>Reintentar</Text>
@@ -152,11 +152,13 @@ export function NativeUpdateBanner() {
   const [info, setInfo] = useState<NativeUpdate | null>(null);
   useEffect(() => { checkNativeUpdate().then(setInfo); }, []);
   if (!info) return null;
+  // En Web/PWA la actualización es por navegador/SW, no por APK Android.
+  if (Platform.OS === 'web') return null;
   if (info.mandatory) {
     return (
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999, backgroundColor: C.bg, padding: 28, justifyContent: 'center', gap: 12 }}>
-        <Text style={{ color: C.text, fontSize: 20, fontWeight: '700' }}>Actualización obligatoria</Text>
-        <Text style={{ color: C.sub, fontSize: 14 }}>La versión {info.version} es requerida para seguir usando la app.</Text>
+        <Text style={{ color: C.text, fontSize: 20, fontWeight: '700' }}>ActualizaciÃ³n obligatoria</Text>
+        <Text style={{ color: C.sub, fontSize: 14 }}>La versiÃ³n {info.version} es requerida para seguir usando la app.</Text>
         {info.notes ? <Text style={{ color: C.sub, fontSize: 12 }}>{info.notes}</Text> : null}
         <TouchableOpacity onPress={() => void Linking.openURL(info.apkUrl)} style={{ backgroundColor: C.accent, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, alignSelf: 'stretch' }}>
           <Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>Descargar e instalar</Text>
@@ -166,9 +168,10 @@ export function NativeUpdateBanner() {
   }
   return (
     <View style={{ margin: 12, marginBottom: 0, padding: 14, borderRadius: R, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, gap: 6 }}>
-      <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>Nueva versión base {info.version} disponible</Text>
-      <Text style={{ color: C.sub, fontSize: 12 }}>Las mejoras se aplican automáticamente. Esta versión base se instalará cuando el dispositivo lo permita.</Text>
+      <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>Nueva versiÃ³n base {info.version} disponible</Text>
+      <Text style={{ color: C.sub, fontSize: 12 }}>Las mejoras se aplican automÃ¡ticamente. Esta versiÃ³n base se instalarÃ¡ cuando el dispositivo lo permita.</Text>
       {info.notes ? <Text style={{ color: C.sub, fontSize: 12 }}>{info.notes}</Text> : null}
     </View>
   );
 }
+

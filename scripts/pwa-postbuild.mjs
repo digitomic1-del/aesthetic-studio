@@ -1,4 +1,4 @@
-import fs from "fs";
+﻿import fs from "fs";
 import path from "path";
 
 const root = process.cwd();
@@ -27,11 +27,15 @@ fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify(manifest, null
 const indexPath = path.join(dist, "index.html");
 let html = fs.readFileSync(indexPath, "utf8");
 const metaDesc = '<meta name="description" content="Aesthetic Studio es una plataforma integral para centros de estética, estudios de uñas, pestañas, cejas, cosmetología y bienestar (agenda de turnos, portal público de reservas, fichas técnicas con fotos, consentimientos informados, stock de insumos, gift cards, paquetes de sesiones, comisiones, rentabilidad y asistencias con IA)" />';
+const desktopCss = '<style>html,body{background:#181416 !important;margin:0;min-height:100%;width:100%;overflow-x:hidden;}#root,body>div:first-child{min-height:100vh;width:100%;background:#181416;}</style>';
 if (!html.includes('name="description"')) {
   html = html.replace("</head>", `${metaDesc}\n</head>`);
 }
 if (!html.includes('rel="manifest"')) {
   html = html.replace("</head>", '<link rel="manifest" href="/manifest.json" />\n<link rel="icon" href="/favicon.png" />\n</head>');
+}
+if (!html.includes('min-height:100vh;width:100%;background:#181416')) {
+  html = html.replace("</head>", `${desktopCss}\n</head>`);
 }
 fs.writeFileSync(indexPath, html, "utf8");
 
