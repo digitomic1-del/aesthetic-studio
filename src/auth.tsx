@@ -319,6 +319,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (Platform.OS !== 'web') {
       void RNLinking.getInitialURL().then((u) => { if (isPaymentReturnUrl(u ?? null)) revalidate(); }).catch(() => {});
       nativeLinkSub = RNLinking.addEventListener('url', (ev) => { if (isPaymentReturnUrl(ev?.url || null)) revalidate(); });
+    } else if (typeof window !== 'undefined') {
+      const onOnline = () => revalidate();
+      const onVisible = () => { if (document.visibilityState === 'visible') revalidate(); };
+      window.addEventListener('online', onOnline);
+      window.addEventListener('focus', onOnline);
+      document.addEventListener('visibilitychange', onVisible);
+      return () => {
+        unsub(); sub.remove(); nativeLinkSub?.remove();
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('focus', onOnline);
+        document.removeEventListener('visibilitychange', onVisible);
+      };
     }
     return () => { unsub(); sub.remove(); nativeLinkSub?.remove(); };
   }, [session?.user?.id, loadAccess, loadMembership]);
@@ -518,7 +530,11 @@ function BlockedAccess({ detail }: { detail?: string }) {
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: C.text, fontWeight: '700', fontSize: 16 }}>{String(p?.name || 'Plan')}</Text>
-                    <Text style={[S.small, { marginTop: 4 }]}>{maxDevices} dispositivo{maxDevices === 1 ? '' : 's'}{p?.online_booking_enabled ? ' · agenda online' : ''}</Text>
+                    <Text style={[S.small, { marginTop: 4 }]}>
+                      {maxDevices} dispositivo{maxDevices === 1 ? '' : 's'}
+                      {` · ${Math.max(1, Number.isFinite(Number(p?.max_staff)) ? Number(p.max_staff) : 1)} profesional${Math.max(1, Number.isFinite(Number(p?.max_staff)) ? Number(p.max_staff) : 1) === 1 ? '' : 'es'}`}
+                      {p?.online_booking_enabled ? ' · agenda online' : ''}
+                    </Text>
                     {features.slice(0, 4).map((f, i) => <Text key={i} style={[S.small, { marginTop: 2 }]}>• {String(f ?? '')}</Text>)}
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>

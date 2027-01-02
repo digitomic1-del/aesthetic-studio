@@ -306,7 +306,16 @@ export function PlanFeaturesProvider({ children }: { children: ReactNode }) {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const p = new URLSearchParams(window.location.search || '');
       if (p.get('mp_status') || p.get('status')) revalidate();
-      return;
+      const onOnline = () => revalidate();
+      const onVisible = () => { if (document.visibilityState === 'visible') revalidate(); };
+      window.addEventListener('online', onOnline);
+      window.addEventListener('focus', onOnline);
+      document.addEventListener('visibilitychange', onVisible);
+      return () => {
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('focus', onOnline);
+        document.removeEventListener('visibilitychange', onVisible);
+      };
     }
     let sub: { remove: () => void } | null = null;
     const onUrl = (url: string | null) => {

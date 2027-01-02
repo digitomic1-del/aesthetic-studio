@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMembershipConfig, computeAccess } from "@/lib/auth-profile";
 import { getAppSecurityConfig, getClientIp, isAllowedOrigin, isVersionAllowed, logSecurityEvent, rateLimit, rateLimitDistributed } from "@/lib/security";
@@ -60,31 +60,47 @@ async function makeTrialPatch(email: string, source: string, trial: { enabled: b
   return { ...base, status: "pending_payment", expires_at: null, trial_ends_at: null, auto_renews: false };
 }
 
+const CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, x-app-version, x-device-id, x-app-key",
+  "Access-Control-Max-Age": "86400",
+};
+
+function withCors(res: NextResponse) {
+  for (const [k, v] of Object.entries(CORS_HEADERS)) res.headers.set(k, v);
+  return res;
+}
+
 export async function OPTIONS() {
-  return NextResponse.json({}, { status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization, x-app-version, x-device-id, x-app-key" } });
+  return withCors(new NextResponse(null, { status: 204 }));
+}
+
+export async function GET() {
+  return withCors(NextResponse.json({ ok: true, route: "/api/app/access" }, { status: 200 }));
 }
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
   const rl = rateLimit("app-access:", 120, 60_000);
-  if (!rl.ok) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!rl.ok) return withCors(NextResponse.json({ error: "rate_limited" }, { status: 429 }));
   const origin = isAllowedOrigin(req);
   if (!origin.ok) {
     await logSecurityEvent({ source: "app", route: "/api/app/access", method: "POST", ip, userAgent: req.headers.get("user-agent"), reason: "origin_blocked", severity: "warn", metadata: { origin: (origin as any).origin } });
-    return NextResponse.json({ error: "forbidden_origin" }, { status: 403 });
+    return withCors(NextResponse.json({ error: "forbidden_origin" }, { status: 403 }));
   }
 
   const body = await req.json().catch(() => ({} as any));
   const deviceId = String(body?.device_id || req.headers.get("x-device-id") || "");
   const authHeader = req.headers.get("authorization") || "";
   const token = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : String(body?.access_token || "");
-  if (!token) return NextResponse.json({ error: "missing_session", ok: false, blocked: true, reason: "missing_session", message: "Falta la sesión de la app." }, { status: 401 });
+  if (!token) return withCors(NextResponse.json({ error: "missing_session", ok: false, blocked: true, reason: "missing_session", message: "Falta la sesión de la app." }, { status: 401 }));
 
   const admin = createAdminClient();
   const { data: auth, error: authError } = await admin.auth.getUser(token);
   if (authError || !auth.user) {
     await logSecurityEvent({ source: "app", route: "/api/app/access", method: "POST", ip, userAgent: req.headers.get("user-agent"), reason: "invalid_session", severity: "warn", metadata: { device_id: deviceId } });
-    return NextResponse.json({ error: "unauthorized", ok: false, blocked: true, reason: "unauthorized", message: "Sesión vencida o inválida." }, { status: 401 });
+    return withCors(NextResponse.json({ error: "unauthorized", ok: false, blocked: true, reason: "unauthorized", message: "Sesión vencida o inválida." }, { status: 401 }));
   }
   const user = auth.user;
   const email = String(user.email || "").toLowerCase();
@@ -93,22 +109,21 @@ export async function POST(req: Request) {
   const rlUser = await rateLimitDistributed(`app-access:user:${user.id}:`, cfgSec.rate_limit_access_per_min, 60);
   if (!rlUser.ok) {
     await logSecurityEvent({ source: "app", route: "/api/app/access", method: "POST", ip, userAgent: req.headers.get("user-agent"), userId: user.id, email, reason: "rate_limited", severity: "warn", metadata: { scope: "user", retry_after_ms: rlUser.retryAfterMs } });
-    return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(Math.ceil((rlUser.retryAfterMs || 60000) / 1000)) } });
+    return withCors(NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(Math.ceil((rlUser.retryAfterMs || 60000) / 1000)) } }));
   }
   if (cfgSec.kill_switch_enabled) {
-    return NextResponse.json({ ok: false, blocked: true, reason: "kill_switch", message: cfgSec.kill_switch_message }, { status: 403 });
+    return withCors(NextResponse.json({ ok: false, blocked: true, reason: "kill_switch", message: cfgSec.kill_switch_message }, { status: 403 }));
   }
   const ver = String(body?.app_version || req.headers.get("x-app-version") || "");
   if (cfgSec.mandatory_min_version && !isVersionAllowed(ver, cfgSec.mandatory_min_version)) {
-    return NextResponse.json({
-      ok: false, blocked: true, reason: "update_required",
+    return withCors(NextResponse.json({ ok: false, blocked: true, reason: "update_required",
       min_supported_version: cfgSec.mandatory_min_version,
       update_url: cfgSec.mandatory_update_url,
-      message: cfgSec.mandatory_update_message || "Necesitás actualizar la app para continuar.",
-    }, { status: 426 });
+      message: cfgSec.mandatory_update_message || "NecesitÃ¡s actualizar la app para continuar.",
+    }, { status: 426 }));
   }
   if (!isVersionAllowed(ver, cfgSec.min_supported_version)) {
-    return NextResponse.json({ ok: false, blocked: true, reason: "version_blocked", min_supported_version: cfgSec.min_supported_version }, { status: 426 });
+    return withCors(NextResponse.json({ ok: false, blocked: true, reason: "version_blocked", min_supported_version: cfgSec.min_supported_version }, { status: 426 }));
   }
 
   const cfg = await getMembershipConfig();
@@ -118,11 +133,11 @@ export async function POST(req: Request) {
 
   if (!profile && email === ownerEmail) {
     const { payload: fase2 } = await loadFase2Context(admin, user.id, null);
-    return NextResponse.json({
+    return withCors(NextResponse.json({
       ok: true, blocked: false, role: "developer", mode: "developer", reason: "owner",
       access: "free_override", access_status: "free_override", app: "aesthetic-studio", email,
       fase2,
-    });
+    }));
   }
 
   if (!profile) {
@@ -152,7 +167,7 @@ export async function POST(req: Request) {
         status: row.status,
         planCode: row.plan_type || "monthly",
         source: "app_access",
-        note: row.status === "trial" ? "Trial iniciado automáticamente por configuración global" : "Usuario creado sin trial (pending_payment)",
+        note: row.status === "trial" ? "Trial iniciado automÃ¡ticamente por configuraciÃ³n global" : "Usuario creado sin trial (pending_payment)",
         metadata: { trial_days: trial.days, trial_enabled: trial.enabled, expires_at: row.expires_at || null },
         dedupeKey: `app_access:${user.id}:${row.status}`,
       });
@@ -235,7 +250,7 @@ export async function POST(req: Request) {
         verified_app_version: ver || null,
       }).eq("user_id", user.id);
     }
-    return NextResponse.json({
+    return withCors(NextResponse.json({
       ok: allow,
       blocked,
       role: "user",
@@ -258,12 +273,12 @@ export async function POST(req: Request) {
       capabilities: fase2.capabilities,
       fase2,
       message: allow ? "active" : (deviceBlocked ? "device_limit_reached" : (reason === "disabled" ? "disabled" : "pending_payment")),
-    }, { status: allow ? 200 : 403 });
+    }, { status: allow ? 200 : 403 }));
   }
 
   const access = computeAccess(profile as any, cfg as any);
   const okVal = isDev ? true : access.ok;
-  return NextResponse.json({
+  return withCors(NextResponse.json({
     ok: okVal,
     blocked: !okVal,
     role: isDev ? "developer" : "user",
@@ -281,5 +296,15 @@ export async function POST(req: Request) {
     capabilities: fase2.capabilities,
     fase2,
     message: isDev ? "developer" : (access.ok ? "active" : (access.reason === "disabled" ? "disabled" : "expired")),
-  }, { status: okVal ? 200 : 403 });
+  }, { status: okVal ? 200 : 403 }));
 }
+
+
+
+
+
+
+
+
+
+
