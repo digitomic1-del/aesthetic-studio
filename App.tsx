@@ -272,7 +272,7 @@ function AuthenticatedApp() {
   return (
     <DataCtx.Provider value={ctx}>
       <RequestsProvider>
-        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, ...(Platform.OS === 'web' && !isDesktopWeb ? { maxWidth: 680, width: '100%', alignSelf: 'center', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 24, borderLeftWidth: 1, borderRightWidth: 1, borderColor: C.border } : {}) }} edges={['top', 'bottom']}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
           <StatusBar barStyle="light-content" />
           {isDesktopWeb ? (
             <View style={{ flex: 1, flexDirection: 'row' }}>
@@ -324,7 +324,7 @@ function AuthenticatedApp() {
               {content}
               <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card, paddingVertical: 8 }}>
                 {visibleTabs.map(({ key, label, Icon }) => (
-                  <TouchableOpacity key={key} accessibilityRole="tab" accessibilityState={{ selected: activeTab === key }} accessibilityLabel={label} style={{ flex: 1, alignItems: 'center', gap: 3 }} onPress={() => setTab(key)}>
+                  <TouchableOpacity key={key} accessibilityRole="tab" accessibilityState={{ selected: activeTab === key }} accessibilityLabel={label} style={{ flex: 1, alignItems: 'center', gap: 3, minHeight: 44, justifyContent: 'center', paddingVertical: 4 }} onPress={() => setTab(key)}>
                     <Icon size={22} strokeWidth={1.6} color={activeTab === key ? C.accent : C.sub} />
                     <Text style={{ fontSize: 11, color: activeTab === key ? C.text : C.sub, fontWeight: activeTab === key ? '600' : '400' }}>{label}</Text>
                   </TouchableOpacity>
@@ -338,4 +338,6 @@ function AuthenticatedApp() {
     </DataCtx.Provider>
   );
 }
+
+
 

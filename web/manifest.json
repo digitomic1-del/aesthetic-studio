@@ -1,0 +1,15 @@
+﻿{
+  "name": "Aesthetic Studio",
+  "short_name": "Aesthetic Studio",
+  "description": "Plataforma integral para centros de estética, estudios de uñas, pestañas, cejas, cosmetología y bienestar.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#181416",
+  "theme_color": "#D89AAC",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -11,11 +11,12 @@ if (fs.existsSync(faviconSrc)) fs.copyFileSync(faviconSrc, path.join(dist, "favi
 const manifest = {
   name: "Aesthetic Studio",
   short_name: "Aesthetic Studio",
-  description: "Plataforma integral para centros de estética, estudios de uñas, pestañas, cejas, cosmetología y bienestar (agenda de turnos, portal público de reservas, fichas técnicas con fotos, consentimientos informados, stock de insumos, gift cards, paquetes de sesiones, comisiones, rentabilidad y asistencias con IA)",
+  description: "Plataforma integral para centros de est�tica, estudios de u�as, pesta�as, cejas, cosmetolog�a y bienestar (agenda de turnos, portal p�blico de reservas, fichas t�cnicas con fotos, consentimientos informados, stock de insumos, gift cards, paquetes de sesiones, comisiones, rentabilidad y asistencias con IA)",
   start_url: "/",
   scope: "/",
   display: "standalone",
-  background_color: "#090d14",
+  orientation: "any",
+  background_color: "#181416",
   theme_color: "#D89AAC",
   lang: "es-AR",
   icons: [
@@ -28,11 +29,14 @@ const indexPath = path.join(dist, "index.html");
 let html = fs.readFileSync(indexPath, "utf8");
 const metaDesc = '<meta name="description" content="Aesthetic Studio es una plataforma integral para centros de estética, estudios de uñas, pestañas, cejas, cosmetología y bienestar (agenda de turnos, portal público de reservas, fichas técnicas con fotos, consentimientos informados, stock de insumos, gift cards, paquetes de sesiones, comisiones, rentabilidad y asistencias con IA)" />';
 const desktopCss = '<style>html,body{background:#181416 !important;margin:0;min-height:100%;width:100%;overflow-x:hidden;}#root,body>div:first-child{min-height:100vh;width:100%;background:#181416;}</style>';
-if (!html.includes('name="description"')) {
-  html = html.replace("</head>", `${metaDesc}\n</head>`);
+if (!html.includes('name=\"description\"')) {
+  html = html.replace('</head>', `${metaDesc}\n</head>`);
+}
+if (html.includes('name=\"viewport\"') && !html.includes('viewport-fit=cover')) {
+  html = html.replace(/<meta name=\"viewport\" content=\"[^\"]*\"\s*\/?>/i, '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\" />');
 }
 if (!html.includes('rel="manifest"')) {
-  html = html.replace("</head>", '<link rel="manifest" href="/manifest.json" />\n<link rel="icon" href="/favicon.png" />\n</head>');
+  html = html.replace("</head>", '<link rel="manifest" href="/manifest.json" />\n<link rel="icon" href="/favicon.png" />\n<link rel="apple-touch-icon" href="/favicon.png" />\n<meta name="apple-mobile-web-app-capable" content="yes" />\n<meta name="mobile-web-app-capable" content="yes" />\n</head>');
 }
 if (!html.includes('min-height:100vh;width:100%;background:#181416')) {
   html = html.replace("</head>", `${desktopCss}\n</head>`);
@@ -84,3 +88,4 @@ const buildOutputConfig = {
 fs.writeFileSync(path.join(outputDir, "config.json"), JSON.stringify(buildOutputConfig, null, 2), "utf8");
 
 console.log("PWA manifest, favicon, rewrite SPA (.vercel/output/config.json y vercel.json) listos en dist/ para vercel deploy --prebuilt --prod");
+

@@ -19,7 +19,7 @@ export const S = StyleSheet.create({
   amount: { fontSize: 16, fontWeight: '600', color: C.text },
   big: { fontSize: 30, fontWeight: '700', color: C.text, letterSpacing: -0.5 },
   label: { fontSize: 13, color: C.sub, marginBottom: 6 },
-  input: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: C.text },
+  input: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, minHeight: 44, color: C.text },
   card: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: R, padding: 16, marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   row: { flexDirection: 'row', alignItems: 'center' },
 });
@@ -41,7 +41,7 @@ export function Btn({ title, onPress, kind = 'primary', icon, style, disabled }:
       activeOpacity={0.8}
       onPress={onPress}
       disabled={disabled}
-      style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, paddingHorizontal: 18, borderRadius: 14, backgroundColor: bg, borderWidth: kind === 'primary' ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.border, shadowColor: kind === 'primary' ? C.accent : '#000', shadowOpacity: kind === 'primary' ? 0.24 : 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2, opacity: disabled ? 0.55 : 1 }, style]}
+      style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, paddingVertical: 13, paddingHorizontal: 18, borderRadius: 14, backgroundColor: bg, borderWidth: kind === 'primary' ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.border, shadowColor: kind === 'primary' ? C.accent : '#000', shadowOpacity: kind === 'primary' ? 0.24 : 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2, opacity: disabled ? 0.55 : 1 }, style]}
     >
       {icon}
       <Text style={{ color, fontWeight: '600', fontSize: 15 }}>{title}</Text>
@@ -63,7 +63,7 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
   return (
     <TouchableOpacity
       onPress={onPress}
-      style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: active ? C.accentDark : C.border, backgroundColor: active ? C.accentDark : C.card, marginRight: 8, marginBottom: 8 }}
+      style={{ paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: active ? C.accentDark : C.border, backgroundColor: active ? C.accentDark : C.card, marginRight: 8, marginBottom: 8 }}
     >
       <Text style={{ color: active ? '#fff' : C.text, fontSize: 14 }}>{label}</Text>
     </TouchableOpacity>
@@ -72,22 +72,23 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
 
 export function Sheet({ visible, title, onClose, children, footer }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const { width } = useWindowDimensions();
-  const webDesktop = Platform.OS === 'web' && width >= 768;
+  const isDesktopWeb = Platform.OS === 'web' && width >= 768;
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={isDesktopWeb ? 'fade' : 'slide'} onRequestClose={onClose}>
       <SafeAreaProvider>
-        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-          <View style={{ width: '100%', maxWidth: webDesktop ? 980 : undefined, alignSelf: 'center', flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 8 }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: isDesktopWeb ? 'center' : 'flex-end', padding: isDesktopWeb ? 24 : 0 }} edges={isDesktopWeb ? ['top', 'bottom'] : ['bottom']}>
+          <View style={{ width: '100%', maxWidth: isDesktopWeb ? 980 : undefined, alignSelf: 'center', maxHeight: isDesktopWeb ? '92%' : '92%', backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomLeftRadius: isDesktopWeb ? 24 : 0, borderBottomRightRadius: isDesktopWeb ? 24 : 0, borderWidth: 1, borderColor: C.border, overflow: 'hidden' }}>
+            <View style={{ width: 40, height: 4, backgroundColor: C.border, borderRadius: 2, alignSelf: 'center', marginTop: 10, opacity: isDesktopWeb ? 0 : 1 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 8, paddingTop: isDesktopWeb ? 20 : 10 }}>
               <Text style={S.h2}>{title}</Text>
-              <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}>
                 <X size={24} strokeWidth={1.6} color={C.text} />
               </TouchableOpacity>
             </View>
-            <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+            <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {children}
             </ScrollView>
-            {footer ? <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card }}>{footer}</View> : null}
+            {footer ? <View style={{ padding: 16, paddingBottom: isDesktopWeb ? 16 : 12, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.card }}>{footer}</View> : null}
           </View>
         </SafeAreaView>
       </SafeAreaProvider>
@@ -144,5 +145,6 @@ export function pickDate(value: Date, cb: (d: Date) => void) {
     console.warn('[ui] DateTimePicker fecha no disponible en esta plataforma:', err instanceof Error ? err.message : String(err));
   }
 }
+
 
 
